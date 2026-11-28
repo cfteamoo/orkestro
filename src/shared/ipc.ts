@@ -70,6 +70,8 @@ export interface OrkestroApi {
     accentColor(): Promise<string>
     openExternal(url: string): Promise<void>
     showVaultInFinder(): Promise<void>
+    /** Put plain text on the system clipboard. */
+    copyText(text: string): Promise<void>
     onMenu(cb: (cmd: MenuCommand) => void): () => void
     onAccentChange(cb: (color: string) => void): () => void
   }
@@ -81,6 +83,8 @@ export interface OrkestroApi {
     saveSettings(settings: Settings): Promise<void>
     /** Зашифровать пароль в main; renderer хранит только зашифрованный вид. */
     encrypt(plaintext: string): Promise<import('./model').Secret>
+    /** Decrypt a connection's password in main and put it on the clipboard (never reaches the UI). */
+    copyPassword(nodeId: string): Promise<{ ok: boolean; error?: string }>
     enableMasterPassword(password: string): Promise<void>
     disableMasterPassword(): Promise<void>
   }
@@ -151,6 +155,8 @@ export const IPC = {
   accent: 'app:accent',
   openExternal: 'app:open-external',
   showVault: 'app:show-vault',
+  copyText: 'app:copy-text',
+  vaultCopyPassword: 'vault:copy-password',
   menu: 'app:menu',
   accentChanged: 'app:accent-changed',
   vaultOpen: 'vault:open',

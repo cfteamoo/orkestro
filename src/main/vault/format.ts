@@ -1,7 +1,14 @@
 // Формат файла .orkestro на диске и миграции схемы.
 // Чистый модуль: ничего из fs/electron, только разбор и преобразование — удобно тестировать.
 
-import { SCHEMA_VERSION, type TreeNode, type Settings, DEFAULT_SETTINGS } from '@shared/model'
+import {
+  SCHEMA_VERSION,
+  type TreeNode,
+  type Settings,
+  DEFAULT_SETTINGS,
+  TOOLBAR_V2_BUTTONS,
+  TOOLBAR_VERSION
+} from '@shared/model'
 import type { KdfParams } from './crypto'
 import type { Secret } from '@shared/model'
 
@@ -56,13 +63,21 @@ export function migrate(obj: Record<string, unknown>): VaultFile {
     )
   }
 
+  const savedSettings = (obj.settings as Partial<Settings> | undefined) ?? {}
+  const settings: Settings = { ...DEFAULT_SETTINGS, ...savedSettings }
+  // Toolbars saved before v2 don't know the new buttons: append them once.
+  if (savedSettings.toolbar && (savedSettings.toolbarVersion ?? 1) < TOOLBAR_VERSION) {
+    settings.toolbar = [...savedSettings.toolbar, ...TOOLBAR_V2_BUTTONS.filter((b) => !savedSettings.toolbar!.includes(b))]
+    settings.toolbarVersion = TOOLBAR_VERSION
+  }
+
   const file: VaultFile = {
     app: 'orkestro',
     schema: SCHEMA_VERSION,
     kdf: (obj.kdf as KdfParams | null) ?? null,
     sentinel: obj.sentinel as Secret,
     nodes: Array.isArray(obj.nodes) ? (obj.nodes as TreeNode[]) : [],
-    settings: { ...DEFAULT_SETTINGS, ...((obj.settings as Partial<Settings>) ?? {}) }
+    settings
   }
   void schema
   return file

@@ -15,7 +15,7 @@ export function Main() {
   return (
     <main className="flex h-full min-w-0 flex-1 flex-col" style={{ background: 'var(--content)' }}>
       <div
-        className="drag flex h-[52px] shrink-0 items-end gap-1 px-3 pb-[6px]"
+        className="drag flex h-[38px] shrink-0 items-center gap-1 px-2"
         style={{ borderBottom: '1px solid var(--separator)' }}
       >
         {tabs.map((t) => {
@@ -26,7 +26,7 @@ export function Main() {
               key={t.id}
               title={err ?? t.title}
               onMouseDown={() => setActiveTab(t.id)}
-              className="no-drag group flex h-[28px] max-w-[200px] items-center gap-[6px] rounded-[6px] px-[10px]"
+              className="no-drag group flex h-[26px] max-w-[200px] items-center gap-[6px] rounded-[6px] px-[9px] text-[12px]"
               style={{ background: act ? 'var(--hover)' : undefined, opacity: t.status === 'closed' ? 0.5 : 1 }}
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">

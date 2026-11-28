@@ -47,11 +47,15 @@ interface State {
   tabs: Tab[]
   activeTab: string
   pendingConnect: PendingConnect | null
+  toast: string | null
 
   init(): Promise<void>
   importRdm(): Promise<void>
   exportRdm(): Promise<void>
   dismissNotice(): void
+  showToast(text: string): void
+  copyUsername(nodeId: string): void
+  copyPassword(nodeId: string): Promise<void>
 
   openOrFocusSsh(nodeId: string): void
   openAnotherSsh(nodeId: string): void
@@ -138,8 +142,30 @@ export const useStore = create<State>((set, get) => ({
   tabs: [{ id: 'home', kind: 'home', title: 'Home' }],
   activeTab: 'home',
   pendingConnect: null,
+  toast: null,
 
   dismissNotice: () => set({ notice: null }),
+
+  showToast(text) {
+    set({ toast: text })
+    const shown = text
+    setTimeout(() => {
+      if (get().toast === shown) set({ toast: null })
+    }, 1600)
+  },
+
+  copyUsername(nodeId) {
+    const n = get().nodes.find((x) => x.id === nodeId)
+    if (!n || n.kind === 'folder') return
+    if (!n.username) return get().showToast('Логин не задан')
+    const text = n.kind === 'rdp' && n.domain ? `${n.domain}\\${n.username}` : n.username
+    void window.orkestro.app.copyText(text).then(() => get().showToast('Логин скопирован'))
+  },
+
+  async copyPassword(nodeId) {
+    const r = await window.orkestro.vault.copyPassword(nodeId)
+    get().showToast(r.ok ? 'Пароль скопирован' : r.error === 'no password' ? 'Пароль не сохранён' : 'Не удалось скопировать пароль')
+  },
 
   setActiveTab: (activeTab) => set({ activeTab }),
 

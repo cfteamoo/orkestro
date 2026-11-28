@@ -13,6 +13,7 @@ const api: OrkestroApi = {
     accentColor: () => ipcRenderer.invoke(IPC.accent),
     openExternal: (url) => ipcRenderer.invoke(IPC.openExternal, url),
     showVaultInFinder: () => ipcRenderer.invoke(IPC.showVault),
+    copyText: (text) => ipcRenderer.invoke(IPC.copyText, text),
     onMenu: (cb) => on<MenuCommand>(IPC.menu, cb),
     onAccentChange: (cb) => on<string>(IPC.accentChanged, cb)
   },
@@ -23,6 +24,7 @@ const api: OrkestroApi = {
     saveNodes: (nodes) => ipcRenderer.invoke(IPC.vaultSaveNodes, nodes),
     saveSettings: (s) => ipcRenderer.invoke(IPC.vaultSaveSettings, s),
     encrypt: (pt) => ipcRenderer.invoke(IPC.vaultEncrypt, pt),
+    copyPassword: (nodeId) => ipcRenderer.invoke(IPC.vaultCopyPassword, nodeId),
     enableMasterPassword: (pw) => ipcRenderer.invoke(IPC.vaultEnableMaster, pw),
     disableMasterPassword: () => ipcRenderer.invoke(IPC.vaultDisableMaster)
   },

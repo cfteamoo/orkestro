@@ -100,6 +100,7 @@ export function App() {
       {aboutOpen && <AboutDialog />}
       <NoticeDialog />
       <ConnectPrompt />
+      <Toast />
     </div>
   )
 }
@@ -241,5 +242,18 @@ function AboutDialog() {
         </button>
       </div>
     </Modal>
+  )
+}
+
+function Toast() {
+  const toast = useStore((s) => s.toast)
+  if (!toast) return null
+  return (
+    <div
+      className="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-[8px] px-4 py-2 text-[12px] shadow-lg"
+      style={{ background: 'color-mix(in srgb, var(--card) 94%, transparent)', border: '0.5px solid var(--card-border)', color: 'var(--text)' }}
+    >
+      {toast}
+    </div>
   )
 }
