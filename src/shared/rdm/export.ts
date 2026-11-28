@@ -9,7 +9,8 @@ import { ancestry, childrenOf } from '../tree'
 
 export interface ExportOptions {
   decryptVault: (secret: Secret) => string
-  encodeRdm: (plaintext: string) => string
+  /** Открытый текст → SafePassword RDM. null — пароль в файл не писать (кодек недоступен). */
+  encodeRdm: (plaintext: string) => string | null
   /** Что писать в DatabaseID и Version — из исходного файла, если импортировали. */
   databaseId?: string
 }
@@ -45,7 +46,7 @@ function connectionObject(nodes: TreeNode[], node: TreeNode, opts: ExportOptions
     return base
   }
 
-  const safe = node.password ? opts.encodeRdm(opts.decryptVault(node.password)) : undefined
+  const safe = node.password ? (opts.encodeRdm(opts.decryptVault(node.password)) ?? undefined) : undefined
 
   if (node.kind === 'rdp') {
     base.ConnectionType = (raw?.ConnectionType as string) ?? 'RDPConfigured'

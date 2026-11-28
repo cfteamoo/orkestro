@@ -28,6 +28,10 @@ const api: OrkestroApi = {
   },
   updates: {
     check: () => ipcRenderer.invoke(IPC.updatesCheck)
+  },
+  rdm: {
+    import: () => ipcRenderer.invoke(IPC.rdmImport),
+    export: () => ipcRenderer.invoke(IPC.rdmExport)
   }
 }
 

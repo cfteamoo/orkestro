@@ -35,6 +35,8 @@ export function App() {
         case 'toggle-sidebar': return s.toggleSidebar()
         case 'rename': return sel && s.setRenaming(sel.id)
         case 'delete': return sel && confirmDelete(sel, s.nodes) && s.remove(sel.id)
+        case 'import-rdm': return void s.importRdm()
+        case 'export-rdm': return void s.exportRdm()
         case 'check-updates':
           void window.orkestro.updates.check().then((info) => {
             if (info.newer && info.url && window.confirm(`${describeUpdate(info)}. Открыть страницу загрузки?`)) {
@@ -92,7 +94,33 @@ export function App() {
       {editing && editing.kind !== 'folder' && <ConnectionDialog key={editing.id} node={editing as ConnectionNode} />}
       {settingsOpen && <SettingsDialog />}
       {aboutOpen && <AboutDialog />}
+      <NoticeDialog />
     </div>
+  )
+}
+
+function NoticeDialog() {
+  const notice = useStore((s) => s.notice)
+  if (!notice) return null
+  const color = notice.tone === 'error' ? '#ff3b30' : notice.tone === 'warn' ? '#ff9f0a' : 'var(--accent)'
+  return (
+    <Modal width={420} onClose={() => useStore.getState().dismissNotice()}>
+      <div className="px-6 pb-5 pt-6">
+        <div className="mb-2 text-[15px] font-semibold" style={{ color }}>
+          {notice.title}
+        </div>
+        {notice.lines.map((l, i) => (
+          <p key={i} className="mb-1 text-[13px]" style={{ color: 'var(--text-2)' }}>
+            {l}
+          </p>
+        ))}
+        <div className="mt-4 flex justify-end">
+          <button className="mac-button primary" onClick={() => useStore.getState().dismissNotice()}>
+            OK
+          </button>
+        </div>
+      </div>
+    </Modal>
   )
 }
 

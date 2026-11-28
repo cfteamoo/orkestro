@@ -40,6 +40,29 @@ export type MenuCommand =
   | 'toggle-sidebar'
   | 'delete'
   | 'rename'
+  | 'import-rdm'
+  | 'export-rdm'
+
+export interface ImportSummary {
+  ok: boolean
+  canceled?: boolean
+  error?: string
+  folders?: number
+  rdp?: number
+  ssh?: number
+  passwordsImported?: number
+  passwordsFailed?: number
+  passwordsUnavailable?: boolean
+  warnings?: string[]
+}
+
+export interface ExportSummary {
+  ok: boolean
+  canceled?: boolean
+  error?: string
+  path?: string
+  passwordsOmitted?: number
+}
 
 export interface OrkestroApi {
   app: {
@@ -64,6 +87,10 @@ export interface OrkestroApi {
   updates: {
     check(): Promise<UpdateInfo>
   }
+  rdm: {
+    import(): Promise<ImportSummary>
+    export(): Promise<ExportSummary>
+  }
 }
 
 export const IPC = {
@@ -81,7 +108,9 @@ export const IPC = {
   vaultEncrypt: 'vault:encrypt',
   vaultEnableMaster: 'vault:enable-master',
   vaultDisableMaster: 'vault:disable-master',
-  updatesCheck: 'updates:check'
+  updatesCheck: 'updates:check',
+  rdmImport: 'rdm:import',
+  rdmExport: 'rdm:export'
 } as const
 
 export const REPO_OWNER = 'cfteamoo'
