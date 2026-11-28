@@ -40,6 +40,16 @@ const api: OrkestroApi = {
     close: (sessionId) => ipcRenderer.send(IPC.sshClose, sessionId),
     onData: (cb) => on(IPC.sshData, cb),
     onStatus: (cb) => on(IPC.sshStatus, cb)
+  },
+  rdp: {
+    open: (req) => ipcRenderer.invoke(IPC.rdpOpen, req),
+    mouse: (sessionId, flags, x, y) => ipcRenderer.send(IPC.rdpMouse, sessionId, flags, x, y),
+    key: (sessionId, flags, code) => ipcRenderer.send(IPC.rdpKey, sessionId, flags, code),
+    unicode: (sessionId, flags, code) => ipcRenderer.send(IPC.rdpUnicode, sessionId, flags, code),
+    wheel: (sessionId, delta) => ipcRenderer.send(IPC.rdpWheel, sessionId, delta),
+    close: (sessionId) => ipcRenderer.send(IPC.rdpClose, sessionId),
+    onFrame: (cb) => on(IPC.rdpFrame, cb),
+    onStatus: (cb) => on(IPC.rdpStatus, cb)
   }
 }
 

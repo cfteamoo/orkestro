@@ -6,3 +6,6 @@ release/
 .DS_Store
 coverage/
 *.tsbuildinfo
+
+# нативная сборка helper
+native/**/build/

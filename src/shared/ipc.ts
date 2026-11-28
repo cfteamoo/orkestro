@@ -100,7 +100,36 @@ export interface OrkestroApi {
     onData(cb: (e: { sessionId: string; data: string }) => void): () => void
     onStatus(cb: (e: SshStatusEvent) => void): () => void
   }
+  rdp: {
+    open(req: RdpOpenRequest): Promise<{ ok: boolean; error?: string }>
+    mouse(sessionId: string, flags: number, x: number, y: number): void
+    key(sessionId: string, flags: number, code: number): void
+    unicode(sessionId: string, flags: number, code: number): void
+    wheel(sessionId: string, delta: number): void
+    close(sessionId: string): void
+    onFrame(cb: (e: RdpFrameEvent) => void): () => void
+    onStatus(cb: (e: RdpStatusEvent) => void): () => void
+  }
 }
+
+export interface RdpOpenRequest {
+  sessionId: string
+  nodeId: string
+  width: number
+  height: number
+  username?: string
+  password?: string
+}
+
+export interface RdpStatusEvent {
+  sessionId: string
+  status: 'connecting' | 'ready' | 'closed' | 'error'
+  message?: string
+}
+
+export type RdpFrameEvent =
+  | { sessionId: string; kind: 'size'; w: number; h: number }
+  | { sessionId: string; kind: 'tile'; x: number; y: number; w: number; h: number; data: Uint8Array }
 
 export interface SshOpenRequest {
   sessionId: string
@@ -140,7 +169,15 @@ export const IPC = {
   sshResize: 'ssh:resize',
   sshClose: 'ssh:close',
   sshData: 'ssh:data',
-  sshStatus: 'ssh:status'
+  sshStatus: 'ssh:status',
+  rdpOpen: 'rdp:open',
+  rdpMouse: 'rdp:mouse',
+  rdpKey: 'rdp:key',
+  rdpUnicode: 'rdp:unicode',
+  rdpWheel: 'rdp:wheel',
+  rdpClose: 'rdp:close',
+  rdpFrame: 'rdp:frame',
+  rdpStatus: 'rdp:status'
 } as const
 
 export const REPO_OWNER = 'cfteamoo'

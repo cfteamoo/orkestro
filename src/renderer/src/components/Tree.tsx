@@ -37,7 +37,7 @@ export function Tree() {
   const settings = useStore((s) => s.settings)
   const selectedId = useStore((s) => s.selectedId)
   const renamingId = useStore((s) => s.renamingId)
-  const { select, setRenaming, rename, toggleFolder, openEditor, move, remove, addFolder, addConnection, openOrFocusSsh, openAnotherSsh } =
+  const { select, setRenaming, rename, toggleFolder, openEditor, move, remove, addFolder, addConnection, openOrFocusSsh, openAnotherSsh, openRdp } =
     useStore.getState()
   const iconColor = useIconColor()
   const tabs = useStore((s) => s.tabs)
@@ -153,7 +153,11 @@ export function Tree() {
           ] as MenuEntry[])
         : []),
       ...(node.kind === 'rdp'
-        ? ([{ label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) }, 'separator'] as MenuEntry[])
+        ? ([
+            { label: 'Open', onClick: () => openRdp(node.id) },
+            { label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) },
+            'separator'
+          ] as MenuEntry[])
         : []),
       { label: 'Rename', shortcut: '↩', onClick: () => setRenaming(node.id) },
       'separator',
@@ -232,13 +236,16 @@ export function Tree() {
             onMouseDown={() => {
               select(node.id)
               // Клик по живому подключению переключает на его вкладку, а не переподключает.
-              if (liveIds.has(node.id) && node.kind === 'ssh') openOrFocusSsh(node.id)
+              if (liveIds.has(node.id)) {
+                if (node.kind === 'ssh') openOrFocusSsh(node.id)
+                else if (node.kind === 'rdp') openRdp(node.id)
+              }
             }}
             onDoubleClick={(e) => {
               if ((e.target as HTMLElement).closest('[data-chevron]')) return
               if (node.kind === 'folder') toggleFolder(node.id)
               else if (node.kind === 'ssh') openOrFocusSsh(node.id)
-              else openEditor(node.id)
+              else openRdp(node.id)
             }}
             onContextMenu={(e) => {
               e.preventDefault()

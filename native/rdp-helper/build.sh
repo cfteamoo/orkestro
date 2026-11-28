@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Сборка RDP-helper. Линкуется с FreeRDP 3.x через pkg-config.
+# На macOS FreeRDP ставится через Homebrew (brew install freerdp); PKG_CONFIG_PATH на его .pc.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+OUT="${1:-build/ork-rdp-helper}"
+mkdir -p "$(dirname "$OUT")"
+
+PKGS="freerdp-client3 freerdp3 winpr3"
+CFLAGS="$(pkg-config --cflags $PKGS)"
+LIBS="$(pkg-config --libs $PKGS)"
+
+EXTRA=""
+if [ "$(uname)" = "Darwin" ]; then
+  EXTRA="-Wl,-rpath,$(brew --prefix)/lib -mmacosx-version-min=13.0"
+fi
+
+CC="${CC:-clang}"
+$CC -O2 -Wall -Wno-deprecated-declarations $EXTRA -o "$OUT" helper.c $CFLAGS $LIBS
+echo "built $OUT"
