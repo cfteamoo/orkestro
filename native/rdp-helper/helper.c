@@ -18,7 +18,10 @@
 //
 // Пароль берётся из переменной окружения ORK_RDP_PW (не через argv, чтобы не светить в ps).
 
+#include <dlfcn.h>
 #include <errno.h>
+#include <libgen.h>
+#include <limits.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <stdint.h>
@@ -239,6 +242,40 @@ static BOOL process_input(rdpContext* context, InBuf* in) {
   return TRUE;
 }
 
+// ---- OpenSSL: модуль legacy (MD4 для NTLM/NLA) ----
+// В OpenSSL 3+ MD4 живёт в отдельном модуле legacy. Модуль лежит рядом с helper в libs/ossl-modules;
+// указываем OpenSSL этот путь и подгружаем провайдер (с сохранением провайдера по умолчанию).
+// Функции берём через dlsym из уже загруженной libcrypto — без отдельной линковки и заголовков.
+static void setup_openssl(const char* argv0) {
+  char exe[PATH_MAX];
+  if (realpath(argv0, exe)) {
+    char mod[PATH_MAX];
+    snprintf(mod, sizeof(mod), "%s/libs/ossl-modules", dirname(exe));
+    if (access(mod, R_OK) == 0) setenv("OPENSSL_MODULES", mod, 1);
+  }
+  typedef void* (*try_load_fn)(void*, const char*, int);
+  try_load_fn try_load = (try_load_fn)dlsym(RTLD_DEFAULT, "OSSL_PROVIDER_try_load");
+  if (try_load && !try_load(NULL, "legacy", 1))
+    fprintf(stderr, "orkestro: OpenSSL legacy provider not loaded (MD4/NTLM may fail)\n");
+}
+
+// Самопроверка для сборки: helper со своими библиотеками должен уметь MD4.
+static int selftest(const char* argv0) {
+  setup_openssl(argv0);
+  typedef void* (*fetch_fn)(void*, const char*, const char*);
+  fetch_fn fetch = (fetch_fn)dlsym(RTLD_DEFAULT, "EVP_MD_fetch");
+  if (!fetch) {
+    send_log("selftest: EVP_MD_fetch not found");
+    return 3;
+  }
+  if (!fetch(NULL, "MD4", NULL)) {
+    send_log("selftest: MD4 unavailable");
+    return 3;
+  }
+  send_log("selftest ok md4");
+  return 0;
+}
+
 static BOOL client_new(freerdp* instance, rdpContext* context) {
   (void)context;
   instance->PreConnect = ork_pre_connect;
@@ -256,6 +293,9 @@ int main(int argc, char** argv) {
   g_proto_fd = dup(STDOUT_FILENO);
   if (g_proto_fd < 0) g_proto_fd = STDOUT_FILENO;
   else dup2(STDERR_FILENO, STDOUT_FILENO);
+
+  if (argc == 2 && strcmp(argv[1], "--selftest") == 0) return selftest(argv[0]);
+  setup_openssl(argv[0]);
 
   if (argc < 7) {
     send_log("usage: helper host port user domain width height");
