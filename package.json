@@ -15,7 +15,8 @@
     "dist": "npm run build && electron-builder --mac --arm64"
   },
   "dependencies": {
-    "@node-rs/argon2": "^2.0.2"
+    "@node-rs/argon2": "^2.0.2",
+    "fast-xml-parser": "^4.5.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
