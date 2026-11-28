@@ -1,0 +1,144 @@
+@import 'tailwindcss';
+
+/* Схема «macOS». Значения подменяются для тёмной темы через .dark на <html>. */
+:root {
+  --accent: #007aff;
+  --sidebar: #ecedee;
+  --content: #ffffff;
+  --text: #000000;
+  --text-2: #6e6e73;
+  --text-3: #a1a1a6;
+  --separator: rgba(0, 0, 0, 0.1);
+  --hover: rgba(0, 0, 0, 0.05);
+  --card: #ffffff;
+  --card-border: rgba(0, 0, 0, 0.08);
+  --group-bg: #f5f5f7;
+  --field: #ffffff;
+  --field-border: rgba(0, 0, 0, 0.15);
+  --sel-unfocused: color-mix(in srgb, var(--accent) 18%, transparent);
+  --live: #30d158;
+  --row-h: 24px;
+  --icon: 18px;
+  --list-text: #000000;
+  color-scheme: light;
+}
+
+:root.contrast-normal {
+  --list-text: #3a3a3c;
+}
+
+:root.density-regular {
+  --row-h: 28px;
+}
+
+:root.dark {
+  --sidebar: #2b2b2d;
+  --content: #1e1e1e;
+  --text: #ffffff;
+  --text-2: #98989d;
+  --text-3: #6e6e73;
+  --separator: rgba(255, 255, 255, 0.1);
+  --hover: rgba(255, 255, 255, 0.06);
+  --card: #2c2c2e;
+  --card-border: rgba(255, 255, 255, 0.08);
+  --group-bg: #1e1e1e;
+  --field: #3a3a3c;
+  --field-border: rgba(255, 255, 255, 0.12);
+  --sel-unfocused: rgba(255, 255, 255, 0.12);
+  --list-text: #ffffff;
+  color-scheme: dark;
+}
+
+:root.dark.contrast-normal {
+  --list-text: #d1d1d6;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--content);
+  -webkit-font-smoothing: auto; /* системный рендеринг текста macOS */
+  user-select: none;
+  cursor: default;
+  overflow: hidden;
+}
+
+input,
+textarea,
+select {
+  user-select: text;
+  font: inherit;
+  color: inherit;
+}
+
+.drag {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Поле ввода в стиле macOS */
+.mac-field {
+  background: var(--field);
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
+  padding: 3px 7px;
+  outline: none;
+  height: 24px;
+}
+.mac-field:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.mac-button {
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: var(--card);
+  border: 1px solid var(--field-border);
+  box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.08);
+}
+.mac-button:active {
+  filter: brightness(0.95);
+}
+.mac-button.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+}
+.mac-button:disabled {
+  opacity: 0.5;
+}
+
+/* Скроллбары как в macOS: тонкие, появляются на прокрутке */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.4);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Спиннер крутится даже при «Уменьшить движение» — это индикатор работы, а не украшение */
+@keyframes ork-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spinner {
+  animation: ork-spin 0.9s linear infinite;
+}

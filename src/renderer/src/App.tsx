@@ -1,0 +1,158 @@
+import { useEffect, useState } from 'react'
+import { useStore } from './store'
+import { useThemeEffect } from './theme'
+import { Sidebar } from './components/Sidebar'
+import { Main } from './components/Main'
+import { ConnectionDialog } from './components/ConnectionDialog'
+import { SettingsDialog, describeUpdate } from './components/SettingsDialog'
+import { Modal } from './components/ui'
+import { confirmDelete } from './components/Tree'
+import type { ConnectionNode } from '@shared/model'
+
+export function App() {
+  useThemeEffect()
+  const phase = useStore((s) => s.phase)
+  const vault = useStore((s) => s.vault)
+  const sidebarVisible = useStore((s) => s.sidebarVisible)
+  const editing = useStore((s) => s.nodes.find((n) => n.id === s.editingId))
+  const settingsOpen = useStore((s) => s.settingsOpen)
+  const aboutOpen = useStore((s) => s.aboutOpen)
+
+  useEffect(() => {
+    const st = useStore.getState()
+    void st.init()
+    const offAccent = window.orkestro.app.onAccentChange((accent) => useStore.setState({ accent }))
+    const offMenu = window.orkestro.app.onMenu((cmd) => {
+      const s = useStore.getState()
+      if (s.phase !== 'ready') return
+      const sel = s.nodes.find((n) => n.id === s.selectedId)
+      switch (cmd) {
+        case 'new-folder': return s.addFolder()
+        case 'new-rdp': return s.addConnection('rdp')
+        case 'new-ssh': return s.addConnection('ssh')
+        case 'settings': return s.setSettingsOpen(true)
+        case 'about': return s.setAboutOpen(true)
+        case 'toggle-sidebar': return s.toggleSidebar()
+        case 'rename': return sel && s.setRenaming(sel.id)
+        case 'delete': return sel && confirmDelete(sel, s.nodes) && s.remove(sel.id)
+        case 'check-updates':
+          void window.orkestro.updates.check().then((info) => {
+            if (info.newer && info.url && window.confirm(`${describeUpdate(info)}. Открыть страницу загрузки?`)) {
+              void window.orkestro.app.openExternal(info.url)
+            } else if (!info.newer) {
+              window.alert(describeUpdate(info))
+            }
+          })
+      }
+    })
+    return () => {
+      offAccent()
+      offMenu()
+    }
+  }, [])
+
+  // Тихая проверка обновлений при запуске.
+  const checkUpdates = useStore((s) => s.settings.checkUpdates)
+  const [updateNote, setUpdateNote] = useState<{ latest: string; url: string } | null>(null)
+  useEffect(() => {
+    if (phase !== 'ready' || !checkUpdates) return
+    void window.orkestro.updates.check().then((info) => {
+      if (info.newer && info.latest && info.url) setUpdateNote({ latest: info.latest, url: info.url })
+    })
+  }, [phase, checkUpdates])
+
+  if (phase === 'loading') return <div className="drag h-full" />
+  if (phase === 'locked') return <UnlockScreen />
+  if (phase === 'error')
+    return (
+      <div className="drag flex h-full items-center justify-center p-10">
+        <div className="no-drag max-w-[460px] text-center">
+          <div className="mb-2 text-[15px] font-semibold">Не удалось открыть файл подключений</div>
+          <div className="mb-4" style={{ color: 'var(--text-2)' }}>{vault?.error}</div>
+          <div className="text-[11px]" style={{ color: 'var(--text-3)' }}>{vault?.path}</div>
+        </div>
+      </div>
+    )
+
+  return (
+    <div className="flex h-full">
+      {sidebarVisible && <Sidebar />}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {updateNote && (
+          <div className="flex items-center justify-between gap-3 px-4 py-2 text-[12px]" style={{ background: 'var(--sel-unfocused)' }}>
+            <span>Доступна версия {updateNote.latest}</span>
+            <span className="flex gap-2">
+              <button className="mac-button primary" onClick={() => window.orkestro.app.openExternal(updateNote.url)}>Скачать</button>
+              <button className="mac-button" onClick={() => setUpdateNote(null)}>Позже</button>
+            </span>
+          </div>
+        )}
+        <Main />
+      </div>
+      {editing && editing.kind !== 'folder' && <ConnectionDialog key={editing.id} node={editing as ConnectionNode} />}
+      {settingsOpen && <SettingsDialog />}
+      {aboutOpen && <AboutDialog />}
+    </div>
+  )
+}
+
+function UnlockScreen() {
+  const [pw, setPw] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="drag flex h-full items-center justify-center" style={{ background: 'var(--sidebar)' }}>
+      <form
+        className="no-drag flex w-[300px] flex-col items-center gap-3"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          setBusy(true)
+          setErr(await useStore.getState().unlock(pw))
+          setBusy(false)
+        }}
+      >
+        <img src="./icon.png" alt="" className="h-[72px] w-[72px]" onError={(e) => (e.currentTarget.style.display = 'none')} />
+        <div className="text-[15px] font-semibold">Orkestro</div>
+        <input
+          autoFocus
+          type="password"
+          placeholder="Мастер-пароль"
+          className="mac-field w-full"
+          value={pw}
+          onChange={(e) => {
+            setPw(e.target.value)
+            setErr(null)
+          }}
+        />
+        {err && <div className="text-[12px]" style={{ color: '#ff3b30' }}>{err}</div>}
+        <button className="mac-button primary w-full" disabled={busy || !pw}>
+          Открыть
+        </button>
+      </form>
+    </div>
+  )
+}
+
+function AboutDialog() {
+  const info = useStore((s) => s.appInfo)
+  const close = () => useStore.getState().setAboutOpen(false)
+  return (
+    <Modal width={320} onClose={close}>
+      <div className="flex flex-col items-center gap-1 px-6 pb-5 pt-6 text-center">
+        <img src="./icon.png" alt="" className="mb-2 h-[80px] w-[80px]" onError={(e) => (e.currentTarget.style.display = 'none')} />
+        <div className="text-[15px] font-semibold">Orkestro</div>
+        <div style={{ color: 'var(--text-2)' }}>Версия {info?.version}</div>
+        <button
+          className="mt-2 text-[12px] underline"
+          style={{ color: 'var(--accent)' }}
+          onClick={() => info && window.orkestro.app.openExternal(info.repoUrl)}
+        >
+          {info?.repoUrl.replace('https://', '')}
+        </button>
+        <button className="mac-button mt-4" onClick={close}>
+          Закрыть
+        </button>
+      </div>
+    </Modal>
+  )
+}

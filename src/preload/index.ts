@@ -1,0 +1,34 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import { IPC, type OrkestroApi, type MenuCommand } from '@shared/ipc'
+
+function on<T>(channel: string, cb: (v: T) => void): () => void {
+  const handler = (_e: unknown, v: T) => cb(v)
+  ipcRenderer.on(channel, handler)
+  return () => ipcRenderer.removeListener(channel, handler)
+}
+
+const api: OrkestroApi = {
+  app: {
+    info: () => ipcRenderer.invoke(IPC.appInfo),
+    accentColor: () => ipcRenderer.invoke(IPC.accent),
+    openExternal: (url) => ipcRenderer.invoke(IPC.openExternal, url),
+    showVaultInFinder: () => ipcRenderer.invoke(IPC.showVault),
+    onMenu: (cb) => on<MenuCommand>(IPC.menu, cb),
+    onAccentChange: (cb) => on<string>(IPC.accentChanged, cb)
+  },
+  vault: {
+    open: () => ipcRenderer.invoke(IPC.vaultOpen),
+    unlock: (pw) => ipcRenderer.invoke(IPC.vaultUnlock, pw),
+    state: () => ipcRenderer.invoke(IPC.vaultState),
+    saveNodes: (nodes) => ipcRenderer.invoke(IPC.vaultSaveNodes, nodes),
+    saveSettings: (s) => ipcRenderer.invoke(IPC.vaultSaveSettings, s),
+    encrypt: (pt) => ipcRenderer.invoke(IPC.vaultEncrypt, pt),
+    enableMasterPassword: (pw) => ipcRenderer.invoke(IPC.vaultEnableMaster, pw),
+    disableMasterPassword: () => ipcRenderer.invoke(IPC.vaultDisableMaster)
+  },
+  updates: {
+    check: () => ipcRenderer.invoke(IPC.updatesCheck)
+  }
+}
+
+contextBridge.exposeInMainWorld('orkestro', api)

@@ -1,0 +1,30 @@
+appId: com.cfteamoo.orkestro
+productName: Orkestro
+copyright: © cfteamoo
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+asarUnpack:
+  - '**/*.node'
+afterPack: build/afterPack.cjs
+mac:
+  target:
+    - target: dmg
+      arch: arm64
+  icon: build/icon.icns
+  category: public.app-category.developer-tools
+  # Apple Developer ID нет: без подписи сертификатом. Ad-hoc подпись делает afterPack.
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  minimumSystemVersion: '13.0'
+  extendInfo:
+    NSHumanReadableCopyright: © cfteamoo
+dmg:
+  artifactName: Orkestro-${version}-arm64.${ext}
+  title: Orkestro ${version}
+npmRebuild: false
+publish: null
