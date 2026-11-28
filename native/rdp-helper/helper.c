@@ -33,8 +33,10 @@
 #include <freerdp/input.h>
 #include <winpr/synch.h>
 
+// Клиентский API FreeRDP 3 требует, чтобы контекст начинался с rdpClientContext
+// (внутри него первым полем идёт rdpContext). Иначе FreeRDP пишет за пределы структуры.
 typedef struct {
-  rdpContext context;
+  rdpClientContext common;
 } orkContext;
 
 // ---- вывод в stdout (двоичный, с префиксом длины) ----
@@ -44,10 +46,14 @@ static void put_be16(uint8_t* p, uint16_t v) {
   p[1] = (uint8_t)v;
 }
 
+// Протокол идёт в отдельный дескриптор (копия исходного stdout). Сам stdout перенаправлен
+// в stderr, чтобы любой вывод библиотек (printf, журнал FreeRDP) не портил двоичный поток.
+static int g_proto_fd = STDOUT_FILENO;
+
 static int write_all(const void* buf, size_t len) {
   const uint8_t* p = (const uint8_t*)buf;
   while (len > 0) {
-    ssize_t n = write(STDOUT_FILENO, p, len);
+    ssize_t n = write(g_proto_fd, p, len);
     if (n <= 0) {
       if (errno == EINTR) continue;
       return -1;
@@ -247,6 +253,10 @@ static void client_free(freerdp* instance, rdpContext* context) {
 }
 
 int main(int argc, char** argv) {
+  g_proto_fd = dup(STDOUT_FILENO);
+  if (g_proto_fd < 0) g_proto_fd = STDOUT_FILENO;
+  else dup2(STDERR_FILENO, STDOUT_FILENO);
+
   if (argc < 7) {
     send_log("usage: helper host port user domain width height");
     return 2;
@@ -284,8 +294,10 @@ int main(int argc, char** argv) {
 
   freerdp* instance = context->instance;
   if (!freerdp_connect(instance)) {
-    char msg[128];
-    snprintf(msg, sizeof(msg), "connect failed: 0x%08x", freerdp_get_last_error(context));
+    UINT32 code = freerdp_get_last_error(context);
+    char msg[512];
+    snprintf(msg, sizeof(msg), "error: %s (%s, 0x%08x)", freerdp_get_last_error_string(code),
+             freerdp_get_last_error_name(code), code);
     send_log(msg);
     freerdp_client_context_free(context);
     return 1;
@@ -305,8 +317,12 @@ int main(int argc, char** argv) {
     WaitForMultipleObjects(count, handles, FALSE, 8);
 
     if (!freerdp_check_event_handles(context)) {
-      if (freerdp_get_last_error(context) == FREERDP_ERROR_SUCCESS) break;
-      send_log("disconnected");
+      UINT32 code = freerdp_get_last_error(context);
+      if (code == FREERDP_ERROR_SUCCESS) break;
+      char msg[512];
+      snprintf(msg, sizeof(msg), "error: %s (%s, 0x%08x)", freerdp_get_last_error_string(code),
+               freerdp_get_last_error_name(code), code);
+      send_log(msg);
       break;
     }
     if (freerdp_shall_disconnect_context(context)) break;

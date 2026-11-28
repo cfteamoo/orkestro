@@ -177,8 +177,15 @@ function registerIpc(): void {
     if (!rdp) return { ok: false, error: 'окно закрыто' }
     const node = vault.getNodes().find((n) => n.id === req.nodeId)
     if (!node || node.kind !== 'rdp') return { ok: false, error: 'подключение не найдено' }
-    const username = req.username || node.username
+    let username = req.username || node.username
     if (!username) return { ok: false, error: 'нужен пользователь' }
+    // DOMAIN\user: если поле «Домен» пустое — делим на домен и пользователя.
+    let domain = node.domain || ''
+    if (!domain && username.includes('\\')) {
+      const i = username.indexOf('\\')
+      domain = username.slice(0, i)
+      username = username.slice(i + 1)
+    }
     let password = req.password
     if (password === undefined && node.password) {
       try {
@@ -192,7 +199,7 @@ function registerIpc(): void {
       host: node.host,
       port: node.port || 3389,
       username,
-      domain: node.domain || '',
+      domain,
       password,
       width: req.width,
       height: req.height
