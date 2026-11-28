@@ -1,9 +1,10 @@
 import { useMemo, useRef, useEffect } from 'react'
 import { useStore } from '../store'
 import { searchNodes, ancestry } from '@shared/tree'
-import { HomeIcon, SearchIcon, NodeIcon, CloseIcon, SshIcon } from '../icons'
+import { HomeIcon, SearchIcon, NodeIcon, CloseIcon, SshIcon, RdpIcon } from '../icons'
 import { useIconColor } from '../theme'
 import { TerminalView } from './Terminal'
+import { RdpView } from './RdpView'
 
 /** Рабочая область: панель вкладок + содержимое. Home всегда есть; SSH-сессии — отдельные вкладки. */
 export function Main() {
@@ -30,7 +31,7 @@ export function Main() {
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
                 <span className={t.kind === 'home' ? '' : 'group-hover:invisible'}>
-                  {t.kind === 'home' ? <HomeIcon size={15} /> : <SshIcon size={15} />}
+                  {t.kind === 'home' ? <HomeIcon size={15} /> : t.kind === 'rdp' ? <RdpIcon size={15} /> : <SshIcon size={15} />}
                 </span>
                 {t.kind !== 'home' && (
                   <button
@@ -55,10 +56,14 @@ export function Main() {
           <HomeView />
         </div>
         {tabs
-          .filter((t) => t.kind === 'ssh')
+          .filter((t) => t.kind !== 'home')
           .map((t) => (
             <div key={t.id} className="absolute inset-0" style={{ display: t.id === activeTab ? 'block' : 'none' }}>
-              <TerminalView tab={t} active={t.id === activeTab} />
+              {t.kind === 'ssh' ? (
+                <TerminalView tab={t} active={t.id === activeTab} />
+              ) : (
+                <RdpView tab={t} active={t.id === activeTab} />
+              )}
             </div>
           ))}
       </div>
@@ -69,7 +74,7 @@ export function Main() {
 function HomeView() {
   const nodes = useStore((s) => s.nodes)
   const query = useStore((s) => s.query)
-  const { setQuery, select, openEditor, openOrFocusSsh } = useStore.getState()
+  const { setQuery, select, openEditor, openOrFocusSsh, openRdp } = useStore.getState()
   const iconColor = useIconColor()
   const results = useMemo(() => searchNodes(nodes, query), [nodes, query])
   const inputRef = useRef<HTMLInputElement>(null)
@@ -91,7 +96,7 @@ function HomeView() {
     const n = nodes.find((x) => x.id === id)
     if (!n) return
     if (n.kind === 'ssh') openOrFocusSsh(n.id)
-    else if (n.kind === 'rdp') openEditor(n.id)
+    else if (n.kind === 'rdp') openRdp(n.id)
     else select(n.id)
   }
 

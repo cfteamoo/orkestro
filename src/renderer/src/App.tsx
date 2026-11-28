@@ -23,6 +23,7 @@ export function App() {
     void st.init()
     const offAccent = window.orkestro.app.onAccentChange((accent) => useStore.setState({ accent }))
     const offStatus = window.orkestro.ssh.onStatus((e) => useStore.getState().setTabStatus(e))
+    const offRdpStatus = window.orkestro.rdp.onStatus((e) => useStore.getState().setTabStatus(e))
     const offMenu = window.orkestro.app.onMenu((cmd) => {
       const s = useStore.getState()
       if (s.phase !== 'ready') return
@@ -52,6 +53,7 @@ export function App() {
       offAccent()
       offMenu()
       offStatus()
+      offRdpStatus()
     }
   }, [])
 

@@ -53,6 +53,15 @@ jobs:
       - name: Сборка
         run: npm run build
 
+      - name: FreeRDP (для RDP-helper)
+        run: brew install freerdp
+
+      - name: Сборка RDP-helper
+        run: |
+          export PKG_CONFIG_PATH="$(brew --prefix freerdp)/lib/pkgconfig:$(brew --prefix)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          bash native/rdp-helper/build.sh
+          file native/rdp-helper/build/ork-rdp-helper
+
       - name: Упаковка .dmg
         run: npx electron-builder --mac dmg --arm64 --publish never
 

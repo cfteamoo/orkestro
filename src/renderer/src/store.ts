@@ -8,7 +8,7 @@ export type SessionStatus = 'connecting' | 'ready' | 'closed' | 'error'
 
 export interface Tab {
   id: string // он же sessionId
-  kind: 'home' | 'ssh'
+  kind: 'home' | 'ssh' | 'rdp'
   nodeId?: string
   title: string
   status?: SessionStatus
@@ -55,6 +55,7 @@ interface State {
 
   openOrFocusSsh(nodeId: string): void
   openAnotherSsh(nodeId: string): void
+  openRdp(nodeId: string): void
   connectWith(username: string, password: string): void
   cancelConnect(): void
   setActiveTab(id: string): void
@@ -94,15 +95,15 @@ export function takeCreds(sessionId: string): { username?: string; password?: st
   return c
 }
 
-function startSshTab(
+function startSessionTab(
   set: (p: Partial<State>) => void,
   get: () => State,
-  node: SshNode,
+  node: SshNode | RdpNode,
   creds: { username?: string; password?: string }
 ): void {
   const id = newId()
   pendingCreds.set(id, creds)
-  const tab: Tab = { id, kind: 'ssh', nodeId: node.id, title: node.name || node.host, status: 'connecting' }
+  const tab: Tab = { id, kind: node.kind, nodeId: node.id, title: node.name || node.host, status: 'connecting' }
   set({ tabs: [...get().tabs, tab], activeTab: id })
 }
 
@@ -163,7 +164,20 @@ export const useStore = create<State>((set, get) => ({
     if (needUsername || needPassword) {
       return set({ pendingConnect: { nodeId, name: node.name || node.host, needUsername, needPassword } })
     }
-    startSshTab(set, get, node, {})
+    startSessionTab(set, get, node, {})
+  },
+
+  openRdp(nodeId) {
+    const existing = get().tabs.find((t) => t.nodeId === nodeId && t.status !== 'closed' && t.status !== 'error')
+    if (existing) return set({ activeTab: existing.id })
+    const node = get().nodes.find((n) => n.id === nodeId)
+    if (!node || node.kind !== 'rdp') return
+    const needUsername = !node.username
+    const needPassword = !node.password
+    if (needUsername || needPassword) {
+      return set({ pendingConnect: { nodeId, name: node.name || node.host, needUsername, needPassword } })
+    }
+    startSessionTab(set, get, node, {})
   },
 
   connectWith(username, password) {
@@ -171,15 +185,17 @@ export const useStore = create<State>((set, get) => ({
     if (!pc) return
     const node = get().nodes.find((n) => n.id === pc.nodeId)
     set({ pendingConnect: null })
-    if (!node || node.kind !== 'ssh') return
-    startSshTab(set, get, node, { username: username || undefined, password: password || undefined })
+    if (!node || (node.kind !== 'ssh' && node.kind !== 'rdp')) return
+    startSessionTab(set, get, node, { username: username || undefined, password: password || undefined })
   },
 
   cancelConnect: () => set({ pendingConnect: null }),
 
   closeTab(id) {
     if (id === 'home') return
-    window.orkestro.ssh.close(id)
+    const tab = get().tabs.find((t) => t.id === id)
+    if (tab?.kind === 'rdp') window.orkestro.rdp.close(id)
+    else window.orkestro.ssh.close(id)
     set((s) => {
       const tabs = s.tabs.filter((t) => t.id !== id)
       const activeTab = s.activeTab === id ? (tabs[tabs.length - 1]?.id ?? 'home') : s.activeTab

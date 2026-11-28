@@ -9,6 +9,10 @@ files:
   - package.json
 asarUnpack:
   - '**/*.node'
+extraResources:
+  # RDP-helper (FreeRDP) кладётся в Contents/Resources рядом с приложением.
+  - from: native/rdp-helper/build/ork-rdp-helper
+    to: ork-rdp-helper
 afterPack: build/afterPack.cjs
 mac:
   target:
