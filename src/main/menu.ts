@@ -28,6 +28,9 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
         { label: 'New SSH Connection', accelerator: 'Alt+Cmd+N', click: () => send('new-ssh') },
         { label: 'New Folder', accelerator: 'Shift+Cmd+N', click: () => send('new-folder') },
         { type: 'separator' },
+        { label: 'Import from Remote Desktop Manager…', click: () => send('import-rdm') },
+        { label: 'Export to Remote Desktop Manager…', click: () => send('export-rdm') },
+        { type: 'separator' },
         { role: 'close' }
       ]
     },

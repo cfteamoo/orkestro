@@ -5,6 +5,7 @@ import type { Settings, TreeNode } from '@shared/model'
 import { VaultStore, WrongPasswordError } from './vault/store'
 import { checkForUpdates, displayVersion } from './updates'
 import { buildMenu } from './menu'
+import { importRdm, exportRdmFile } from './rdm/service'
 
 // macOS не должен спрашивать пароль связки ключей при запуске: Chromium работает с mock keychain.
 app.commandLine.appendSwitch('use-mock-keychain')
@@ -119,6 +120,8 @@ function registerIpc(): void {
   ipcMain.handle(IPC.vaultEnableMaster, (_e, password: string) => vault.enableMasterPassword(password))
   ipcMain.handle(IPC.vaultDisableMaster, () => vault.disableMasterPassword())
   ipcMain.handle(IPC.updatesCheck, () => checkForUpdates(app.getVersion()))
+  ipcMain.handle(IPC.rdmImport, () => importRdm(vault, win))
+  ipcMain.handle(IPC.rdmExport, () => exportRdmFile(vault, win))
 }
 
 app.whenReady().then(async () => {

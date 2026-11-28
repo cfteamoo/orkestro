@@ -25,8 +25,12 @@ interface State {
   aboutOpen: boolean
   sidebarVisible: boolean
   query: string
+  notice: { title: string; lines: string[]; tone: 'ok' | 'warn' | 'error' } | null
 
   init(): Promise<void>
+  importRdm(): Promise<void>
+  exportRdm(): Promise<void>
+  dismissNotice(): void
   unlock(password: string): Promise<string | null>
   select(id: string | null): void
   setQuery(q: string): void
@@ -79,6 +83,40 @@ export const useStore = create<State>((set, get) => ({
   aboutOpen: false,
   sidebarVisible: true,
   query: '',
+  notice: null,
+
+  dismissNotice: () => set({ notice: null }),
+
+  async importRdm() {
+    const r = await api().rdm.import()
+    if (r.canceled) return
+    if (!r.ok) return set({ notice: { title: 'Импорт не удался', lines: [r.error ?? 'Ошибка'], tone: 'error' } })
+    const st = await api().vault.state()
+    set({ nodes: st.nodes })
+    const lines = [
+      `Папок: ${r.folders}, RDP: ${r.rdp}, SSH: ${r.ssh}.`,
+      ...(r.passwordsUnavailable
+        ? [
+            'Пароли не перенесены: для этого нужен экспорт из RDM с парольной фразой (мастер-ключом). Структура и адреса на месте.'
+          ]
+        : [`Паролей перенесено: ${r.passwordsImported}${r.passwordsFailed ? `, не удалось: ${r.passwordsFailed}` : ''}.`]),
+      ...(r.warnings ?? [])
+    ]
+    set({ notice: { title: 'Импорт завершён', lines, tone: r.passwordsUnavailable || r.passwordsFailed ? 'warn' : 'ok' } })
+  },
+
+  async exportRdm() {
+    const r = await api().rdm.export()
+    if (r.canceled) return
+    if (!r.ok) return set({ notice: { title: 'Экспорт не удался', lines: [r.error ?? 'Ошибка'], tone: 'error' } })
+    const lines = [
+      `Файл сохранён.`,
+      ...(r.passwordsOmitted
+        ? [`Пароли (${r.passwordsOmitted}) в файл не записаны: для этого нужен экспорт с парольной фразой. Структура и адреса записаны.`]
+        : [])
+    ]
+    set({ notice: { title: 'Экспорт завершён', lines, tone: r.passwordsOmitted ? 'warn' : 'ok' } })
+  },
 
   async init() {
     const [vault, appInfo, accent] = await Promise.all([
