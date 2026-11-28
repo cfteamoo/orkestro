@@ -1,7 +1,7 @@
 // Ad-hoc подпись перед упаковкой в .dmg.
-// На Apple Silicon любой исполняемый файл должен быть подписан (хотя бы ad-hoc «-»),
-// иначе не запустится. Подписываем RDP-helper, затем всё приложение целиком.
-// Apple Developer ID нет, поэтому Gatekeeper при первом запуске всё равно спросит «Всё равно открыть».
+// На Apple Silicon любой исполняемый код должен быть подписан (хотя бы ad-hoc «-»).
+// Подписываем библиотеки FreeRDP и RDP-helper, затем всё приложение целиком.
+// Apple Developer ID нет, поэтому Gatekeeper при первом запуске спросит «Всё равно открыть».
 const { execFileSync } = require('node:child_process')
 const path = require('node:path')
 const fs = require('node:fs')
@@ -15,8 +15,12 @@ exports.default = async function afterPack(context) {
   const appName = context.packager.appInfo.productFilename
   const app = path.join(context.appOutDir, `${appName}.app`)
 
-  // Сначала вложенный helper (если есть), потом приложение целиком.
-  const helper = path.join(app, 'Contents', 'Resources', 'ork-rdp-helper')
+  const rdpDir = path.join(app, 'Contents', 'Resources', 'rdp')
+  const libsDir = path.join(rdpDir, 'libs')
+  if (fs.existsSync(libsDir)) {
+    for (const f of fs.readdirSync(libsDir)) sign(path.join(libsDir, f))
+  }
+  const helper = path.join(rdpDir, 'ork-rdp-helper')
   if (fs.existsSync(helper)) sign(helper)
 
   execFileSync('codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'inherit' })

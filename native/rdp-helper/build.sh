@@ -13,7 +13,7 @@ LIBS="$(pkg-config --libs $PKGS)"
 
 EXTRA=""
 if [ "$(uname)" = "Darwin" ]; then
-  EXTRA="-Wl,-rpath,$(brew --prefix)/lib -mmacosx-version-min=13.0"
+  EXTRA="-Wl,-rpath,$(brew --prefix)/lib -Wl,-headerpad_max_install_names -mmacosx-version-min=13.0"
 fi
 
 CC="${CC:-clang}"

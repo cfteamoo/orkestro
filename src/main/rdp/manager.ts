@@ -31,7 +31,7 @@ interface Session {
 
 function helperPath(): string {
   // В собранном приложении — в ресурсах; в разработке — в native/rdp-helper/build.
-  if (app.isPackaged) return join(process.resourcesPath, 'ork-rdp-helper')
+  if (app.isPackaged) return join(process.resourcesPath, 'rdp', 'ork-rdp-helper')
   return join(app.getAppPath(), 'native/rdp-helper/build/ork-rdp-helper')
 }
 
