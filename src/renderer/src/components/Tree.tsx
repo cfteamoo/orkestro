@@ -37,9 +37,15 @@ export function Tree() {
   const settings = useStore((s) => s.settings)
   const selectedId = useStore((s) => s.selectedId)
   const renamingId = useStore((s) => s.renamingId)
-  const { select, setRenaming, rename, toggleFolder, openEditor, move, remove, addFolder, addConnection } =
+  const { select, setRenaming, rename, toggleFolder, openEditor, move, remove, addFolder, addConnection, openOrFocusSsh, openAnotherSsh } =
     useStore.getState()
   const iconColor = useIconColor()
+  const tabs = useStore((s) => s.tabs)
+  const liveIds = useMemo(() => {
+    const set = new Set<string>()
+    for (const t of tabs) if (t.nodeId && t.status !== 'closed' && t.status !== 'error') set.add(t.nodeId)
+    return set
+  }, [tabs])
 
   const rows = useMemo(() => flatten(nodes, settings.sort), [nodes, settings.sort])
   const [focused, setFocused] = useState(false)
@@ -138,7 +144,15 @@ export function Tree() {
     ]
     if (!node) return create
     return [
-      ...(node.kind !== 'folder'
+      ...(node.kind === 'ssh'
+        ? ([
+            { label: 'Open', onClick: () => openOrFocusSsh(node.id) },
+            { label: 'Open Another Session', onClick: () => openAnotherSsh(node.id) },
+            { label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) },
+            'separator'
+          ] as MenuEntry[])
+        : []),
+      ...(node.kind === 'rdp'
         ? ([{ label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) }, 'separator'] as MenuEntry[])
         : []),
       { label: 'Rename', shortcut: '↩', onClick: () => setRenaming(node.id) },
@@ -215,10 +229,15 @@ export function Tree() {
               e.stopPropagation()
               performDrop(node.id, dropPosFor(e, node))
             }}
-            onMouseDown={() => select(node.id)}
+            onMouseDown={() => {
+              select(node.id)
+              // Клик по живому подключению переключает на его вкладку, а не переподключает.
+              if (liveIds.has(node.id) && node.kind === 'ssh') openOrFocusSsh(node.id)
+            }}
             onDoubleClick={(e) => {
               if ((e.target as HTMLElement).closest('[data-chevron]')) return
               if (node.kind === 'folder') toggleFolder(node.id)
+              else if (node.kind === 'ssh') openOrFocusSsh(node.id)
               else openEditor(node.id)
             }}
             onContextMenu={(e) => {
@@ -273,7 +292,19 @@ export function Tree() {
                 onDone={(v) => (v === null ? setRenaming(null) : rename(node.id, v))}
               />
             ) : (
-              <span className="min-w-0 flex-1 truncate">{node.name || 'Без имени'}</span>
+              <span
+                className="min-w-0 flex-1 truncate"
+                style={{ fontWeight: liveIds.has(node.id) ? 600 : undefined }}
+              >
+                {node.name || 'Без имени'}
+              </span>
+            )}
+            {liveIds.has(node.id) && (
+              <span
+                className="ml-1 h-[7px] w-[7px] shrink-0 rounded-full"
+                style={{ background: 'var(--live)' }}
+                title="Подключено"
+              />
             )}
           </div>
         )

@@ -41,12 +41,16 @@ export interface RdpNode extends BaseNode {
   foreign?: Record<string, unknown>
 }
 
+export type TermTheme = 'app' | 'dark' | 'light'
+
 export interface SshNode extends BaseNode {
   kind: 'ssh'
   host: string
   port: number
   username: string
   password: Secret | null
+  /** Тема цветов терминала для этого подключения; 'default' — как в настройках программы. */
+  termTheme?: TermTheme | 'default'
   foreign?: Record<string, unknown>
 }
 
@@ -76,6 +80,8 @@ export interface Settings {
   contrast: Contrast
   /** Видимые кнопки панели инструментов, по порядку. */
   toolbar: ToolbarButton[]
+  /** Тема цветов терминала по умолчанию. */
+  terminalTheme: TermTheme
   /** Проверять обновления при запуске. */
   checkUpdates: boolean
   /** Включён ли мастер-пароль (ключ выводится из пароля, не хранится). */
@@ -90,6 +96,7 @@ export const DEFAULT_SETTINGS: Settings = {
   density: 'compact',
   contrast: 'high',
   toolbar: ['new-rdp', 'new-ssh', 'new-folder', 'settings'],
+  terminalTheme: 'app',
   checkUpdates: true,
   masterPassword: false
 }

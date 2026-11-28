@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ToolbarButton, Theme, IconWeight, Density, Contrast, SortMode } from '@shared/model'
+import type { ToolbarButton, Theme, IconWeight, Density, Contrast, SortMode, TermTheme } from '@shared/model'
 import { ALL_TOOLBAR_BUTTONS } from '@shared/model'
 import type { UpdateInfo } from '@shared/ipc'
 import { useStore } from '../store'
@@ -7,11 +7,12 @@ import { Modal, Card, Row, Toggle, Select } from './ui'
 import { ICON_PALETTE } from '../icons'
 import { TOOLBAR_META } from './Sidebar'
 
-type Section = 'appearance' | 'list' | 'toolbar' | 'security' | 'updates'
+type Section = 'appearance' | 'list' | 'terminal' | 'toolbar' | 'security' | 'updates'
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'appearance', label: 'Внешний вид' },
   { id: 'list', label: 'Список подключений' },
+  { id: 'terminal', label: 'Терминал' },
   { id: 'toolbar', label: 'Панель инструментов' },
   { id: 'security', label: 'Безопасность' },
   { id: 'updates', label: 'Обновления' }
@@ -43,6 +44,7 @@ export function SettingsDialog() {
           <h2 className="mb-4 text-[17px] font-semibold">{SECTIONS.find((s) => s.id === section)?.label}</h2>
           {section === 'appearance' && <Appearance />}
           {section === 'list' && <ListSettings />}
+          {section === 'terminal' && <TerminalSettings />}
           {section === 'toolbar' && <ToolbarSettings />}
           {section === 'security' && <Security />}
           {section === 'updates' && <Updates />}
@@ -148,6 +150,26 @@ function ListSettings() {
           options={[
             { value: 'high', label: 'Высокий' },
             { value: 'normal', label: 'Обычный' }
+          ]}
+        />
+      </Row>
+    </Card>
+  )
+}
+
+function TerminalSettings() {
+  const theme = useStore((st) => st.settings.terminalTheme)
+  const update = useStore.getState().updateSettings
+  return (
+    <Card hint="Цвета терминала SSH. На отдельном подключении можно задать свой вариант в его свойствах.">
+      <Row label="Тема">
+        <Select<TermTheme>
+          value={theme}
+          onChange={(terminalTheme) => update({ terminalTheme })}
+          options={[
+            { value: 'app', label: 'Как тема программы' },
+            { value: 'dark', label: 'Всегда тёмная' },
+            { value: 'light', label: 'Всегда светлая' }
           ]}
         />
       </Row>

@@ -1,8 +1,26 @@
 import { create } from 'zustand'
 import type { TreeNode, Settings, NodeKind, FolderNode, RdpNode, SshNode } from '@shared/model'
 import { DEFAULT_SETTINGS } from '@shared/model'
-import type { VaultInfo, AppInfo } from '@shared/ipc'
+import type { VaultInfo, AppInfo, SshStatusEvent } from '@shared/ipc'
 import { removeNode, moveNode, nextOrder, newId } from '@shared/tree'
+
+export type SessionStatus = 'connecting' | 'ready' | 'closed' | 'error'
+
+export interface Tab {
+  id: string // он же sessionId
+  kind: 'home' | 'ssh'
+  nodeId?: string
+  title: string
+  status?: SessionStatus
+  statusMessage?: string
+}
+
+export interface PendingConnect {
+  nodeId: string
+  name: string
+  needUsername: boolean
+  needPassword: boolean
+}
 
 const api = () => window.orkestro
 
@@ -26,11 +44,23 @@ interface State {
   sidebarVisible: boolean
   query: string
   notice: { title: string; lines: string[]; tone: 'ok' | 'warn' | 'error' } | null
+  tabs: Tab[]
+  activeTab: string
+  pendingConnect: PendingConnect | null
 
   init(): Promise<void>
   importRdm(): Promise<void>
   exportRdm(): Promise<void>
   dismissNotice(): void
+
+  openOrFocusSsh(nodeId: string): void
+  openAnotherSsh(nodeId: string): void
+  connectWith(username: string, password: string): void
+  cancelConnect(): void
+  setActiveTab(id: string): void
+  closeTab(id: string): void
+  setTabStatus(e: SshStatusEvent): void
+  liveNodeIds(): Set<string>
   unlock(password: string): Promise<string | null>
   select(id: string | null): void
   setQuery(q: string): void
@@ -54,6 +84,26 @@ interface State {
 
 function persist(nodes: TreeNode[]): void {
   void api().vault.saveNodes(nodes)
+}
+
+/** Разовые логин/пароль для сессии (из диалога при открытии). Терминал забирает и удаляет. */
+const pendingCreds = new Map<string, { username?: string; password?: string }>()
+export function takeCreds(sessionId: string): { username?: string; password?: string } {
+  const c = pendingCreds.get(sessionId) ?? {}
+  pendingCreds.delete(sessionId)
+  return c
+}
+
+function startSshTab(
+  set: (p: Partial<State>) => void,
+  get: () => State,
+  node: SshNode,
+  creds: { username?: string; password?: string }
+): void {
+  const id = newId()
+  pendingCreds.set(id, creds)
+  const tab: Tab = { id, kind: 'ssh', nodeId: node.id, title: node.name || node.host, status: 'connecting' }
+  set({ tabs: [...get().tabs, tab], activeTab: id })
 }
 
 /** Куда класть новый узел: в выбранную папку или рядом с выбранным подключением. */
@@ -84,8 +134,64 @@ export const useStore = create<State>((set, get) => ({
   sidebarVisible: true,
   query: '',
   notice: null,
+  tabs: [{ id: 'home', kind: 'home', title: 'Home' }],
+  activeTab: 'home',
+  pendingConnect: null,
 
   dismissNotice: () => set({ notice: null }),
+
+  setActiveTab: (activeTab) => set({ activeTab }),
+
+  liveNodeIds() {
+    const ids = new Set<string>()
+    for (const t of get().tabs) if (t.nodeId && t.status !== 'closed' && t.status !== 'error') ids.add(t.nodeId)
+    return ids
+  },
+
+  openOrFocusSsh(nodeId) {
+    // Клик по живому подключению переключает на его вкладку, а не переподключает.
+    const existing = get().tabs.find((t) => t.nodeId === nodeId && t.status !== 'closed' && t.status !== 'error')
+    if (existing) return set({ activeTab: existing.id })
+    get().openAnotherSsh(nodeId)
+  },
+
+  openAnotherSsh(nodeId) {
+    const node = get().nodes.find((n) => n.id === nodeId)
+    if (!node || node.kind !== 'ssh') return
+    const needUsername = !node.username
+    const needPassword = !node.password
+    if (needUsername || needPassword) {
+      return set({ pendingConnect: { nodeId, name: node.name || node.host, needUsername, needPassword } })
+    }
+    startSshTab(set, get, node, {})
+  },
+
+  connectWith(username, password) {
+    const pc = get().pendingConnect
+    if (!pc) return
+    const node = get().nodes.find((n) => n.id === pc.nodeId)
+    set({ pendingConnect: null })
+    if (!node || node.kind !== 'ssh') return
+    startSshTab(set, get, node, { username: username || undefined, password: password || undefined })
+  },
+
+  cancelConnect: () => set({ pendingConnect: null }),
+
+  closeTab(id) {
+    if (id === 'home') return
+    window.orkestro.ssh.close(id)
+    set((s) => {
+      const tabs = s.tabs.filter((t) => t.id !== id)
+      const activeTab = s.activeTab === id ? (tabs[tabs.length - 1]?.id ?? 'home') : s.activeTab
+      return { tabs, activeTab }
+    })
+  },
+
+  setTabStatus(e) {
+    set((s) => ({
+      tabs: s.tabs.map((t) => (t.id === e.sessionId ? { ...t, status: e.status, statusMessage: e.message } : t))
+    }))
+  },
 
   async importRdm() {
     const r = await api().rdm.import()

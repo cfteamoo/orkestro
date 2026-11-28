@@ -1,17 +1,23 @@
 import { useState } from 'react'
 import type { ConnectionNode } from '@shared/model'
 import { useStore } from '../store'
-import { Modal, Card, Row, SegTabs } from './ui'
+import { Modal, Card, Row, SegTabs, InheritedSelect } from './ui'
+import type { TermTheme } from '@shared/model'
 import { NodeIcon } from '../icons'
 import { useIconColor } from '../theme'
 
 type TabId = 'general' | 'login'
+
+function termThemeLabel(t: TermTheme): string {
+  return t === 'dark' ? 'Всегда тёмная' : t === 'light' ? 'Всегда светлая' : 'Как тема программы'
+}
 
 /** Свойства подключения. Высота одинаковая на всех вкладках. */
 export function ConnectionDialog({ node }: { node: ConnectionNode }) {
   const { updateNode, commitDraft, cancelDraft, openEditor } = useStore.getState()
   const isDraft = useStore((s) => s.draftId === node.id)
   const iconColor = useIconColor()
+  const appTermTheme = useStore((s) => s.settings.terminalTheme)
   const [tab, setTab] = useState<TabId>('general')
   const [draft, setDraft] = useState<ConnectionNode>(node)
   const [newPassword, setNewPassword] = useState('')
@@ -88,6 +94,20 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                 }}
               />
             </Row>
+            {draft.kind === 'ssh' && (
+              <Row label="Тема терминала">
+                <InheritedSelect<TermTheme>
+                  value={draft.termTheme ?? 'default'}
+                  inheritedLabel={termThemeLabel(appTermTheme)}
+                  onChange={(v) => set('termTheme', v)}
+                  options={[
+                    { value: 'app', label: 'Как тема программы' },
+                    { value: 'dark', label: 'Всегда тёмная' },
+                    { value: 'light', label: 'Всегда светлая' }
+                  ]}
+                />
+              </Row>
+            )}
           </Card>
         )}
 
