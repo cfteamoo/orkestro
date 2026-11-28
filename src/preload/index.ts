@@ -32,6 +32,14 @@ const api: OrkestroApi = {
   rdm: {
     import: () => ipcRenderer.invoke(IPC.rdmImport),
     export: () => ipcRenderer.invoke(IPC.rdmExport)
+  },
+  ssh: {
+    open: (req) => ipcRenderer.invoke(IPC.sshOpen, req),
+    input: (sessionId, data) => ipcRenderer.send(IPC.sshInput, sessionId, data),
+    resize: (sessionId, cols, rows) => ipcRenderer.send(IPC.sshResize, sessionId, cols, rows),
+    close: (sessionId) => ipcRenderer.send(IPC.sshClose, sessionId),
+    onData: (cb) => on(IPC.sshData, cb),
+    onStatus: (cb) => on(IPC.sshStatus, cb)
   }
 }
 

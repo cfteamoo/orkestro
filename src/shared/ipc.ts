@@ -91,6 +91,30 @@ export interface OrkestroApi {
     import(): Promise<ImportSummary>
     export(): Promise<ExportSummary>
   }
+  ssh: {
+    /** Открыть сессию. username/password — разовые, если у подключения их нет. */
+    open(req: SshOpenRequest): Promise<{ ok: boolean; error?: string }>
+    input(sessionId: string, data: string): void
+    resize(sessionId: string, cols: number, rows: number): void
+    close(sessionId: string): void
+    onData(cb: (e: { sessionId: string; data: string }) => void): () => void
+    onStatus(cb: (e: SshStatusEvent) => void): () => void
+  }
+}
+
+export interface SshOpenRequest {
+  sessionId: string
+  nodeId: string
+  cols: number
+  rows: number
+  username?: string
+  password?: string
+}
+
+export interface SshStatusEvent {
+  sessionId: string
+  status: 'connecting' | 'ready' | 'closed' | 'error'
+  message?: string
 }
 
 export const IPC = {
@@ -110,7 +134,13 @@ export const IPC = {
   vaultDisableMaster: 'vault:disable-master',
   updatesCheck: 'updates:check',
   rdmImport: 'rdm:import',
-  rdmExport: 'rdm:export'
+  rdmExport: 'rdm:export',
+  sshOpen: 'ssh:open',
+  sshInput: 'ssh:input',
+  sshResize: 'ssh:resize',
+  sshClose: 'ssh:close',
+  sshData: 'ssh:data',
+  sshStatus: 'ssh:status'
 } as const
 
 export const REPO_OWNER = 'cfteamoo'

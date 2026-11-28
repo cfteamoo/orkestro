@@ -22,6 +22,7 @@ export function App() {
     const st = useStore.getState()
     void st.init()
     const offAccent = window.orkestro.app.onAccentChange((accent) => useStore.setState({ accent }))
+    const offStatus = window.orkestro.ssh.onStatus((e) => useStore.getState().setTabStatus(e))
     const offMenu = window.orkestro.app.onMenu((cmd) => {
       const s = useStore.getState()
       if (s.phase !== 'ready') return
@@ -50,6 +51,7 @@ export function App() {
     return () => {
       offAccent()
       offMenu()
+      offStatus()
     }
   }, [])
 
@@ -95,7 +97,62 @@ export function App() {
       {settingsOpen && <SettingsDialog />}
       {aboutOpen && <AboutDialog />}
       <NoticeDialog />
+      <ConnectPrompt />
     </div>
+  )
+}
+
+function ConnectPrompt() {
+  const pc = useStore((s) => s.pendingConnect)
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  useEffect(() => {
+    setUsername('')
+    setPassword('')
+  }, [pc?.nodeId])
+  if (!pc) return null
+  return (
+    <Modal width={360} onClose={() => useStore.getState().cancelConnect()}>
+      <form
+        className="px-6 pb-5 pt-6"
+        onSubmit={(e) => {
+          e.preventDefault()
+          useStore.getState().connectWith(username, password)
+        }}
+      >
+        <div className="mb-3 text-[15px] font-semibold">{pc.name}</div>
+        <p className="mb-3 text-[12px]" style={{ color: 'var(--text-2)' }}>
+          Данные нужны для входа и не сохраняются.
+        </p>
+        {pc.needUsername && (
+          <input
+            autoFocus
+            className="mac-field mb-2 w-full"
+            placeholder="Пользователь"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+        )}
+        {pc.needPassword && (
+          <input
+            autoFocus={!pc.needUsername}
+            type="password"
+            className="mac-field mb-2 w-full"
+            placeholder="Пароль"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        )}
+        <div className="mt-3 flex justify-end gap-2">
+          <button type="button" className="mac-button" onClick={() => useStore.getState().cancelConnect()}>
+            Отмена
+          </button>
+          <button type="submit" className="mac-button primary">
+            Подключиться
+          </button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 

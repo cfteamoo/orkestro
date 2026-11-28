@@ -6,6 +6,8 @@ import { VaultStore, WrongPasswordError } from './vault/store'
 import { checkForUpdates, displayVersion } from './updates'
 import { buildMenu } from './menu'
 import { importRdm, exportRdmFile } from './rdm/service'
+import { makeSshManager, type SshManager } from './ssh/manager'
+import type { SshOpenRequest } from '@shared/ipc'
 
 // macOS не должен спрашивать пароль связки ключей при запуске: Chromium работает с mock keychain.
 app.commandLine.appendSwitch('use-mock-keychain')
@@ -16,6 +18,7 @@ app.setName('Orkestro')
 
 let win: BrowserWindow | null = null
 let vault: VaultStore
+let ssh: SshManager | null = null
 
 function vaultPaths() {
   const docs = join(app.getPath('documents'), 'Orkestro')
@@ -60,6 +63,8 @@ function createWindow(): void {
     }
   })
 
+  ssh = makeSshManager(win.webContents, { data: IPC.sshData, status: IPC.sshStatus })
+
   win.once('ready-to-show', () => win?.show())
 
   // Внешние ссылки — в браузере, не внутри окна.
@@ -76,6 +81,8 @@ function createWindow(): void {
   }
 
   win.on('closed', () => {
+    ssh?.closeAll()
+    ssh = null
     win = null
   })
 }
@@ -122,6 +129,35 @@ function registerIpc(): void {
   ipcMain.handle(IPC.updatesCheck, () => checkForUpdates(app.getVersion()))
   ipcMain.handle(IPC.rdmImport, () => importRdm(vault, win))
   ipcMain.handle(IPC.rdmExport, () => exportRdmFile(vault, win))
+
+  ipcMain.handle(IPC.sshOpen, (_e, req: SshOpenRequest) => {
+    if (!ssh) return { ok: false, error: 'окно закрыто' }
+    const node = vault.getNodes().find((n) => n.id === req.nodeId)
+    if (!node || node.kind !== 'ssh') return { ok: false, error: 'подключение не найдено' }
+    const username = req.username || node.username
+    if (!username) return { ok: false, error: 'нужен пользователь' }
+    let password = req.password
+    if (password === undefined && node.password) {
+      try {
+        password = vault.decrypt(node.password)
+      } catch {
+        return { ok: false, error: 'не удалось расшифровать пароль' }
+      }
+    }
+    ssh.open({
+      sessionId: req.sessionId,
+      host: node.host,
+      port: node.port || 22,
+      username,
+      password,
+      cols: req.cols,
+      rows: req.rows
+    })
+    return { ok: true }
+  })
+  ipcMain.on(IPC.sshInput, (_e, sessionId: string, data: string) => ssh?.write(sessionId, data))
+  ipcMain.on(IPC.sshResize, (_e, sessionId: string, cols: number, rows: number) => ssh?.resize(sessionId, cols, rows))
+  ipcMain.on(IPC.sshClose, (_e, sessionId: string) => ssh?.close(sessionId))
 }
 
 app.whenReady().then(async () => {
