@@ -65,10 +65,25 @@ export type Density = 'compact' | 'regular'
 export type Contrast = 'high' | 'normal'
 
 /** Кнопки панели инструментов сайдбара. */
-export type ToolbarButton = 'new-rdp' | 'new-ssh' | 'new-folder' | 'delete' | 'sort' | 'settings'
+export type ToolbarButton =
+  | 'new-rdp'
+  | 'new-ssh'
+  | 'new-folder'
+  | 'properties'
+  | 'copy-user'
+  | 'copy-pass'
+  | 'delete'
+  | 'sort'
+  | 'settings'
 export const ALL_TOOLBAR_BUTTONS: ToolbarButton[] = [
-  'new-rdp', 'new-ssh', 'new-folder', 'delete', 'sort', 'settings'
+  'new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'delete', 'sort', 'settings'
 ]
+/** Buttons added in toolbar version 2; appended to toolbars saved by older versions. */
+export const TOOLBAR_V2_BUTTONS: ToolbarButton[] = ['properties', 'copy-user', 'copy-pass']
+export const TOOLBAR_VERSION = 2
+
+export const SIDEBAR_MIN = 220
+export const SIDEBAR_MAX = 520
 
 export interface Settings {
   theme: Theme
@@ -80,6 +95,10 @@ export interface Settings {
   contrast: Contrast
   /** Видимые кнопки панели инструментов, по порядку. */
   toolbar: ToolbarButton[]
+  /** Toolbar layout version (used to append newly added buttons once). */
+  toolbarVersion: number
+  /** Sidebar width in px (user-resizable). */
+  sidebarWidth: number
   /** Тема цветов терминала по умолчанию. */
   terminalTheme: TermTheme
   /** Проверять обновления при запуске. */
@@ -95,7 +114,9 @@ export const DEFAULT_SETTINGS: Settings = {
   sort: 'az',
   density: 'compact',
   contrast: 'high',
-  toolbar: ['new-rdp', 'new-ssh', 'new-folder', 'settings'],
+  toolbar: ['new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'settings'],
+  toolbarVersion: TOOLBAR_VERSION,
+  sidebarWidth: 280,
   terminalTheme: 'app',
   checkUpdates: true,
   masterPassword: false

@@ -149,6 +149,9 @@ export function Tree() {
             { label: 'Open', onClick: () => openOrFocusSsh(node.id) },
             { label: 'Open Another Session', onClick: () => openAnotherSsh(node.id) },
             { label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) },
+            'separator',
+            { label: 'Copy Username', onClick: () => useStore.getState().copyUsername(node.id) },
+            { label: 'Copy Password', disabled: !node.password, onClick: () => void useStore.getState().copyPassword(node.id) },
             'separator'
           ] as MenuEntry[])
         : []),
@@ -156,6 +159,9 @@ export function Tree() {
         ? ([
             { label: 'Open', onClick: () => openRdp(node.id) },
             { label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) },
+            'separator',
+            { label: 'Copy Username', onClick: () => useStore.getState().copyUsername(node.id) },
+            { label: 'Copy Password', disabled: !node.password, onClick: () => void useStore.getState().copyPassword(node.id) },
             'separator'
           ] as MenuEntry[])
         : []),

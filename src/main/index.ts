@@ -1,10 +1,11 @@
-import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard } from 'electron'
 import { join } from 'node:path'
 import { IPC, REPO_URL, type VaultInfo } from '@shared/ipc'
 import type { Settings, TreeNode } from '@shared/model'
 import { VaultStore, WrongPasswordError } from './vault/store'
 import { checkForUpdates, displayVersion } from './updates'
 import { buildMenu } from './menu'
+import { loadWindowState, initialSize, trackWindowState } from './windowState'
 import { importRdm, exportRdmFile } from './rdm/service'
 import { makeSshManager, type SshManager } from './ssh/manager'
 import { RdpManager } from './rdp/manager'
@@ -47,14 +48,14 @@ function applyTheme(settings: Settings): void {
 }
 
 function createWindow(): void {
+  const winState = loadWindowState()
   win = new BrowserWindow({
-    width: 1200,
-    height: 760,
+    ...initialSize(winState),
     minWidth: 760,
     minHeight: 480,
     show: false,
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 18, y: 18 },
+    trafficLightPosition: { x: 14, y: 12 },
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff',
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
@@ -77,6 +78,7 @@ function createWindow(): void {
     status: (sessionId, status, message) => emit(IPC.rdpStatus, { sessionId, status, message })
   })
 
+  trackWindowState(win, winState)
   win.once('ready-to-show', () => win?.show())
 
   // Внешние ссылки — в браузере, не внутри окна.
@@ -113,6 +115,18 @@ function registerIpc(): void {
     if (typeof url === 'string' && url.startsWith('https://')) return shell.openExternal(url)
   })
   ipcMain.handle(IPC.showVault, () => shell.showItemInFolder(vault.path))
+  ipcMain.handle(IPC.copyText, (_e, text: string) => clipboard.writeText(String(text ?? '')))
+  ipcMain.handle(IPC.vaultCopyPassword, (_e, nodeId: string) => {
+    const node = vault.getNodes().find((n) => n.id === nodeId)
+    if (!node || node.kind === 'folder') return { ok: false, error: 'not a connection' }
+    if (!node.password) return { ok: false, error: 'no password' }
+    try {
+      clipboard.writeText(vault.decrypt(node.password))
+      return { ok: true }
+    } catch {
+      return { ok: false, error: 'decrypt failed' }
+    }
+  })
 
   ipcMain.handle(IPC.vaultOpen, async (): Promise<VaultInfo> => {
     try {

@@ -118,6 +118,33 @@ export const ResetIcon = (p: P) => (
   </Svg>
 )
 
+export const UserIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="8.5" r="3.5" />
+    <path d="M5 19.5c1.2-3.3 3.9-5 7-5s5.8 1.7 7 5" />
+  </Svg>
+)
+
+export const KeyIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="8" cy="15" r="3.5" />
+    <path d="m10.5 12.5 8-8M15.5 7.5l2 2M13.5 9.5l1.5 1.5" />
+  </Svg>
+)
+
+export const InfoIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 11v5.5M12 7.8v.2" />
+  </Svg>
+)
+
+export const MoreIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth={3} />
+  </Svg>
+)
+
 export function NodeIcon({ kind, ...p }: P & { kind: 'folder' | 'rdp' | 'ssh' }) {
   if (kind === 'folder') return <FolderIcon {...p} />
   if (kind === 'rdp') return <RdpIcon {...p} />
