@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Tab } from '../store'
-import { takeCreds } from '../store'
+import { takeCreds, useStore } from '../store'
 import {
   scanFor,
   KBD_FLAGS_RELEASE,
@@ -118,7 +118,8 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   }, [active])
 
   return (
-    <div ref={wrapRef} className="flex h-full w-full items-center justify-center overflow-hidden" style={{ background: '#111' }}>
+    <div ref={wrapRef} className="relative flex h-full w-full items-center justify-center overflow-hidden" style={{ background: '#111' }}>
+      <RdpOverlay tab={tab} />
       <canvas
         ref={canvasRef}
         tabIndex={0}
@@ -132,6 +133,70 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
         className="outline-none"
         style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', imageRendering: 'pixelated' }}
       />
+    </div>
+  )
+}
+
+/** Состояние подключения поверх картинки: подключение (со счётчиком секунд), ошибка с журналом, завершено. */
+function RdpOverlay({ tab }: { tab: Tab }) {
+  const [elapsed, setElapsed] = useState(0)
+  const host = useStore((s) => {
+    const n = s.nodes.find((x) => x.id === tab.nodeId)
+    return n && n.kind !== 'folder' ? n.host : ''
+  })
+
+  useEffect(() => {
+    if (tab.status !== 'connecting') return
+    const start = Date.now()
+    const t = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 500)
+    return () => clearInterval(t)
+  }, [tab.status])
+
+  if (tab.status === 'ready') return null
+
+  const reconnect = () => {
+    const st = useStore.getState()
+    const nodeId = tab.nodeId!
+    st.closeTab(tab.id)
+    st.openRdp(nodeId)
+  }
+
+  return (
+    <div className="absolute inset-0 z-10 flex items-center justify-center p-8" style={{ background: 'rgba(17,17,17,0.92)' }}>
+      {tab.status === 'connecting' && (
+        <div className="flex flex-col items-center gap-3 text-[13px]" style={{ color: '#d1d1d6' }}>
+          <svg className="spinner" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+            <path d="M12 3a9 9 0 1 0 9 9" />
+          </svg>
+          <div>Подключение к {host || 'серверу'}…</div>
+          <div style={{ color: '#8e8e93' }}>{elapsed} с</div>
+        </div>
+      )}
+      {(tab.status === 'error' || tab.status === 'closed') && (
+        <div className="flex max-w-[640px] flex-col gap-3" style={{ color: '#d1d1d6' }}>
+          <div className="text-[15px] font-semibold" style={{ color: tab.status === 'error' ? '#ff6961' : '#d1d1d6' }}>
+            {tab.status === 'error' ? 'Не удалось подключиться' : 'Сессия завершена'}
+          </div>
+          {tab.statusMessage && (
+            <pre
+              className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-[8px] p-3 text-[11px]"
+              style={{ background: '#1c1c1e', userSelect: 'text', fontFamily: 'ui-monospace, Menlo, monospace' }}
+            >
+              {tab.statusMessage}
+            </pre>
+          )}
+          <div className="flex gap-2">
+            <button className="mac-button primary" onClick={reconnect}>
+              Переподключить
+            </button>
+            {tab.statusMessage && (
+              <button className="mac-button" onClick={() => navigator.clipboard.writeText(tab.statusMessage ?? '')}>
+                Скопировать текст
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

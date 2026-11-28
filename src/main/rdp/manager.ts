@@ -27,7 +27,13 @@ export interface RdpOut {
 interface Session {
   proc: ChildProcess
   buf: Buffer
+  /** Последние строки журнала helper (stderr) — показываем при ошибке. */
+  log: string[]
+  error?: string
+  ready: boolean
 }
+
+const LOG_LINES = 30
 
 function helperPath(): string {
   // В собранном приложении — в ресурсах; в разработке — в native/rdp-helper/build.
@@ -57,25 +63,42 @@ export class RdpManager {
       proc = spawn(
         helperPath(),
         [info.host, String(info.port), info.username, info.domain, String(info.width), String(info.height)],
-        { env: { ...process.env, ORK_RDP_PW: info.password ?? '' }, stdio: ['pipe', 'pipe', 'pipe'] }
+        {
+          env: { ...process.env, ORK_RDP_PW: info.password ?? '', WLOG_LEVEL: 'INFO' },
+          stdio: ['pipe', 'pipe', 'pipe']
+        }
       )
     } catch (e) {
       this.out.status(info.sessionId, 'error', (e as Error).message)
       return
     }
 
-    const sess: Session = { proc, buf: Buffer.alloc(0) }
+    const sess: Session = { proc, buf: Buffer.alloc(0), log: [], ready: false }
     this.sessions.set(info.sessionId, sess)
 
     proc.stdout!.on('data', (chunk: Buffer) => {
       sess.buf = sess.buf.length ? Buffer.concat([sess.buf, chunk]) : chunk
       this.drain(info.sessionId, sess)
     })
-    proc.stderr!.on('data', (d: Buffer) => this.out.status(info.sessionId, 'connecting', d.toString().trim()))
-    proc.on('error', (e) => this.out.status(info.sessionId, 'error', e.message))
-    proc.on('exit', () => {
+    proc.stderr!.on('data', (d: Buffer) => {
+      for (const line of d.toString().split('\n')) {
+        const t = line.trim()
+        if (t) sess.log.push(t)
+      }
+      if (sess.log.length > LOG_LINES) sess.log.splice(0, sess.log.length - LOG_LINES)
+    })
+    proc.on('error', (e) => {
+      sess.error = `Не удалось запустить RDP-модуль: ${e.message}`
+      this.out.status(info.sessionId, 'error', sess.error)
+    })
+    proc.on('exit', (code, signal) => {
       this.sessions.delete(info.sessionId)
-      this.out.status(info.sessionId, 'closed')
+      if (sess.error || (!sess.ready && code !== 0)) {
+        const head = sess.error ?? `RDP-модуль завершился (код ${code ?? signal})`
+        this.out.status(info.sessionId, 'error', [head, '', ...sess.log.slice(-12)].join('\n'))
+      } else {
+        this.out.status(info.sessionId, 'closed')
+      }
     })
   }
 
@@ -94,8 +117,12 @@ export class RdpManager {
         this.out.tile(sessionId, x, y, w, h, Buffer.from(p.subarray(8)))
       } else if (type === 9) {
         const text = p.toString('utf8')
-        if (text === 'connected') this.out.status(sessionId, 'ready')
-        else this.out.status(sessionId, text === 'closed' ? 'closed' : 'connecting', text)
+        if (text === 'connected') {
+          sess.ready = true
+          this.out.status(sessionId, 'ready')
+        } else if (text.startsWith('error:')) {
+          sess.error = text.slice(6).trim()
+        }
       }
       off += 5 + len
     }
