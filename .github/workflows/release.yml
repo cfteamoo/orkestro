@@ -1,17 +1,41 @@
-# Сборка .dmg и публикация в GitHub Releases. Запускается по тегу v* (например v1.0)
-# или вручную. Сборки на macOS считаются по лимиту — запускаем только на готовых версиях.
+# Сборка .dmg и публикация в GitHub Releases.
+# Запуск: пуш в main с новой версией в package.json (1.N.0 → релиз v1.N).
+# Если релиз с такой версией уже есть — сборка на macOS не запускается (лимит ~40 в месяц).
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$(node -p "const [a,b,c]=require('./package.json').version.split('.');c==='0'?a+'.'+b:a+'.'+b+'.'+c")"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Релиз $TAG уже есть — сборку пропускаем"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Новая версия $TAG — собираем"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
@@ -33,20 +57,11 @@ jobs:
         run: npx electron-builder --mac dmg --arm64 --publish never
 
       - name: Публикация релиза
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          VER="${TAG#v}"
           gh release create "$TAG" release/*.dmg \
-            --title "Orkestro $VER" \
-            --notes-file RELEASE_NOTES.md \
-            --verify-tag
-
-      - name: Артефакт (ручной запуск)
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: Orkestro-dmg
-          path: release/*.dmg
+            --target "$GITHUB_SHA" \
+            --title "Orkestro ${TAG#v}" \
+            --notes-file RELEASE_NOTES.md
