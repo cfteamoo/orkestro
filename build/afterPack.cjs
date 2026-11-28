@@ -17,9 +17,15 @@ exports.default = async function afterPack(context) {
 
   const rdpDir = path.join(app, 'Contents', 'Resources', 'rdp')
   const libsDir = path.join(rdpDir, 'libs')
-  if (fs.existsSync(libsDir)) {
-    for (const f of fs.readdirSync(libsDir)) sign(path.join(libsDir, f))
+  // Все файлы библиотек, включая вложенные (libs/ossl-modules/legacy.dylib).
+  const walk = (dir) => {
+    for (const f of fs.readdirSync(dir)) {
+      const p = path.join(dir, f)
+      if (fs.statSync(p).isDirectory()) walk(p)
+      else sign(p)
+    }
   }
+  if (fs.existsSync(libsDir)) walk(libsDir)
   const helper = path.join(rdpDir, 'ork-rdp-helper')
   if (fs.existsSync(helper)) sign(helper)
 

@@ -104,27 +104,53 @@ def main() -> int:
     queue = [helper]
     done = set()
 
-    while queue:
-        cur = queue.pop()
-        if cur in done:
-            continue
-        done.add(cur)
-        for dep in deps_of(cur):
-            if dep.startswith(SYSTEM_PREFIXES):
+    def bundle_queue() -> int:
+        """Разобрать очередь: скопировать зависимости в libs и переписать ссылки на них."""
+        while queue:
+            cur = queue.pop()
+            if cur in done:
                 continue
-            real = resolve(dep, orig[cur], orig[helper])
-            if not real:
-                print(f'ERROR: не найдена зависимость {dep} (из {orig[cur]})', file=sys.stderr)
-                return 1
-            name = os.path.basename(dep) if not dep.startswith('/') else os.path.basename(dep)
-            dest = os.path.join(libs, name)
-            if not os.path.exists(dest):
-                shutil.copy2(real, dest)
-                os.chmod(dest, 0o755)
-                orig[dest] = real
-                run('install_name_tool', '-id', f'@executable_path/libs/{name}', dest)
-                queue.append(dest)
-            run('install_name_tool', '-change', dep, f'@executable_path/libs/{name}', cur)
+            done.add(cur)
+            for dep in deps_of(cur):
+                if dep.startswith(SYSTEM_PREFIXES):
+                    continue
+                real = resolve(dep, orig[cur], orig[helper])
+                if not real:
+                    print(f'ERROR: не найдена зависимость {dep} (из {orig[cur]})', file=sys.stderr)
+                    return 1
+                name = os.path.basename(dep)
+                dest = os.path.join(libs, name)
+                if not os.path.exists(dest):
+                    shutil.copy2(real, dest)
+                    os.chmod(dest, 0o755)
+                    orig[dest] = real
+                    run('install_name_tool', '-id', f'@executable_path/libs/{name}', dest)
+                    queue.append(dest)
+                run('install_name_tool', '-change', dep, f'@executable_path/libs/{name}', cur)
+        return 0
+
+    if bundle_queue():
+        return 1
+
+    # Модуль OpenSSL legacy (MD4 для NTLM/NLA) лежит рядом с libcrypto в ossl-modules.
+    crypto = [d for d in orig if os.path.basename(d).startswith('libcrypto')]
+    if not crypto:
+        print('ERROR: libcrypto не найдена среди зависимостей', file=sys.stderr)
+        return 1
+    legacy_src = os.path.join(os.path.dirname(orig[crypto[0]]), 'ossl-modules', 'legacy.dylib')
+    if not os.path.exists(legacy_src):
+        print(f'ERROR: нет модуля OpenSSL legacy: {legacy_src}', file=sys.stderr)
+        return 1
+    mods = os.path.join(libs, 'ossl-modules')
+    os.makedirs(mods)
+    legacy = os.path.join(mods, 'legacy.dylib')
+    shutil.copy2(legacy_src, legacy)
+    os.chmod(legacy, 0o755)
+    orig[legacy] = os.path.realpath(legacy_src)
+    run('install_name_tool', '-id', '@executable_path/libs/ossl-modules/legacy.dylib', legacy)
+    queue.append(legacy)
+    if bundle_queue():
+        return 1
 
     # Убрать rpath, ведущие наружу.
     for f in list(done):
@@ -155,7 +181,13 @@ def main() -> int:
         print(f'ERROR: helper не запустился (код {r.returncode})\n{r.stderr.decode(errors="replace")}', file=sys.stderr)
         return 1
 
-    print(f'OK: helper + {len(done) - 1} библиотек в {dist}')
+    # Самопроверка: со своими библиотеками и модулем legacy helper должен уметь MD4 (NTLM).
+    r = subprocess.run([helper, '--selftest'], capture_output=True, timeout=30)
+    if r.returncode != 0 or b'selftest ok md4' not in r.stdout:
+        print(f'ERROR: самопроверка MD4 не прошла (код {r.returncode})\n{r.stdout!r}\n{r.stderr.decode(errors="replace")}', file=sys.stderr)
+        return 1
+
+    print(f'OK: helper + {len(done) - 1} библиотек в {dist}, MD4 доступен')
     for f in sorted(done):
         print('  ', os.path.relpath(f, dist), os.path.getsize(f) // 1024, 'KB')
     return 0
