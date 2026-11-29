@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Tab } from '../store'
 import { useStore } from '../store'
 import { useT } from '../i18n'
+import { explainError } from '@shared/errors'
 
 /**
  * Connection state over a session view (RDP and SSH alike): connecting with VPN → server steps
@@ -16,6 +17,8 @@ export function SessionOverlay({ tab }: { tab: Tab }) {
     return n && n.kind !== 'folder' ? n.host : ''
   })
   const vpnStep = useStore((s) => s.vpnSteps[tab.id])
+  const [details, setDetails] = useState(false)
+  const friendly = explainError(tab.statusMessage)
 
   useEffect(() => {
     if (tab.status !== 'connecting') return
@@ -27,11 +30,37 @@ export function SessionOverlay({ tab }: { tab: Tab }) {
 
   if (tab.status === 'ready' || !tab.status) return null
 
+  // An SSH session that has worked: the terminal text stays visible under a slim bar.
+  if (tab.kind === 'ssh' && tab.everReady) {
+    const ended = tab.status === 'closed' || tab.status === 'error'
+    return (
+      <div
+        className="absolute inset-x-0 top-0 z-10 flex items-center gap-3 px-4 py-[7px] text-[12px]"
+        style={{ background: 'var(--card)', borderBottom: '0.5px solid var(--card-border)', color: 'var(--text)' }}
+      >
+        <span className="min-w-0 flex-1 truncate" title={tab.statusMessage}>
+          {!ended
+            ? L.session.reconnecting
+            : `${tab.status === 'error' ? L.session.failed : L.session.ended}${
+                tab.statusMessage ? ` · ${friendly ? L.errors[friendly] : tab.statusMessage}` : ''
+              }`}
+        </span>
+        {ended && (
+          <>
+            <button className="mac-button primary" onClick={() => useStore.getState().reconnectTab(tab.id)}>
+              {L.session.reconnect}
+            </button>
+            <button className="mac-button" onClick={() => useStore.getState().closeTab(tab.id)}>
+              {L.session.close}
+            </button>
+          </>
+        )}
+      </div>
+    )
+  }
+
   return (
-    <div
-      className="absolute inset-0 z-10 flex items-center justify-center p-8"
-      style={{ background: 'var(--content)' }}
-    >
+    <div className="absolute inset-0 z-10 flex items-center justify-center p-8" style={{ background: 'var(--content)' }}>
       {tab.status === 'connecting' && (
         <div className="flex flex-col items-center gap-3 text-[13px]" style={{ color: 'var(--text)' }}>
           <svg
@@ -69,7 +98,17 @@ export function SessionOverlay({ tab }: { tab: Tab }) {
           <div className="text-[15px] font-semibold" style={{ color: tab.status === 'error' ? '#ff3b30' : 'var(--text)' }}>
             {tab.status === 'error' ? L.session.failed : L.session.ended}
           </div>
-          {tab.statusMessage && (
+          {friendly && <div className="text-[14px]">{L.errors[friendly]}</div>}
+          {friendly && tab.statusMessage && (
+            <button
+              className="self-start text-[12px] hover:underline"
+              style={{ color: 'var(--accent)' }}
+              onClick={() => setDetails((d) => !d)}
+            >
+              {details ? L.session.hideDetails : L.session.details}
+            </button>
+          )}
+          {tab.statusMessage && (!friendly || details) && (
             <pre
               className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-[8px] p-3 text-[11px]"
               style={{

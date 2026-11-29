@@ -11,6 +11,8 @@ import { ConnectionInfoDialog } from './components/ConnectionInfo'
 import { sendCtrlAltDel } from './components/RdpView'
 import { RdmImportDialog, RdmExportDialog } from './components/RdmDialogs'
 import { FolderDialog } from './components/FolderDialog'
+import { FIND_EVENT } from './components/Terminal'
+import { DEFAULT_SETTINGS } from '@shared/model'
 import type { ConnectionNode, FolderNode } from '@shared/model'
 import { tr, useT } from './i18n'
 
@@ -52,6 +54,11 @@ export function App() {
         case 'about': return s.setAboutOpen(true)
         case 'toggle-sidebar': return s.toggleSidebar()
         case 'toggle-home': return s.toggleHome()
+        case 'close-tab': return s.activeTab !== 'home' && s.closeTab(s.activeTab)
+        case 'find': return void window.dispatchEvent(new CustomEvent(FIND_EVENT, { detail: s.activeTab }))
+        case 'font-bigger': return s.updateSettings({ sshFontSize: Math.min(32, s.settings.sshFontSize + 1) })
+        case 'font-smaller': return s.updateSettings({ sshFontSize: Math.max(9, s.settings.sshFontSize - 1) })
+        case 'font-reset': return s.updateSettings({ sshFontSize: DEFAULT_SETTINGS.sshFontSize })
         case 'rename': return sel && s.setRenaming(sel.id)
         case 'delete': return sel && confirmDelete(sel, s.nodes) && s.remove(sel.id)
         case 'import-rdm': return void s.importRdm()

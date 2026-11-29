@@ -27,7 +27,7 @@ const api: OrkestroApi = {
     saveNodes: (nodes) => ipcRenderer.invoke(IPC.vaultSaveNodes, nodes),
     saveSettings: (s) => ipcRenderer.invoke(IPC.vaultSaveSettings, s),
     encrypt: (pt) => ipcRenderer.invoke(IPC.vaultEncrypt, pt),
-    copyPassword: (nodeId) => ipcRenderer.invoke(IPC.vaultCopyPassword, nodeId),
+    copyPassword: (nodeId, sessionId) => ipcRenderer.invoke(IPC.vaultCopyPassword, nodeId, sessionId),
     reveal: (secret) => ipcRenderer.invoke(IPC.vaultReveal, secret),
     enableMasterPassword: (pw) => ipcRenderer.invoke(IPC.vaultEnableMaster, pw),
     disableMasterPassword: () => ipcRenderer.invoke(IPC.vaultDisableMaster)
@@ -87,6 +87,8 @@ const api: OrkestroApi = {
     mouse: (sessionId, flags, x, y) => ipcRenderer.send(IPC.rdpMouse, sessionId, flags, x, y),
     key: (sessionId, flags, code) => ipcRenderer.send(IPC.rdpKey, sessionId, flags, code),
     unicode: (sessionId, flags, code) => ipcRenderer.send(IPC.rdpUnicode, sessionId, flags, code),
+    syncLocks: (sessionId, caps) => ipcRenderer.send(IPC.rdpSyncLocks, sessionId, caps),
+    xmouse: (sessionId, flags, x, y) => ipcRenderer.send(IPC.rdpXmouse, sessionId, flags, x, y),
     wheel: (sessionId, delta, horizontal) => ipcRenderer.send(IPC.rdpWheel, sessionId, delta, horizontal),
     resize: (sessionId, width, height, desktopScale, deviceScale) =>
       ipcRenderer.send(IPC.rdpResize, sessionId, width, height, desktopScale, deviceScale),

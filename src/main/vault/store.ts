@@ -6,16 +6,7 @@ import { dirname, join, basename } from 'node:path'
 import type { TreeNode, Settings, Secret, BackupFrequency } from '@shared/model'
 import type { BackupInfo, BackupKind } from '@shared/ipc'
 import { DEFAULT_SETTINGS, SCHEMA_VERSION } from '@shared/model'
-import {
-  newKey,
-  deriveKey,
-  newKdfParams,
-  encryptSecret,
-  decryptSecret,
-  makeSentinel,
-  checkKey,
-  KEY_LEN
-} from './crypto'
+import { newKey, deriveKey, newKdfParams, encryptSecret, decryptSecret, makeSentinel, checkKey, KEY_LEN } from './crypto'
 import { parseVaultFile, serializeVaultFile, type VaultFile } from './format'
 import { T } from '../i18n'
 
@@ -34,7 +25,6 @@ export type VaultStatus = 'locked' | 'unlocked'
 
 /** Backups made before a new app version (and before a restore): the last 5 are kept. */
 export const BACKUPS_KEPT = 5
-
 
 const BACKUP_RE = /^Connections-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z)-(.+)\.orkestro$/
 const DAY = 24 * 60 * 60 * 1000
@@ -66,12 +56,28 @@ async function exists(p: string): Promise<boolean> {
   }
 }
 
-/** Atomic write: to a temp file next to it, then rename. */
+let tmpSeq = 0
+
+/**
+ * Atomic write: to a temp file next to it, flushed to disk, then renamed over the old one.
+ * Without the flush a power loss right after the rename could leave an empty file.
+ */
 async function writeAtomic(path: string, data: string | Buffer, mode?: number): Promise<void> {
   await fs.mkdir(dirname(path), { recursive: true })
-  const tmp = join(dirname(path), `.${basename(path)}.${process.pid}.${Date.now()}.tmp`)
-  await fs.writeFile(tmp, data, mode !== undefined ? { mode } : undefined)
-  await fs.rename(tmp, path)
+  const tmp = join(dirname(path), `.${basename(path)}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`)
+  const fh = await fs.open(tmp, 'w', mode)
+  try {
+    await fh.writeFile(data)
+    await fh.sync()
+  } finally {
+    await fh.close()
+  }
+  try {
+    await fs.rename(tmp, path)
+  } catch (e) {
+    await fs.rm(tmp, { force: true })
+    throw e
+  }
 }
 
 function mapSecrets(nodes: TreeNode[], fn: (s: Secret) => Secret): TreeNode[] {
@@ -84,6 +90,8 @@ function mapSecrets(nodes: TreeNode[], fn: (s: Secret) => Secret): TreeNode[] {
 export class VaultStore {
   private file: VaultFile | null = null
   private key: Buffer | null = null
+  /** Writes run one after another, in the order they were asked for: the newest state always wins. */
+  private writing: Promise<void> = Promise.resolve()
 
   constructor(private readonly paths: VaultPaths) {}
 
@@ -115,9 +123,7 @@ export class VaultStore {
     if (!this.file.kdf) {
       const key = await this.readKeyFile()
       if (!key || !checkKey(this.file.sentinel, key)) {
-        throw new Error(
-          T().vault.noKey
-        )
+        throw new Error(T().vault.noKey)
       }
       this.key = key
     }
@@ -316,8 +322,11 @@ export class VaultStore {
     }
   }
 
-  private async write(): Promise<void> {
-    await writeAtomic(this.paths.vault, serializeVaultFile(this.file!))
+  private write(): Promise<void> {
+    const text = serializeVaultFile(this.file!) // the state at the moment of the call
+    const done = this.writing.then(() => writeAtomic(this.paths.vault, text))
+    this.writing = done.catch(() => undefined)
+    return done
   }
 
   private requireUnlocked(): void {

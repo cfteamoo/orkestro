@@ -17,8 +17,16 @@ function makePaths(): VaultPaths {
 
 function rdp(id: string, password: RdpNode['password']): RdpNode {
   return {
-    id, kind: 'rdp', name: id, parentId: null, order: 0,
-    host: '10.0.0.1', port: 3389, username: 'u', domain: '', password
+    id,
+    kind: 'rdp',
+    name: id,
+    parentId: null,
+    order: 0,
+    host: '10.0.0.1',
+    port: 3389,
+    username: 'u',
+    domain: '',
+    password
   }
 }
 
@@ -45,6 +53,19 @@ describe('VaultStore', () => {
     expect(await s2.open()).toBe('unlocked')
     const n = s2.getNodes()[0] as RdpNode
     expect(s2.decrypt(n.password!)).toBe('секрет-42')
+  })
+
+  it('quick saves in a row land in order: the last one wins', async () => {
+    const s = new VaultStore(paths)
+    await s.open()
+    const saves = []
+    for (let i = 0; i < 30; i++) saves.push(s.save([rdp(`n${i}`, null)]))
+    await Promise.all(saves)
+    const s2 = new VaultStore(paths)
+    await s2.open()
+    expect(s2.getNodes().map((n) => n.id)).toEqual(['n29'])
+    // No temp files left next to the vault.
+    expect(readdirSync(join(paths.vault, '..')).filter((f) => f.endsWith('.tmp'))).toEqual([])
   })
 
   it('master password: the file opens locked, a wrong password does not fit', async () => {

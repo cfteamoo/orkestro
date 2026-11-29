@@ -73,17 +73,31 @@ Kept up to date for the owner and for future sessions.
   on file connections (kind 'ftp', shown as SFTP/FTP); parallel transfers (FTP client pool);
   upload name clashes (replace / ask / skip, top-level names); download folder; editor app;
   `pickDmg` for direct .dmg links in update checks.
+- **1.17 — fixes, faster RDP, terminal, Electron 43.** Helper: RGBA tiles, event-driven stdin
+  (no 8 ms poll), inbuf.c framing (up to 32 MB, oversized skipped; native test), SYNC and XMOUSE
+  messages, console option. Main: FrameReader (no quadratic concat), quit/close confirmation,
+  ⌘W = close tab, vault write queue + fsync + reported errors, VPN ensure serialized + cancel,
+  15 s connect timeout, secret.ts (concealed clipboard, 60 s clear, active RDP session only),
+  log.ts. Renderer: Caps Lock sync, DPR watcher, pointer capture, input by characters, terminal
+  settings/search/links/WebGL, SSH bar after disconnect, friendly errors (shared/errors.ts).
+  CI: FreeRDP version guard (native/rdp-helper/FREERDP_VERSION), release notes = latest section.
 
 ## Waiting for the owner
 
 - **.rdm files exported with a password** (Devolutions Crypto container): detected and explained,
   not imported. Exports without a password work with passwords.
-- **Testing 1.16 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
+- **Testing 1.17 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
   could only be compiled and unit-tested here, not run against a server.
 - **RDP local devices (later)**: smart card / e-signature token redirection (default off, global and per
   connection); COM ports only if FreeRDP on macOS supports them.
 - **Local terminal** (node-pty, native; builds on macOS).
 - **Certificate checks** in the RDP helper and for FTPS (currently the server certificate is accepted).
+- **Auto-reconnect** (review item 12): after Mac sleep, Wi-Fi change or a VPN blip, reconnect RDP
+  (FreeRDP can return to the same Windows session) and SSH automatically.
+- **SSH host key check** (review item 20): remember the server key fingerprint on first connect
+  (SSH and SFTP), warn when it changes.
+- **FreeRDP from Homebrew is built for macOS 26** (ld warning in the release build): the bundled
+  helper may not start on older macOS. Building FreeRDP ourselves would fix it.
 - **File tab, later**: drag files out to Finder; Open SFTP from an SSH tab in the terminal's current
   folder (opens in home now); FTP checked only through the library — not yet against a real server.
 - **Quick connect from the Home search (later)**: an address with no matches offers RDP (Enter) and

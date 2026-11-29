@@ -8,6 +8,10 @@ export const PTR_DOWN = 0x8000
 export const PTR_BUTTON1 = 0x1000 // left
 export const PTR_BUTTON2 = 0x2000 // right
 export const PTR_BUTTON3 = 0x4000 // middle
+// Extended mouse buttons (back / forward).
+export const PTR_XFLAGS_DOWN = 0x8000
+export const PTR_XFLAGS_BUTTON1 = 0x0001 // back
+export const PTR_XFLAGS_BUTTON2 = 0x0002 // forward
 
 interface Scan {
   code: number
@@ -39,6 +43,13 @@ export const SCANCODES: Record<string, Scan> = {
   Numpad4: { code: 0x4b }, Numpad5: { code: 0x4c }, Numpad6: { code: 0x4d }, NumpadAdd: { code: 0x4e },
   Numpad1: { code: 0x4f }, Numpad2: { code: 0x50 }, Numpad3: { code: 0x51 }, Numpad0: { code: 0x52 },
   NumpadDecimal: { code: 0x53 }, F11: { code: 0x57 }, F12: { code: 0x58 },
+  // The key between left Shift and Z on ISO keyboards (European and Russian MacBooks).
+  // Chromium already reports it as IntlBackslash and the key left of 1 as Backquote.
+  IntlBackslash: { code: 0x56 },
+  NumpadEqual: { code: 0x59 },
+  F13: { code: 0x64 }, F14: { code: 0x65 }, F15: { code: 0x66 }, F16: { code: 0x67 },
+  F17: { code: 0x68 }, F18: { code: 0x69 }, F19: { code: 0x6a },
+  IntlRo: { code: 0x73 }, IntlYen: { code: 0x7d },
   // Extended (0xE0)
   Insert: { code: 0x52, ext: true }, Delete: { code: 0x53, ext: true },
   Home: { code: 0x47, ext: true }, End: { code: 0x4f, ext: true },
@@ -48,7 +59,8 @@ export const SCANCODES: Record<string, Scan> = {
   NumpadEnter: { code: 0x1c, ext: true }, NumpadDivide: { code: 0x35, ext: true },
   ControlRight: { code: 0x1d, ext: true }, AltRight: { code: 0x38, ext: true },
   MetaLeft: { code: 0x5b, ext: true }, MetaRight: { code: 0x5c, ext: true },
-  ContextMenu: { code: 0x5d, ext: true }
+  ContextMenu: { code: 0x5d, ext: true },
+  PrintScreen: { code: 0x37, ext: true }
 }
 
 export function scanFor(code: string): Scan | undefined {

@@ -1,13 +1,34 @@
 import { useEffect, useState } from 'react'
-import type { ConnectionNode, TermTheme, GfxMode, PerfKey, ModKey, ModTarget, VpnMode, RdpResolution, RdpSound, FtpEncryption } from '@shared/model'
+import type {
+  ConnectionNode,
+  TermTheme,
+  GfxMode,
+  PerfKey,
+  ModKey,
+  ModTarget,
+  VpnMode,
+  RdpResolution,
+  RdpSound,
+  FtpEncryption,
+  RdpInputMode
+} from '@shared/model'
 import { PERF_KEYS, MOD_KEYS, RDP_ZOOMS, FTP_ENCRYPTIONS, ftpPort } from '@shared/model'
 import type { VpnService } from '@shared/vpn'
 import { resolveGfx } from '@shared/rdp'
 import { useStore } from '../store'
-import { Modal, Card, Row, SegTabs, InheritedSelect, Select, RowLayoutProvider } from './ui'
+import { Modal, Card, Row, SegTabs, InheritedSelect, Select, RowLayoutProvider, Toggle } from './ui'
 import { NodeIcon, EyeIcon, EyeOffIcon, CopyIcon } from '../icons'
 import { useIconColor } from '../theme'
-import { gfxOptions, perfLabel, MOD_LABEL, modOptions, resolutionOptions, depthOptions, soundOptions } from './SettingsDialog'
+import {
+  gfxOptions,
+  perfLabel,
+  MOD_LABEL,
+  modOptions,
+  resolutionOptions,
+  depthOptions,
+  soundOptions,
+  inputOptions
+} from './SettingsDialog'
 import { useT } from '../i18n'
 
 type TabId = 'general' | 'login' | 'display' | 'keyboard' | 'vpn'
@@ -55,8 +76,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
     else openEditor(null)
   }
 
-  const portDefault =
-    draft.kind === 'rdp' ? 3389 : draft.kind === 'ftp' ? ftpPort(draft.encryption) : 22
+  const portDefault = draft.kind === 'rdp' ? 3389 : draft.kind === 'ftp' ? ftpPort(draft.encryption) : 22
 
   const copy = (text: string, what: string) => {
     if (!text) return useStore.getState().showToast(L.toast.empty(what))
@@ -175,7 +195,9 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                       onChange={(v) => {
                         // Follow the standard port when it was the standard one for the old protocol.
                         setDraft((d) =>
-                          d.kind === 'ftp' ? { ...d, encryption: v, port: d.port === ftpPort(d.encryption) ? ftpPort(v) : d.port } : d
+                          d.kind === 'ftp'
+                            ? { ...d, encryption: v, port: d.port === ftpPort(d.encryption) ? ftpPort(v) : d.port }
+                            : d
                         )
                       }}
                       options={FTP_ENCRYPTIONS.map((e) => ({ value: e, label: L.conn.encryptions[e] }))}
@@ -222,7 +244,15 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                 <input
                   className="mac-field w-full"
                   value={draft.username}
-                  placeholder={draft.kind === 'rdp' ? L.conn.userPlaceholderRdp : draft.kind === 'ftp' ? (draft.encryption === 'sftp' ? 'root' : 'anonymous') : 'root'}
+                  placeholder={
+                    draft.kind === 'rdp'
+                      ? L.conn.userPlaceholderRdp
+                      : draft.kind === 'ftp'
+                        ? draft.encryption === 'sftp'
+                          ? 'root'
+                          : 'anonymous'
+                        : 'root'
+                  }
                   onChange={(e) => set('username', e.target.value)}
                 />
               </Row>
@@ -233,7 +263,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
               )}
               <Row
                 actionsCount={2}
-              label={L.conn.password}
+                label={L.conn.password}
                 hint={
                   pwTouched
                     ? newPassword
@@ -276,6 +306,9 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                   onChange={(v) => set('nla', v === 'default' ? undefined : v)}
                   options={onOff}
                 />
+              </Row>
+              <Row label={L.conn.console} hint={L.conn.consoleHint} end>
+                <Toggle value={!!draft.console} onChange={(v) => set('console', v || undefined)} />
               </Row>
             </Card>
           )}
@@ -366,6 +399,18 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
             </>
           )}
 
+          {tab === 'keyboard' && draft.kind === 'rdp' && (
+            <Card title={L.settings.rdpInput} hint={L.settings.rdpInputHint}>
+              <Row label={L.settings.rdpInput}>
+                <InheritedSelect<RdpInputMode>
+                  value={draft.input ?? 'default'}
+                  inheritedLabel={L.settings.rdpInputs[settings.rdpInput]}
+                  onChange={(v) => set('input', v === 'default' ? undefined : v)}
+                  options={inputOptions(L)}
+                />
+              </Row>
+            </Card>
+          )}
           {tab === 'keyboard' && draft.kind === 'rdp' && (
             <Card hint={L.conn.keyboardHint}>
               {MOD_KEYS.map((k: ModKey) => (

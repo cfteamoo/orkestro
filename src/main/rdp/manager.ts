@@ -7,6 +7,10 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { T } from '../i18n'
+import { FrameReader } from './framing'
+
+/** Mac clipboard text larger than this is not sent to the servers (the helper accepts up to 32 MB). */
+export const MAX_CLIP_BYTES = 32 * 1024 * 1024
 
 export interface RdpConnectInfo {
   sessionId: string
@@ -24,7 +28,7 @@ export interface RdpConnectInfo {
 export type RdpStatus = 'connecting' | 'ready' | 'closed' | 'error'
 
 export type RdpCursor =
-  | { kind: 'cursor-new'; id: number; w: number; h: number; hotX: number; hotY: number; bgra: Buffer }
+  | { kind: 'cursor-new'; id: number; w: number; h: number; hotX: number; hotY: number; rgba: Buffer }
   | { kind: 'cursor-set'; id: number }
   | { kind: 'cursor-hide' }
   | { kind: 'cursor-default' }
@@ -50,7 +54,8 @@ export interface RdpTile {
   y: number
   w: number
   h: number
-  bgra: Buffer
+  /** RGBA, alpha 255. */
+  rgba: Buffer
 }
 
 /** A frame is passed on at its end mark, or earlier if it grows this large (safety). */
@@ -66,7 +71,7 @@ export interface RdpFileProgress {
 
 interface Session {
   proc: ChildProcess
-  buf: Buffer
+  reader: FrameReader
   /** Last helper log lines (stderr), shown when the connection fails. */
   log: string[]
   error?: string
@@ -100,6 +105,11 @@ export class RdpManager {
     return [...this.sessions.keys()]
   }
 
+  /** Sessions that exist (connecting or connected). */
+  get count(): number {
+    return this.sessions.size
+  }
+
   isReady(sessionId: string): boolean {
     return this.sessions.get(sessionId)?.ready ?? false
   }
@@ -124,11 +134,11 @@ export class RdpManager {
       return
     }
 
-    const sess: Session = { proc, buf: Buffer.alloc(0), log: [], ready: false, tiles: [] }
+    const sess: Session = { proc, reader: new FrameReader(), log: [], ready: false, tiles: [] }
     this.sessions.set(info.sessionId, sess)
 
     proc.stdout!.on('data', (chunk: Buffer) => {
-      sess.buf = sess.buf.length ? Buffer.concat([sess.buf, chunk]) : chunk
+      sess.reader.push(chunk)
       this.drain(info.sessionId, sess)
     })
     proc.stderr!.on('data', (d: Buffer) => {
@@ -156,21 +166,20 @@ export class RdpManager {
   }
 
   private drain(sessionId: string, sess: Session): void {
-    let off = 0
-    const b = sess.buf
-    while (b.length - off >= 5) {
-      const type = b.readUInt8(off)
-      const len = b.readUInt32BE(off + 1)
-      if (b.length - off - 5 < len) break
-      const p = b.subarray(off + 5, off + 5 + len)
+    for (let m = sess.reader.next(); m; m = sess.reader.next()) {
+      const { type, payload: p } = m
+      const len = p.length
       switch (type) {
         case 1:
           if (len >= 4) this.out.size(sessionId, p.readUInt16BE(0), p.readUInt16BE(2))
           break
         case 2:
           if (len >= 8) {
-            const x = p.readUInt16BE(0), y = p.readUInt16BE(2), w = p.readUInt16BE(4), h = p.readUInt16BE(6)
-            sess.tiles.push({ x, y, w, h, bgra: Buffer.from(p.subarray(8)) })
+            const x = p.readUInt16BE(0),
+              y = p.readUInt16BE(2),
+              w = p.readUInt16BE(4),
+              h = p.readUInt16BE(6)
+            sess.tiles.push({ x, y, w, h, rgba: p.subarray(8) })
             if (sess.tiles.length >= MAX_FRAME_TILES) this.flushFrame(sessionId, sess)
           }
           break
@@ -192,7 +201,7 @@ export class RdpManager {
               h: p.readUInt16BE(6),
               hotX: p.readUInt16BE(8),
               hotY: p.readUInt16BE(10),
-              bgra: Buffer.from(p.subarray(12))
+              rgba: p.subarray(12)
             })
           }
           break
@@ -236,9 +245,7 @@ export class RdpManager {
           break
         }
       }
-      off += 5 + len
     }
-    sess.buf = off > 0 ? b.subarray(off) : b
   }
 
   private flushFrame(sessionId: string, sess: Session): void {
@@ -293,8 +300,27 @@ export class RdpManager {
     this.send(sessionId, msg(5, p))
   }
 
+  /** Mac clipboard text for the server ('' = cleared). Too large texts are not sent. */
   clipboard(sessionId: string, text: string): void {
-    this.send(sessionId, msg(6, Buffer.from(text, 'utf8')))
+    const data = Buffer.from(text, 'utf8')
+    if (data.length > MAX_CLIP_BYTES) return
+    this.send(sessionId, msg(6, data))
+  }
+
+  /** Lock keys as on the Mac: Caps Lock from the event, Num Lock always on (a Mac keypad types digits). */
+  syncLocks(sessionId: string, capsLock: boolean): void {
+    const p = Buffer.alloc(4)
+    p.writeUInt32BE((capsLock ? 0x04 : 0) | 0x02, 0)
+    this.send(sessionId, msg(10, p))
+  }
+
+  /** Back / forward mouse buttons (RDP extended mouse event). */
+  xmouse(sessionId: string, flags: number, x: number, y: number): void {
+    const p = Buffer.alloc(6)
+    p.writeUInt16BE(flags & 0xffff, 0)
+    p.writeUInt16BE(x & 0xffff, 2)
+    p.writeUInt16BE(y & 0xffff, 4)
+    this.send(sessionId, msg(11, p))
   }
 
   /** Download the files announced by the server into dir. */

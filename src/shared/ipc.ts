@@ -25,6 +25,8 @@ export interface AppInfo {
 /** Why the last backup attempt failed: no space, no access, or anything else. */
 export type BackupError = 'no-space' | 'no-access' | 'other'
 
+export type SaveResult = { ok: true } | { ok: false; error: BackupError; message: string }
+
 export interface BackupStatus {
   enabled: boolean
   /** Time of the newest automatic or manual backup, null if there is none. */
@@ -53,6 +55,11 @@ export type MenuCommand =
   | 'check-updates'
   | 'toggle-sidebar'
   | 'toggle-home'
+  | 'close-tab'
+  | 'find'
+  | 'font-bigger'
+  | 'font-smaller'
+  | 'font-reset'
   | 'delete'
   | 'rename'
   | 'import-rdm'
@@ -135,12 +142,14 @@ export interface OrkestroApi {
     open(): Promise<VaultInfo>
     unlock(password: string): Promise<{ ok: boolean; error?: string }>
     state(): Promise<VaultState>
-    saveNodes(nodes: TreeNode[]): Promise<void>
-    saveSettings(settings: Settings): Promise<void>
+    /** Saved, or why not (disk full, no access…) — the UI tells the user. */
+    saveNodes(nodes: TreeNode[]): Promise<SaveResult>
+    saveSettings(settings: Settings): Promise<SaveResult>
     /** Encrypt a password in main; the renderer only keeps the encrypted form. */
     encrypt(plaintext: string): Promise<import('./model').Secret>
     /** Decrypt a connection's password in main and put it on the clipboard (never reaches the UI). */
-    copyPassword(nodeId: string): Promise<{ ok: boolean; error?: string }>
+    /** Copy a connection's password; `sessionId` = the RDP tab that may receive it. */
+    copyPassword(nodeId: string, sessionId?: string): Promise<{ ok: boolean; error?: string }>
     /** Decrypt a stored password to show it in the properties dialog (eye icon). */
     reveal(secret: import('./model').Secret): Promise<string | null>
     enableMasterPassword(password: string): Promise<void>
@@ -184,7 +193,12 @@ export interface OrkestroApi {
      * Upload into a remote folder. Names already there follow the setting (replace / ask / skip);
      * with "ask" and no `decision`, nothing is uploaded and the clashing names come back.
      */
-    upload(sessionId: string, localPaths: string[], remoteDir: string, decision?: 'replace' | 'skip'): Promise<FilesResult<{ conflicts: string[] }>>
+    upload(
+      sessionId: string,
+      localPaths: string[],
+      remoteDir: string,
+      decision?: 'replace' | 'skip'
+    ): Promise<FilesResult<{ conflicts: string[] }>>
     /** "Upload…": pick local files and folders. */
     pickLocal(): Promise<string[]>
     /** Open in the default app (edit = default text editor, saved changes go back to the server). */
@@ -219,6 +233,10 @@ export interface OrkestroApi {
     mouse(sessionId: string, flags: number, x: number, y: number): void
     key(sessionId: string, flags: number, code: number): void
     unicode(sessionId: string, flags: number, code: number): void
+    /** Lock keys as on the Mac (Caps Lock state from the last event). */
+    syncLocks(sessionId: string, capsLock: boolean): void
+    /** Back / forward mouse buttons: PTR_XFLAGS_* flags. */
+    xmouse(sessionId: string, flags: number, x: number, y: number): void
     /** delta in RDP units (120 = one notch; positive = up / right). */
     wheel(sessionId: string, delta: number, horizontal: boolean): void
     /** Ask the server to resize the remote desktop (Display Control); scale factors for High DPI. */
@@ -274,7 +292,7 @@ export interface RdpStatusEvent {
 }
 
 export type RdpCursorEvent =
-  | { sessionId: string; kind: 'cursor-new'; id: number; w: number; h: number; hotX: number; hotY: number; bgra: Uint8Array }
+  | { sessionId: string; kind: 'cursor-new'; id: number; w: number; h: number; hotX: number; hotY: number; rgba: Uint8Array }
   | { sessionId: string; kind: 'cursor-set'; id: number }
   | { sessionId: string; kind: 'cursor-hide' }
   | { sessionId: string; kind: 'cursor-default' }
@@ -388,6 +406,8 @@ export const IPC = {
   rdpMouse: 'rdp:mouse',
   rdpKey: 'rdp:key',
   rdpUnicode: 'rdp:unicode',
+  rdpSyncLocks: 'rdp:sync-locks',
+  rdpXmouse: 'rdp:xmouse',
   rdpWheel: 'rdp:wheel',
   rdpClose: 'rdp:close',
   rdpFrame: 'rdp:frame',

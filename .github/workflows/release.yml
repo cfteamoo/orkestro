@@ -56,6 +56,18 @@ jobs:
       - name: FreeRDP (for the RDP helper)
         run: brew install freerdp
 
+      # The build uses the FreeRDP version named in native/rdp-helper/FREERDP_VERSION. When Homebrew
+      # has a newer one the build stops: check the FreeRDP changes, then update that file.
+      - name: FreeRDP version check
+        run: |
+          EXPECTED="$(tr -d '[:space:]' < native/rdp-helper/FREERDP_VERSION)"
+          ACTUAL="$(brew list --versions freerdp | awk '{print $2}')"
+          echo "FreeRDP: expected $EXPECTED, Homebrew has $ACTUAL"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::FreeRDP in Homebrew changed from $EXPECTED to $ACTUAL. Check the FreeRDP release notes, then put $ACTUAL into native/rdp-helper/FREERDP_VERSION."
+            exit 1
+          fi
+
       - name: Build RDP helper and bundle libraries
         run: |
           export PKG_CONFIG_PATH="$(brew --prefix freerdp)/lib/pkgconfig:$(brew --prefix)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
@@ -72,7 +84,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
         run: |
+          # Only this version's section of RELEASE_NOTES.md (the first "## " block).
+          awk '/^## /{n++} n==1' RELEASE_NOTES.md > notes.md
+          test -s notes.md || cp RELEASE_NOTES.md notes.md
           gh release create "$TAG" release/*.dmg \
             --target "$GITHUB_SHA" \
             --title "Orkestro ${TAG#v}" \
-            --notes-file RELEASE_NOTES.md
+            --notes-file notes.md

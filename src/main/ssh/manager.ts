@@ -4,6 +4,10 @@
 import { Socket } from 'node:net'
 import { Client, type ClientChannel } from 'ssh2'
 import type { WebContents } from 'electron'
+import { T } from '../i18n'
+
+/** A server that doesn't answer gives up after this long (instead of the system's minute or more). */
+export const CONNECT_TIMEOUT_MS = 15_000
 
 export interface SshConnectInfo {
   sessionId: string
@@ -37,6 +41,10 @@ export class SshManager {
     private readonly channels: { data: string; status: string }
   ) {}
 
+  get count(): number {
+    return this.sessions.size
+  }
+
   private emitStatus(sessionId: string, status: SshStatus, message?: string): void {
     this.send(this.channels.status, { sessionId, status, message })
   }
@@ -64,7 +72,9 @@ export class SshManager {
         this.emitStatus(info.sessionId, 'ready')
         if (info.cwd) stream.write(`cd ${shellQuote(info.cwd)}\n`)
         stream.on('data', (d: Buffer) => this.send(this.channels.data, { sessionId: info.sessionId, data: d.toString('base64') }))
-        stream.stderr.on('data', (d: Buffer) => this.send(this.channels.data, { sessionId: info.sessionId, data: d.toString('base64') }))
+        stream.stderr.on('data', (d: Buffer) =>
+          this.send(this.channels.data, { sessionId: info.sessionId, data: d.toString('base64') })
+        )
         stream.on('close', () => this.close(info.sessionId))
       })
     })
@@ -78,8 +88,11 @@ export class SshManager {
     // Own socket with TCP_NODELAY: every keystroke goes out at once, no Nagle delay.
     const sock = new Socket()
     sock.setNoDelay(true)
+    sock.setTimeout(CONNECT_TIMEOUT_MS)
+    sock.once('timeout', () => sock.destroy(new Error(T().main.noResponse(CONNECT_TIMEOUT_MS / 1000))))
     sock.on('error', (err) => this.emitStatus(info.sessionId, 'error', err.message))
     sock.connect(info.port, info.host, () => {
+      sock.setTimeout(0)
       client.connect({
         sock,
         username: info.username,

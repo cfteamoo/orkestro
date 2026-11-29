@@ -8,7 +8,7 @@
 
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { dialog, type BrowserWindow } from 'electron'
+import type { BrowserWindow } from 'electron'
 import { mergeVpnList, parseStatus, isL2tp, type VpnService, type VpnState } from '@shared/vpn'
 import { T } from './i18n'
 
@@ -20,8 +20,12 @@ const POLL_MS = 500
 export async function listVpns(): Promise<VpnService[]> {
   if (process.platform !== 'darwin') return []
   const [nc, services] = await Promise.all([
-    run('/usr/sbin/scutil', ['--nc', 'list']).then((r) => r.stdout).catch(() => ''),
-    run('/usr/sbin/networksetup', ['-listallnetworkservices']).then((r) => r.stdout).catch(() => '')
+    run('/usr/sbin/scutil', ['--nc', 'list'])
+      .then((r) => r.stdout)
+      .catch(() => ''),
+    run('/usr/sbin/networksetup', ['-listallnetworkservices'])
+      .then((r) => r.stdout)
+      .catch(() => '')
   ])
   return mergeVpnList(nc, services)
 }
@@ -49,18 +53,19 @@ async function stop(v: VpnService): Promise<void> {
   }
 }
 
-async function waitFor(v: VpnService, want: VpnState, timeoutMs: number): Promise<boolean> {
-  const until = Date.now() + timeoutMs
-  while (Date.now() < until) {
-    if ((await status(v)) === want) return true
-    await new Promise((r) => setTimeout(r, POLL_MS))
-  }
-  return false
-}
-
 interface Owned {
   service: VpnService
   sessions: Set<string>
+}
+
+/** System calls, replaceable in tests. */
+export interface VpnOps {
+  list(): Promise<VpnService[]>
+  status(v: VpnService): Promise<VpnState>
+  start(v: VpnService): Promise<void>
+  stop(v: VpnService): Promise<void>
+  /** Ask before switching companies: true = switch. */
+  confirmSwitch(name: string, otherName: string, sessions: number): Promise<boolean>
 }
 
 export interface VpnEvents {
@@ -73,12 +78,44 @@ export class VpnController {
   private owned = new Map<string, Owned>()
   /** Sessions using a VPN that was already up (not ours to disconnect). */
   private borrowed = new Map<string, string>()
+  /**
+   * ensure() calls run one after another: several servers of one company opened at once share
+   * the VPN (the second waits for the first, then finds it connected) instead of racing.
+   */
+  private lock: Promise<unknown> = Promise.resolve()
+  /** Sessions waiting in ensure(); closed while waiting → released once it finishes. */
+  private pending = new Set<string>()
+  private cancelled = new Set<string>()
+  private ops: VpnOps
 
   constructor(
     private events: VpnEvents,
     private settings: () => { vpnDisconnectAfterLast: boolean; vpnDisconnectOnQuit: boolean },
-    private window: () => BrowserWindow | null
-  ) {}
+    private window: () => BrowserWindow | null,
+    ops?: Partial<VpnOps>
+  ) {
+    this.ops = {
+      list: listVpns,
+      status,
+      start,
+      stop,
+      confirmSwitch: async (name, otherName, sessions) => {
+        const win = this.window()
+        const opts = {
+          type: 'warning' as const,
+          buttons: [T().vpn.switch, T().common.cancel],
+          defaultId: 0,
+          cancelId: 1,
+          message: T().vpn.switchQuestion(name),
+          detail: T().vpn.switchDetail(otherName, sessions)
+        }
+        const { dialog } = await import('electron') // loaded here: tests run without Electron
+        const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)
+        return res.response === 0
+      },
+      ...ops
+    }
+  }
 
   private emitActive(): void {
     this.events.active([...this.owned.keys()])
@@ -89,7 +126,20 @@ export class VpnController {
    * Returns an error message, or null when the session may proceed.
    */
   async ensure(name: string, sessionId: string): Promise<string | null> {
-    const list = await listVpns()
+    this.pending.add(sessionId)
+    const run = this.lock.then(() => this.ensureNow(name, sessionId))
+    this.lock = run.catch(() => undefined)
+    const result = await run
+    this.pending.delete(sessionId)
+    if (this.cancelled.delete(sessionId)) {
+      await this.release(sessionId) // the tab was closed while the VPN was coming up
+      return T().vpn.canceled
+    }
+    return result
+  }
+
+  private async ensureNow(name: string, sessionId: string): Promise<string | null> {
+    const list = await this.ops.list()
     const svc = list.find((v) => v.name === name)
     if (!svc) return T().vpn.notFound(name)
 
@@ -99,55 +149,61 @@ export class VpnController {
       // open sessions would lose their connection).
       for (const [otherName, other] of this.owned) {
         if (otherName === name) continue
-        if (other.sessions.size > 0) {
-          const win = this.window()
-          const opts = {
-            type: 'warning' as const,
-            buttons: [T().vpn.switch, T().common.cancel],
-            defaultId: 0,
-            cancelId: 1,
-            message: T().vpn.switchQuestion(name),
-            detail: T().vpn.switchDetail(otherName, other.sessions.size)
-          }
-          const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)
-          if (res.response !== 0) return T().vpn.switchCanceled
+        if (other.sessions.size > 0 && !(await this.ops.confirmSwitch(name, otherName, other.sessions.size))) {
+          return T().vpn.switchCanceled
         }
-        await stop(other.service)
+        await this.ops.stop(other.service)
         this.owned.delete(otherName)
       }
 
       const owned = this.owned.get(name)
-      if (owned && (await status(svc)) === 'connected') {
+      const state = await this.ops.status(svc)
+      if (owned && state === 'connected') {
         owned.sessions.add(sessionId)
-      } else if ((await status(svc)) === 'connected') {
+      } else if (state === 'connected') {
         // Already up (started by the user or another app): use it, never disconnect it.
         this.borrowed.set(sessionId, name)
       } else {
-        await start(svc)
-        if (!(await waitFor(svc, 'connected', CONNECT_TIMEOUT_MS))) {
-          await stop(svc)
+        await this.ops.start(svc)
+        if (!(await this.waitFor(svc, 'connected', CONNECT_TIMEOUT_MS))) {
+          await this.ops.stop(svc)
           return T().vpn.timeout(name, CONNECT_TIMEOUT_MS / 1000)
         }
-        this.owned.set(name, { service: svc, sessions: new Set([sessionId]) })
+        const sessions = owned?.sessions ?? new Set<string>()
+        sessions.add(sessionId)
+        this.owned.set(name, { service: svc, sessions })
       }
       this.events.step(sessionId, { name, done: true })
       return null
     } catch (e) {
-      return `VPN «${name}»: ${(e as Error).message}`
+      return T().vpn.failed(name, (e as Error).message)
     } finally {
       this.emitActive()
     }
   }
 
+  private async waitFor(v: VpnService, want: VpnState, timeoutMs: number): Promise<boolean> {
+    const until = Date.now() + timeoutMs
+    while (Date.now() < until) {
+      if ((await this.ops.status(v)) === want) return true
+      await new Promise((r) => setTimeout(r, POLL_MS))
+    }
+    return false
+  }
+
   /** A session ended: disconnect its VPN if Orkestro started it and nobody else uses it. */
   async release(sessionId: string): Promise<void> {
     this.events.step(sessionId, null)
+    if (this.pending.has(sessionId)) {
+      this.cancelled.add(sessionId) // ensure() is still running: it releases when done
+      return
+    }
     this.borrowed.delete(sessionId)
     for (const [name, o] of this.owned) {
       if (!o.sessions.delete(sessionId)) continue
       if (o.sessions.size === 0 && this.settings().vpnDisconnectAfterLast) {
         this.owned.delete(name)
-        await stop(o.service)
+        await this.ops.stop(o.service)
       }
     }
     this.emitActive()
@@ -158,13 +214,13 @@ export class VpnController {
     const o = this.owned.get(name)
     if (!o) return
     this.owned.delete(name)
-    await stop(o.service)
+    await this.ops.stop(o.service)
     this.emitActive()
   }
 
   async quit(): Promise<void> {
     if (!this.settings().vpnDisconnectOnQuit) return
-    await Promise.all([...this.owned.values()].map((o) => stop(o.service)))
+    await Promise.all([...this.owned.values()].map((o) => this.ops.stop(o.service)))
     this.owned.clear()
   }
 }

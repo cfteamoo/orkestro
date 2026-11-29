@@ -1,6 +1,19 @@
 // RDP option resolution and input helpers shared by main and renderer. Pure functions.
 
-import type { TreeNode, Settings, GfxMode, PerfKey, ModKey, ModTarget, RdpNode, ScrollSpeed, RdpResolution, RdpColorDepth, RdpSound } from './model'
+import type {
+  TreeNode,
+  Settings,
+  GfxMode,
+  PerfKey,
+  ModKey,
+  ModTarget,
+  RdpNode,
+  ScrollSpeed,
+  RdpResolution,
+  RdpColorDepth,
+  RdpSound,
+  RdpInputMode
+} from './model'
 import { PERF_KEYS, MOD_KEYS } from './model'
 import { resolveInherited } from './tree'
 
@@ -41,6 +54,8 @@ export interface RdpDisplay {
   clipboard: boolean
   sound: RdpSound
   nla: boolean
+  /** Console (admin) session. */
+  console: boolean
 }
 
 const onOff = (v: 'on' | 'off' | undefined, fallback: boolean) => (v === 'on' ? true : v === 'off' ? false : fallback)
@@ -54,8 +69,14 @@ export function resolveRdp(node: RdpNode | undefined, settings: Settings): RdpDi
     colorDepth: node?.colorDepth ?? settings.rdpColorDepth,
     clipboard: onOff(node?.clipboard, settings.rdpClipboard),
     sound: node?.sound ?? settings.rdpSound,
-    nla: onOff(node?.nla, settings.rdpNla)
+    nla: onOff(node?.nla, settings.rdpNla),
+    console: node?.console ?? false
   }
+}
+
+/** Keyboard input mode: the connection's, else the global one. */
+export function resolveInput(node: RdpNode | undefined, settings: Settings): RdpInputMode {
+  return node?.input ?? settings.rdpInput ?? 'keys'
 }
 
 /** Device scale factor matching a desktop scale (MS-RDPBCGR allows 100, 140, 180). */
@@ -115,6 +136,7 @@ export function helperOptions(
   if (extra?.desktopScale && extra.desktopScale > 100) parts.push(`dsf=${extra.desktopScale}`, `devsf=${extra.deviceScale ?? 100}`)
   const d = extra?.display
   if (d) parts.push(`bpp=${d.colorDepth}`, `clip=${d.clipboard ? 1 : 0}`, `snd=${d.sound}`, `nla=${d.nla ? 1 : 0}`)
+  if (d?.console) parts.push('console=1')
   return parts.join(';')
 }
 

@@ -5,7 +5,7 @@ import { HomeIcon, SearchIcon, NodeIcon, CloseIcon, SshIcon, RdpIcon, FilesIcon 
 import { FilesView } from './FilesView'
 import { formatWhen } from '../format'
 import { useIconColor } from '../theme'
-import { TerminalView } from './Terminal'
+import { TerminalView, FIND_EVENT } from './Terminal'
 import { RdpView } from './RdpView'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
 import type { Tab } from '../store'
@@ -51,7 +51,11 @@ export function Main() {
     const conn = node && node.kind !== 'folder' ? node : null
     return [
       { label: L.tabs.copyUsername, disabled: !conn?.username, onClick: () => conn && st.copyUsername(conn.id) },
-      { label: L.tabs.copyPassword, disabled: !conn?.password, onClick: () => conn && void st.copyPassword(conn.id) },
+      {
+        label: L.tabs.copyPassword,
+        disabled: !conn?.password,
+        onClick: () => conn && void st.copyPassword(conn.id, t.kind === 'rdp' ? t.id : undefined)
+      },
       'separator',
       { label: L.tabs.reconnect, onClick: () => st.reconnectTab(t.id) },
       ...(t.kind === 'rdp' ? ([{ label: L.tabs.info, onClick: () => st.setInfoTab(t.id) }] as MenuEntry[]) : []),
@@ -202,15 +206,13 @@ function HomeView() {
   const results = useMemo(() => searchNodes(nodes, query), [nodes, query])
   const inputRef = useRef<HTMLInputElement>(null)
 
+  // Edit → Find (⌘F) on Home: the search field.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey && e.key === 'f' && useStore.getState().activeTab === 'home') {
-        e.preventDefault()
-        inputRef.current?.focus()
-      }
+    const onFind = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === 'home') inputRef.current?.focus()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener(FIND_EVENT, onFind)
+    return () => window.removeEventListener(FIND_EVENT, onFind)
   }, [])
 
   const count = (kind: TreeNode['kind']) => nodes.filter((n) => n.kind === kind).length
@@ -285,9 +287,13 @@ function HomeView() {
             <div className="mt-10 text-center" style={{ color: 'var(--text-2)' }}>
               {total === 0
                 ? L.home.noConnections
-                : [L.home.total(total), `RDP ${rdp}`, `SSH ${ssh}`, ...(ftp ? [`SFTP/FTP ${ftp}`] : []), L.home.folders(count('folder'))].join(
-                  '  ·  '
-                )}
+                : [
+                    L.home.total(total),
+                    `RDP ${rdp}`,
+                    `SSH ${ssh}`,
+                    ...(ftp ? [`SFTP/FTP ${ftp}`] : []),
+                    L.home.folders(count('folder'))
+                  ].join('  ·  ')}
             </div>
           )}
         </div>
@@ -296,7 +302,6 @@ function HomeView() {
     </div>
   )
 }
-
 
 /**
  * Small grey line at the bottom of Home: last backup, version, VPN. Nothing runs in the background:

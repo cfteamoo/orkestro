@@ -11,6 +11,10 @@
 // clipboard (NSFilenamesPboardType), ready to paste in Finder.
 // Files, Mac → server: paths copied in Finder are sent to the helper, which offers them to
 // the server; the server pulls the contents while pasting.
+//
+// Passwords copied in Orkestro go only to the RDP session of the tab that was active (never to
+// every open server, nor to servers that connect later), and are taken back when the password
+// is cleared from the Mac clipboard.
 
 import { clipboard } from 'electron'
 import { mkdirSync, readdirSync, rmSync } from 'node:fs'
@@ -67,6 +71,8 @@ export class ClipboardSync {
   private lastRemote: string | null = null
   private localLabel = ''
   private offers = new Map<string, Offer>()
+  /** A password copied in Orkestro and the only session that may get it. */
+  private secret: { sig: string; session: string | null } | null = null
   private lastProgress = new Map<string, number>()
   private seq = 0
 
@@ -90,9 +96,24 @@ export class ClipboardSync {
     this.timer = null
   }
 
+  /** A password is about to be copied: offer it only to this session (null = to none). */
+  restrictSecret(text: string, session: string | null): void {
+    this.secret = { sig: 't:' + text, session }
+  }
+
+  /** The password was cleared from the Mac clipboard: take it back from the session too. */
+  secretCleared(text: string): void {
+    if (this.secret?.sig !== 't:' + text) return
+    const s = this.secret.session
+    this.secret = null
+    if (s && this.rdp.isReady(s)) this.rdp.clipboard(s, '')
+    this.lastSeen = signature(readMac())
+  }
+
   /** A session finished connecting: give it the current Mac clipboard. */
   sessionReady(sessionId: string): void {
     const c = readMac()
+    if (this.secret && signature(c) === this.secret.sig) return // a password: not for new sessions
     if (c.kind === 'files') this.sendFiles([sessionId], c.paths)
     else if (c.kind === 'text') this.rdp.clipboard(sessionId, c.text)
   }
@@ -218,6 +239,14 @@ export class ClipboardSync {
     if (sig === this.lastSeen) return
     this.lastSeen = sig
     if (sig === this.lastRemote || c.kind === 'empty') return
+    if (this.secret) {
+      if (sig === this.secret.sig) {
+        const s = this.secret.session
+        if (c.kind === 'text' && s && this.rdp.isReady(s)) this.rdp.clipboard(s, c.text)
+        return
+      }
+      this.secret = null // something else was copied since
+    }
     if (c.kind === 'files') this.sendFiles(ids, c.paths)
     else for (const id of ids) if (this.rdp.isReady(id)) this.rdp.clipboard(id, c.text)
   }

@@ -1,3 +1,39 @@
+## Orkestro 1.17 — fixes, faster RDP, terminal, Electron 43
+
+Fixes
+- **⌘W closes the tab**, not the whole app; closing the window is ⇧⌘W. Quitting or closing the
+  window with open connections asks first.
+- **Caps Lock** in RDP always matches the Mac (macOS reports the key oddly; the lock state is sent).
+- **Large clipboard text** (over 1 MB) no longer breaks an RDP session; up to 32 MB is passed on.
+- Moving the window between the MacBook screen and a monitor rebuilds the RDP picture.
+- A mouse button released outside the RDP picture no longer stays held on the server.
+- Saving: rapid changes are written in order, flushed to disk; a failed save is reported.
+- Several servers of one company opened at once share one VPN; a tab closed while its VPN is
+  coming up no longer keeps the VPN connected.
+
+Faster RDP, less battery
+- Full-screen frames are no longer copied over and over while they arrive (no stall on connect
+  or window resize).
+- Pixels come from FreeRDP ready to draw; the RDP helper sleeps until there is work.
+
+RDP
+- **Connect to the console (/admin)** in the connection properties.
+- **Keyboard input by characters** (Mac layout) or by keys, globally and per connection.
+- The key between left Shift and Z on ISO keyboards, F13–F19, the keypad =, mouse back/forward.
+
+SSH
+- Terminal settings: text size (also ⌘+ / ⌘− / ⌘0), scrollback (10 000 lines), Option as Meta.
+- ⌘F search in the terminal, ⌘-click opens links, faster drawing of large outputs.
+- A server that doesn't answer gives up after 15 s (also SFTP and FTP).
+- After a disconnect the terminal text stays; Reconnect continues in the same terminal.
+
+Other
+- **Copy Password**: offered only to the RDP session of the active tab, hidden from clipboard
+  history apps, cleared after 60 s.
+- Plain error messages (wrong password, server not responding…) with the details below.
+- **Help → Show Log**: ~/Library/Logs/Orkestro (no passwords).
+- Electron 43. Builds check the FreeRDP version; releases show only their own notes.
+
 ## Orkestro 1.16 — SFTP & FTP settings, SFTP-only connections, one-click update
 
 - **Settings → SFTP & FTP**: where downloads go (Downloads, ask every time, another folder), what

@@ -2,6 +2,7 @@ import { Menu, shell, type MenuItemConstructorOptions } from 'electron'
 import type { MenuCommand } from '@shared/ipc'
 import { REPO_URL } from '@shared/ipc'
 import { T } from './i18n'
+import { log } from './log'
 
 /**
  * Built again when the interface language changes. Standard items keep their roles (behavior and
@@ -46,7 +47,9 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
         { label: M.exportRdm, click: () => send('export-rdm') },
         { label: M.exportShare, click: () => send('export-share') },
         { type: 'separator' },
-        { role: 'close', label: M.closeWindow }
+        // ⌘W closes the tab, like in Safari or Terminal; the window (and every session) is ⇧⌘W.
+        { label: M.closeTab, accelerator: 'Cmd+W', click: () => send('close-tab') },
+        { role: 'close', label: M.closeWindow, accelerator: 'Shift+Cmd+W' }
       ]
     },
     {
@@ -60,6 +63,8 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
         { role: 'paste', label: M.paste },
         { role: 'selectAll', label: M.selectAll },
         { type: 'separator' },
+        { label: M.find, accelerator: 'Cmd+F', click: () => send('find') },
+        { type: 'separator' },
         { label: M.rename, click: () => send('rename') },
         { label: M.delete, click: () => send('delete') }
       ]
@@ -69,6 +74,12 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
       submenu: [
         { label: M.toggleSidebar, accelerator: 'Ctrl+Cmd+S', click: () => send('toggle-sidebar') },
         { label: M.toggleHome, accelerator: 'Ctrl+Cmd+H', click: () => send('toggle-home') },
+        { type: 'separator' },
+        // Terminal text size.
+        { label: M.fontBigger, accelerator: 'Cmd+=', click: () => send('font-bigger') },
+        { label: M.fontBigger, accelerator: 'Cmd+Plus', visible: false, click: () => send('font-bigger') },
+        { label: M.fontSmaller, accelerator: 'Cmd+-', click: () => send('font-smaller') },
+        { label: M.fontReset, accelerator: 'Cmd+0', click: () => send('font-reset') },
         { type: 'separator' },
         { role: 'togglefullscreen', label: M.fullScreen },
         ...(process.env.ELECTRON_RENDERER_URL
@@ -95,7 +106,14 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
       label: M.help,
       submenu: [
         { label: M.about, click: () => send('about') },
-        { label: M.github, click: () => void shell.openExternal(REPO_URL) }
+        { label: M.github, click: () => void shell.openExternal(REPO_URL) },
+        { type: 'separator' },
+        {
+          label: M.showLog,
+          click: () => {
+            if (log.path) shell.showItemInFolder(log.path)
+          }
+        }
       ]
     }
   ]

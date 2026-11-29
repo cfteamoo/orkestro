@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process'
 import { join, basename } from 'node:path'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
-import { IPC, REPO_URL, type VaultInfo, type BackupError, type BackupStatus } from '@shared/ipc'
+import { IPC, REPO_URL, type VaultInfo, type BackupError, type BackupStatus, type SaveResult } from '@shared/ipc'
 import type { Settings, TreeNode, Secret } from '@shared/model'
 import { VaultStore, WrongPasswordError } from './vault/store'
 import { checkForUpdates, displayVersion } from './updates'
@@ -21,6 +21,9 @@ import type { RemoteEntry } from '@shared/files'
 import { resolveGfx, resolvePerf, resolveRdp, helperOptions } from '@shared/rdp'
 import { ClipboardSync } from './rdp/clipboard'
 import { loadLang, setLang, T } from './i18n'
+import { log } from './log'
+import { copySecret } from './secret'
+import { release as osRelease } from 'node:os'
 
 // macOS must not ask for the keychain password on launch: Chromium uses a mock keychain.
 app.commandLine.appendSwitch('use-mock-keychain')
@@ -37,6 +40,8 @@ let clipSync: ClipboardSync | null = null
 let vpnCtl: VpnController | null = null
 let files: FilesManager | null = null
 let quitting = false
+/** The user agreed to close the open connections (quit or close the window). */
+let closeConfirmed = false
 
 function sendToWindow(channel: string, payload: unknown): void {
   if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send(channel, payload)
@@ -99,7 +104,7 @@ function startAutoBackup(): void {
     try {
       await trackBackup(() => vault.autoBackupIfDue(s.backupFrequency, s.backupKeep))
     } catch (e) {
-      console.error('auto backup failed', e)
+      log.error('auto backup failed', e)
     }
   }
   void run()
@@ -150,9 +155,11 @@ function createWindow(): void {
   ssh = new SshManager(
     (channel, payload) => {
       sendToWindow(channel, payload)
-      const p = payload as { sessionId?: string; status?: string }
-      if (channel === IPC.sshStatus && p.sessionId && (p.status === 'closed' || p.status === 'error')) {
-        void vpnCtl?.release(p.sessionId)
+      const p = payload as { sessionId?: string; status?: string; message?: string }
+      if (channel === IPC.sshStatus && p.sessionId) {
+        if (p.status === 'error') log.warn(`ssh ${p.sessionId.slice(0, 8)} error:`, p.message ?? '')
+        else if (p.status === 'ready' || p.status === 'closed') log.info(`ssh ${p.sessionId.slice(0, 8)} ${p.status}`)
+        if (p.status === 'closed' || p.status === 'error') void vpnCtl?.release(p.sessionId)
       }
     },
     { data: IPC.sshData, status: IPC.sshStatus }
@@ -165,9 +172,15 @@ function createWindow(): void {
   rdp = new RdpManager({
     size: (sessionId, w, h) => emit(IPC.rdpFrame, { sessionId, kind: 'size', w, h }),
     frame: (sessionId, tiles) =>
-      emit(IPC.rdpFrame, { sessionId, kind: 'frame', tiles: tiles.map((t) => ({ x: t.x, y: t.y, w: t.w, h: t.h, data: t.bgra })) }),
+      emit(IPC.rdpFrame, {
+        sessionId,
+        kind: 'frame',
+        tiles: tiles.map((t) => ({ x: t.x, y: t.y, w: t.w, h: t.h, data: t.rgba }))
+      }),
     status: (sessionId, status, message) => {
       emit(IPC.rdpStatus, { sessionId, status, message })
+      if (status === 'error') log.warn(`rdp ${sessionId.slice(0, 8)} error:\n${message ?? ''}`)
+      else if (status !== 'connecting') log.info(`rdp ${sessionId.slice(0, 8)} ${status}`)
       if (status === 'ready') clipSync?.sessionReady(sessionId)
       if (status === 'closed' || status === 'error') {
         clipSync?.sessionClosed(sessionId)
@@ -186,6 +199,7 @@ function createWindow(): void {
     {
       transfer: (e) => emit(IPC.filesTransfer, e),
       lost: (sessionId, message) => {
+        log.info(`files ${sessionId.slice(0, 8)} connection lost`, message ?? '')
         emit(IPC.filesStatus, { sessionId, status: 'closed', message })
         files?.close(sessionId)
         void vpnCtl?.release(sessionId)
@@ -195,14 +209,22 @@ function createWindow(): void {
     },
     join(app.getPath('temp'), 'Orkestro-files')
   )
-  clipSync = new ClipboardSync(
-    rdp,
-    (e) => emit(IPC.rdpFiles, e),
-    join(app.getPath('temp'), 'Orkestro-clipboard')
-  )
+  clipSync = new ClipboardSync(rdp, (e) => emit(IPC.rdpFiles, e), join(app.getPath('temp'), 'Orkestro-clipboard'))
 
   trackWindowState(win, winState)
   win.once('ready-to-show', () => win?.show())
+  // Closing the window ends every session (and quits): ask first when connections are open.
+  win.on('close', (e) => {
+    if (closeConfirmed || openSessions() === 0) return
+    e.preventDefault()
+    void confirmClose().then((ok) => {
+      if (!ok) return
+      closeConfirmed = true
+      win?.close()
+    })
+  })
+  wc.on('render-process-gone', (_e, d) => log.error('renderer gone:', d.reason, d.exitCode))
+  wc.on('unresponsive', () => log.warn('window unresponsive'))
 
   // External links open in the browser, not inside the window.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -230,6 +252,27 @@ function createWindow(): void {
   })
 }
 
+/** Connections that would be dropped by quitting. */
+function openSessions(): number {
+  return (ssh?.count ?? 0) + (rdp?.count ?? 0) + (files?.count ?? 0)
+}
+
+/** "Close N open connections?" — true when there are none or the user agrees. */
+async function confirmClose(): Promise<boolean> {
+  const n = openSessions()
+  if (n === 0) return true
+  const opts = {
+    type: 'warning' as const,
+    buttons: [T().main.quitButton, T().common.cancel],
+    defaultId: 0,
+    cancelId: 1,
+    message: T().main.quitQuestion(n),
+    detail: T().main.quitDetail
+  }
+  const r = win && !win.isDestroyed() ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)
+  return r.response === 0
+}
+
 /** Open a downloaded file: in its default app, or (edit) in the chosen editor / default text editor. */
 function openLocal(path: string, edit: boolean): Promise<string | null> {
   if (edit && process.platform === 'darwin') {
@@ -242,8 +285,10 @@ function openLocal(path: string, edit: boolean): Promise<string | null> {
 
 function registerFilesIpc(): void {
   ipcMain.handle(IPC.filesOpen, async (_e, req: FilesOpenRequest) => {
-    const send = (status: string, message?: string) => sendToWindow(IPC.filesStatus, { sessionId: req.sessionId, status, message })
+    const send = (status: string, message?: string) =>
+      sendToWindow(IPC.filesStatus, { sessionId: req.sessionId, status, message })
     const fail = (error: string) => {
+      log.warn(`files ${req.sessionId.slice(0, 8)} error:`, error)
       send('error', error)
       void vpnCtl?.release(req.sessionId)
       return { ok: false as const, error }
@@ -292,6 +337,7 @@ function registerFilesIpc(): void {
     files.add(req.sessionId, backend)
     const home = await files.home(req.sessionId)
     if (!home.ok) return fail(home.error)
+    log.info(`files ${req.sessionId.slice(0, 8)} ready (${sftp ? 'sftp' : 'ftp'} ${node.host}:${node.port})`)
     send('ready')
     return home
   })
@@ -321,7 +367,11 @@ function registerFilesIpc(): void {
     let list = paths
     if (mode !== 'replace') {
       try {
-        const clash = await files.existing(id, paths.map((p) => basename(p)), dir)
+        const clash = await files.existing(
+          id,
+          paths.map((p) => basename(p)),
+          dir
+        )
         if (clash.length && mode === 'ask') return { ok: true, value: { conflicts: clash } }
         list = paths.filter((p) => !clash.includes(basename(p)))
       } catch (e) {
@@ -371,8 +421,8 @@ function registerIpc(): void {
   }))
   ipcMain.handle(IPC.accent, () => accentHex())
   ipcMain.handle(IPC.openExternal, (_e, url: string) => {
-    // Only https links (GitHub, docs).
-    if (typeof url === 'string' && url.startsWith('https://')) return shell.openExternal(url)
+    // Web links only (GitHub, docs, links clicked in a terminal): never file: or app schemes.
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) return shell.openExternal(url)
   })
   ipcMain.handle(IPC.showVault, () => shell.showItemInFolder(vault.path))
   ipcMain.handle(IPC.backupsList, async () => ({ dir: vaultPaths().backupDir, items: await vault.listBackups() }))
@@ -405,16 +455,21 @@ function registerIpc(): void {
       return null
     }
   })
-  ipcMain.handle(IPC.vaultCopyPassword, (_e, nodeId: string) => {
+  // Copy a password: hidden from clipboard history apps, offered only to the RDP session of the
+  // active tab (not to every open server), cleared after a minute.
+  ipcMain.handle(IPC.vaultCopyPassword, async (_e, nodeId: string, sessionId?: string) => {
     const node = vault.getNodes().find((n) => n.id === nodeId)
     if (!node || node.kind === 'folder') return { ok: false, error: 'not a connection' }
     if (!node.password) return { ok: false, error: 'no password' }
+    let pw: string
     try {
-      clipboard.writeText(vault.decrypt(node.password))
-      return { ok: true }
+      pw = vault.decrypt(node.password)
     } catch {
       return { ok: false, error: 'decrypt failed' }
     }
+    clipSync?.restrictSecret(pw, typeof sessionId === 'string' ? sessionId : null)
+    await copySecret(pw, () => clipSync?.secretCleared(pw))
+    return { ok: true }
   })
 
   ipcMain.handle(IPC.vaultOpen, async (): Promise<VaultInfo> => {
@@ -438,12 +493,23 @@ function registerIpc(): void {
     }
   })
   ipcMain.handle(IPC.vaultState, () => ({ nodes: vault.getNodes(), settings: vault.getSettings() }))
-  ipcMain.handle(IPC.vaultSaveNodes, (_e, nodes: TreeNode[]) => vault.save(nodes))
-  ipcMain.handle(IPC.vaultSaveSettings, async (_e, settings: Settings) => {
-    await vault.saveSettings(settings)
-    applyTheme(settings)
-    applyLang(settings)
-  })
+  const saved = async (run: () => Promise<void>): Promise<SaveResult> => {
+    try {
+      await run()
+      return { ok: true }
+    } catch (e) {
+      log.error('save failed', e)
+      return { ok: false, error: backupErrorKind(e), message: (e as Error).message }
+    }
+  }
+  ipcMain.handle(IPC.vaultSaveNodes, (_e, nodes: TreeNode[]) => saved(() => vault.save(nodes)))
+  ipcMain.handle(IPC.vaultSaveSettings, (_e, settings: Settings) =>
+    saved(async () => {
+      applyTheme(settings)
+      applyLang(settings)
+      await vault.saveSettings(settings)
+    })
+  )
   ipcMain.handle(IPC.vaultEncrypt, (_e, plaintext: string) => vault.encrypt(plaintext))
   ipcMain.handle(IPC.vaultEnableMaster, (_e, password: string) => vault.enableMasterPassword(password))
   ipcMain.handle(IPC.vaultDisableMaster, () => vault.disableMasterPassword())
@@ -462,6 +528,7 @@ function registerIpc(): void {
     if (!ssh) return { ok: false, error: T().main.windowClosed }
     const node = vault.getNodes().find((n) => n.id === req.nodeId)
     if (!node || node.kind !== 'ssh') return { ok: false, error: T().main.connectionNotFound }
+    log.info(`ssh ${req.sessionId.slice(0, 8)} open ${node.host}:${node.port || 22}`)
     const vpnName = resolveVpn(vault.getNodes(), node.id)
     if (vpnName && vpnCtl) {
       const err = await vpnCtl.ensure(vpnName, req.sessionId)
@@ -502,6 +569,7 @@ function registerIpc(): void {
     if (!rdp) return { ok: false, error: T().main.windowClosed }
     const node = vault.getNodes().find((n) => n.id === req.nodeId)
     if (!node || node.kind !== 'rdp') return { ok: false, error: T().main.connectionNotFound }
+    log.info(`rdp ${req.sessionId.slice(0, 8)} open ${node.host}:${node.port || 3389}`)
     const vpnName = resolveVpn(vault.getNodes(), node.id)
     if (vpnName && vpnCtl) {
       const err = await vpnCtl.ensure(vpnName, req.sessionId)
@@ -550,6 +618,8 @@ function registerIpc(): void {
   ipcMain.on(IPC.rdpMouse, (_e, id: string, flags: number, x: number, y: number) => rdp?.mouse(id, flags, x, y))
   ipcMain.on(IPC.rdpKey, (_e, id: string, flags: number, code: number) => rdp?.key(id, flags, code))
   ipcMain.on(IPC.rdpUnicode, (_e, id: string, flags: number, code: number) => rdp?.unicode(id, flags, code))
+  ipcMain.on(IPC.rdpSyncLocks, (_e, id: string, caps: boolean) => rdp?.syncLocks(id, !!caps))
+  ipcMain.on(IPC.rdpXmouse, (_e, id: string, flags: number, x: number, y: number) => rdp?.xmouse(id, flags, x, y))
   ipcMain.on(IPC.rdpWheel, (_e, id: string, delta: number, horizontal: boolean) => rdp?.wheel(id, delta, horizontal))
   ipcMain.on(IPC.rdpResize, (_e, id: string, w: number, h: number, dsf?: number, devsf?: number) =>
     rdp?.resize(id, w, h, dsf, devsf)
@@ -567,13 +637,21 @@ function registerIpc(): void {
   ipcMain.handle(IPC.vpnDisconnect, (_e, name: string) => vpnCtl?.disconnect(name))
 }
 
+process.on('uncaughtException', (e) => log.error('uncaught exception', e))
+process.on('unhandledRejection', (e) => log.error('unhandled rejection', e))
+
 app.whenReady().then(async () => {
+  await log.init(app.getPath('logs')).catch(() => undefined)
+  log.info(
+    `Orkestro ${app.getVersion()} start, macOS ${process.getSystemVersion?.() ?? osRelease()} ${process.arch}, Electron ${process.versions.electron}`
+  )
+  log.info(`chromium switches: disable-features=${app.commandLine.getSwitchValue('disable-features')}`)
   vault = new VaultStore(vaultPaths())
   // Back up the vault before the first launch of a new version.
   try {
     await vault.backupIfNewVersion(app.getVersion())
   } catch (e) {
-    console.error('backup failed', e)
+    log.error('backup before the new version failed', e)
   }
 
   vpnCtl = new VpnController(
@@ -602,10 +680,18 @@ app.on('window-all-closed', () => {
   app.quit()
 })
 
-// Disconnect VPNs that Orkestro started (if enabled) before quitting.
+// Before quitting: ask when connections are open, then disconnect VPNs that Orkestro started
+// (if enabled).
 app.on('before-quit', (e) => {
-  if (quitting || !vpnCtl) return
+  if (quitting) return
   e.preventDefault()
-  quitting = true
-  void vpnCtl.quit().finally(() => app.quit())
+  void (async () => {
+    if (!closeConfirmed && !(await confirmClose())) return
+    closeConfirmed = true
+    quitting = true
+    log.info('quit')
+    await vpnCtl?.quit().catch(() => undefined)
+    await log.flush()
+    app.quit()
+  })()
 })

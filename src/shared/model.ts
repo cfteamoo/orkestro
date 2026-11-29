@@ -50,6 +50,8 @@ export type RdpResolution = 'window' | '1280x720' | '1366x768' | '1600x900' | '1
 export const RDP_RESOLUTIONS: RdpResolution[] = ['window', '1280x720', '1366x768', '1600x900', '1920x1080', '2560x1440']
 export type RdpColorDepth = 32 | 24 | 16 | 15
 export type RdpSound = 'local' | 'remote' | 'off'
+/** Keyboard input: keys (scancodes, the server's layout) or characters (the Mac layout, as Unicode). */
+export type RdpInputMode = 'keys' | 'chars'
 /** Picture scale steps offered per connection (the global setting is a 50–200 slider). */
 export const RDP_ZOOMS = [50, 75, 90, 100, 110, 125, 150, 175, 200]
 
@@ -86,6 +88,10 @@ export interface RdpNode extends BaseNode {
   clipboard?: 'on' | 'off'
   sound?: RdpSound
   nla?: 'on' | 'off'
+  /** Console (admin) session, like mstsc /admin. */
+  console?: boolean
+  /** Keyboard input override; missing = global. */
+  input?: RdpInputMode
   /** Fields from an imported .rdm that Orkestro doesn't manage yet — written back on export. */
   foreign?: Record<string, unknown>
 }
@@ -173,7 +179,17 @@ export type ToolbarButton =
   | 'settings'
   | 'collapse'
 export const ALL_TOOLBAR_BUTTONS: ToolbarButton[] = [
-  'new-rdp', 'new-ssh', 'new-ftp', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'delete', 'sort', 'settings', 'collapse'
+  'new-rdp',
+  'new-ssh',
+  'new-ftp',
+  'new-folder',
+  'properties',
+  'copy-user',
+  'copy-pass',
+  'delete',
+  'sort',
+  'settings',
+  'collapse'
 ]
 /** Buttons added in each toolbar version; appended once to toolbars saved by older versions. */
 export const TOOLBAR_ADDED: Record<number, ToolbarButton[]> = {
@@ -233,6 +249,12 @@ export interface Settings {
   ftpDefaultProtocol: FtpEncryption
   /** Default terminal colors. */
   terminalTheme: TermTheme
+  /** SSH terminal text size, px. */
+  sshFontSize: number
+  /** Lines kept above the screen. */
+  sshScrollback: number
+  /** Option works as Meta (Alt) in the terminal. */
+  sshOptionMeta: boolean
   /** RDP: global graphics mode. */
   rdpGfx: GfxMode
   /** RDP: global performance flags. */
@@ -250,6 +272,8 @@ export interface Settings {
   rdpSound: RdpSound
   /** Network Level Authentication. */
   rdpNla: boolean
+  /** Keyboard input in RDP: keys (as before) or characters in the Mac layout. */
+  rdpInput: RdpInputMode
   /** Trackpad scrolling speed in RDP sessions. */
   scrollSpeed: ScrollSpeed
   /** Disconnect a VPN brought up by Orkestro when its last session closes. */
@@ -298,6 +322,9 @@ export const DEFAULT_SETTINGS: Settings = {
   filesParallel: 1,
   ftpDefaultProtocol: 'explicit',
   terminalTheme: 'app',
+  sshFontSize: 13,
+  sshScrollback: 10000,
+  sshOptionMeta: false,
   rdpGfx: 'auto',
   rdpPerf: { font: true, comp: true, themes: true, wallpaper: true, menuanim: true, fulldrag: true },
   rdpMods: { shift: 'shift', ctrl: 'ctrl', alt: 'alt', cmd: 'ctrl' },
@@ -308,6 +335,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rdpClipboard: true,
   rdpSound: 'local',
   rdpNla: true,
+  rdpInput: 'keys',
   scrollSpeed: 'normal',
   vpnDisconnectAfterLast: true,
   vpnDisconnectOnQuit: true,

@@ -12,13 +12,17 @@ import {
   PTR_DOWN,
   PTR_BUTTON1,
   PTR_BUTTON2,
-  PTR_BUTTON3
+  PTR_BUTTON3,
+  PTR_XFLAGS_DOWN,
+  PTR_XFLAGS_BUTTON1,
+  PTR_XFLAGS_BUTTON2
 } from './rdp-keymap'
 import {
   macModifier,
   modifierScancode,
   resolveMods,
   resolveRdp,
+  resolveInput,
   remoteGeometry,
   WheelAccumulator,
   isDiscreteWheel,
@@ -27,6 +31,16 @@ import {
 } from '@shared/rdp'
 
 const BUTTON: Record<number, number> = { 0: PTR_BUTTON1, 1: PTR_BUTTON3, 2: PTR_BUTTON2 }
+/** Mouse back / forward buttons: RDP extended mouse buttons. */
+const XBUTTON: Record<number, number> = { 3: PTR_XFLAGS_BUTTON1, 4: PTR_XFLAGS_BUTTON2 }
+
+/** A printable character from a key press (one symbol, incl. surrogate pairs), or null. */
+function typedChar(e: React.KeyboardEvent): string | null {
+  if (e.metaKey || e.ctrlKey || e.altKey) return null
+  const k = e.key
+  if (!k || k === 'Dead' || [...k].length !== 1) return null
+  return k
+}
 
 /** Live view metrics, read by the Connection info dialog. */
 export interface RdpMetrics {
@@ -79,6 +93,15 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   // Keys pressed while ⌘ is held: macOS sends no key-up for them, so they are released with ⌘.
   const heldWithCmd = useRef(new Set<string>())
   const pressed = useRef(new Map<string, { code: number; flags: number }>())
+  // Keys sent as characters (input "by characters"): their key-up is not sent.
+  const typedAsChar = useRef(new Set<string>())
+  // Caps Lock state last told to the server (null = not yet, or unknown after losing focus).
+  const capsSent = useRef<boolean | null>(null)
+  // Mouse buttons held on the server, to release them if the window loses focus.
+  const buttonsDown = useRef(new Set<number>())
+  const lastPos = useRef({ x: 0, y: 0 })
+  // Display density: changes when the window moves between the MacBook screen and a monitor.
+  const [dpr, setDpr] = useState(window.devicePixelRatio)
   const wheelV = useRef(new WheelAccumulator(30))
   const wheelH = useRef(new WheelAccumulator(30))
 
@@ -116,17 +139,14 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
       queue = []
       for (const tiles of frames) {
         for (const t of tiles) {
-          // BGRA → RGBA, opaque.
-          const src = t.data
-          const img = ctx.createImageData(t.w, t.h)
-          const dst = img.data
-          for (let i = 0; i < src.length; i += 4) {
-            dst[i] = src[i + 2]!
-            dst[i + 1] = src[i + 1]!
-            dst[i + 2] = src[i]!
-            dst[i + 3] = 255
-          }
-          ctx.putImageData(img, t.x, t.y)
+          // The helper sends RGBA with alpha 255: the pixels go to the canvas as they are.
+          const n = t.w * t.h * 4
+          if (t.data.byteLength !== n) continue
+          ctx.putImageData(
+            new ImageData(new Uint8ClampedArray(t.data.buffer as ArrayBuffer, t.data.byteOffset, n), t.w, t.h),
+            t.x,
+            t.y
+          )
         }
       }
     }
@@ -160,13 +180,7 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
         c.height = e.h
         const cx = c.getContext('2d')!
         const img = cx.createImageData(e.w, e.h)
-        const s = e.bgra
-        for (let i = 0; i < s.length; i += 4) {
-          img.data[i] = s[i + 2]!
-          img.data[i + 1] = s[i + 1]!
-          img.data[i + 2] = s[i]!
-          img.data[i + 3] = s[i + 3]!
-        }
+        if (e.rgba.byteLength === img.data.length) img.data.set(e.rgba)
         cx.putImageData(img, 0, 0)
         cursors.current.set(e.id, { url: c.toDataURL(), hotX: e.hotX, hotY: e.hotY })
       } else if (e.kind === 'cursor-set') {
@@ -203,6 +217,27 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab.id, tab.seq])
 
+  // Moving the window to a screen with another density (Retina ↔ monitor): rebuild the picture.
+  useEffect(() => {
+    let mq: MediaQueryList | null = null
+    const watch = () => {
+      mq?.removeEventListener('change', onChange)
+      mq = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+      mq.addEventListener('change', onChange)
+    }
+    const onChange = () => {
+      setDpr(window.devicePixelRatio)
+      watch()
+    }
+    watch()
+    return () => mq?.removeEventListener('change', onChange)
+  }, [])
+
+  // A new connection starts with unknown lock keys: tell the server on the next key or click.
+  useEffect(() => {
+    if (tab.status === 'ready') capsSent.current = null
+  }, [tab.status])
+
   // Follow the tab size: ask the server to resize the remote desktop (debounced).
   useEffect(() => {
     const wrap = wrapRef.current!
@@ -230,7 +265,7 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
       ro.disconnect()
       if (timer) clearTimeout(timer)
     }
-  }, [tab.id, tab.seq, disp.hidpi, disp.zoom, disp.resolution])
+  }, [tab.id, tab.seq, disp.hidpi, disp.zoom, disp.resolution, dpr])
 
   // When the remote size matches the tab (±2 px), draw it 1:1: one remote pixel per CSS pixel,
   // i.e. exactly 2×2 device pixels on Retina, without smoothing. Otherwise fit and smooth.
@@ -246,12 +281,20 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
       remoteH: remote.h,
       viewW: view.w,
       viewH: view.h,
-      dpr: window.devicePixelRatio,
+      dpr,
       pixelExact,
       highDpi: disp.hidpi,
       desktopScale: geo.desktopScale
     })
-  }, [tab.id, remote, view, pixelExact, disp.hidpi, geo.desktopScale])
+  }, [tab.id, remote, view, pixelExact, disp.hidpi, geo.desktopScale, dpr])
+
+  /** Caps Lock as on the Mac: told to the server whenever it differs (any key or click). */
+  const syncCaps = (e: { getModifierState(key: string): boolean }) => {
+    const on = e.getModifierState('CapsLock')
+    if (capsSent.current === on) return
+    capsSent.current = on
+    window.orkestro.rdp.syncLocks(tab.id, on)
+  }
 
   function remoteXY(e: React.MouseEvent): { x: number; y: number } {
     const canvas = canvasRef.current!
@@ -263,18 +306,43 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     return { x: Math.max(0, Math.min(w - 1, x)), y: Math.max(0, Math.min(h - 1, y)) }
   }
 
-  const onMove = (e: React.MouseEvent) => {
-    const { x, y } = remoteXY(e)
-    window.orkestro.rdp.mouse(tab.id, PTR_MOVE, x, y)
+  const onMove = (e: React.PointerEvent) => {
+    const p = remoteXY(e)
+    lastPos.current = p
+    window.orkestro.rdp.mouse(tab.id, PTR_MOVE, p.x, p.y)
   }
-  const onDown = (e: React.MouseEvent) => {
+  // Pointer capture: a button released outside the picture (or the window) still reaches the
+  // server, so a drag never stays "held".
+  const onDown = (e: React.PointerEvent) => {
     canvasRef.current?.focus()
-    const { x, y } = remoteXY(e)
-    window.orkestro.rdp.mouse(tab.id, PTR_DOWN | (BUTTON[e.button] ?? PTR_BUTTON1), x, y)
+    e.currentTarget.setPointerCapture(e.pointerId)
+    syncCaps(e)
+    const p = remoteXY(e)
+    lastPos.current = p
+    const x = XBUTTON[e.button]
+    if (x) {
+      e.preventDefault()
+      window.orkestro.rdp.xmouse(tab.id, PTR_XFLAGS_DOWN | x, p.x, p.y)
+    } else window.orkestro.rdp.mouse(tab.id, PTR_DOWN | (BUTTON[e.button] ?? PTR_BUTTON1), p.x, p.y)
+    buttonsDown.current.add(e.button)
   }
-  const onUp = (e: React.MouseEvent) => {
-    const { x, y } = remoteXY(e)
-    window.orkestro.rdp.mouse(tab.id, BUTTON[e.button] ?? PTR_BUTTON1, x, y)
+  const onUp = (e: React.PointerEvent) => {
+    const p = remoteXY(e)
+    const x = XBUTTON[e.button]
+    if (x) {
+      e.preventDefault()
+      window.orkestro.rdp.xmouse(tab.id, x, p.x, p.y)
+    } else window.orkestro.rdp.mouse(tab.id, BUTTON[e.button] ?? PTR_BUTTON1, p.x, p.y)
+    buttonsDown.current.delete(e.button)
+  }
+  const releaseButtons = () => {
+    const { x, y } = lastPos.current
+    for (const b of buttonsDown.current) {
+      const xb = XBUTTON[b]
+      if (xb) window.orkestro.rdp.xmouse(tab.id, xb, x, y)
+      else window.orkestro.rdp.mouse(tab.id, BUTTON[b] ?? PTR_BUTTON1, x, y)
+    }
+    buttonsDown.current.clear()
   }
   const onWheel = (e: React.WheelEvent) => {
     const ne = e.nativeEvent as WheelEvent & { wheelDeltaY?: number; wheelDeltaX?: number }
@@ -304,13 +372,37 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     for (const [, k] of pressed.current) window.orkestro.rdp.key(tab.id, k.flags | KBD_FLAGS_RELEASE, k.code)
     pressed.current.clear()
     heldWithCmd.current.clear()
+    typedAsChar.current.clear()
+    releaseButtons()
+    capsSent.current = null // may change while we're away
   }
 
   const onKey = (e: React.KeyboardEvent, release: boolean) => {
     e.preventDefault()
     const st = useStore.getState()
     const node = st.nodes.find((n) => n.id === tab.nodeId)
-    const mods = resolveMods(node?.kind === 'rdp' ? node : undefined, st.settings)
+    const rdpNode = node?.kind === 'rdp' ? node : undefined
+    const mods = resolveMods(rdpNode, st.settings)
+
+    // Caps Lock: macOS reports only "down" when it turns on and only "up" when it turns off, so
+    // the key itself is not passed on — the server gets the lock state instead.
+    syncCaps(e)
+    if (e.code === 'CapsLock') return
+
+    // Input by characters: printable keys go as Unicode in the Mac layout.
+    if (release && typedAsChar.current.delete(e.code)) return
+    if (!release && resolveInput(rdpNode, st.settings) === 'chars') {
+      const ch = typedChar(e)
+      if (ch && !macModifier(e.code)) {
+        typedAsChar.current.add(e.code)
+        for (let i = 0; i < ch.length; i++) {
+          const unit = ch.charCodeAt(i)
+          window.orkestro.rdp.unicode(tab.id, 0, unit)
+          window.orkestro.rdp.unicode(tab.id, KBD_FLAGS_RELEASE, unit)
+        }
+        return
+      }
+    }
 
     const mod = macModifier(e.code)
     if (mod) {
@@ -332,8 +424,14 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
       if (!release && e.metaKey) heldWithCmd.current.add(e.code)
       if (release) heldWithCmd.current.delete(e.code)
       sendScan(e.code, s.code, !!s.ext, release)
-    } else if (!release && e.key.length === 1) {
-      window.orkestro.rdp.unicode(tab.id, 0, e.key.charCodeAt(0))
+    } else if (!release) {
+      // A key without a scancode: its character as Unicode (down and up).
+      const ch = typedChar(e) ?? (e.key.length === 1 ? e.key : null)
+      if (ch)
+        for (let i = 0; i < ch.length; i++) {
+          window.orkestro.rdp.unicode(tab.id, 0, ch.charCodeAt(i))
+          window.orkestro.rdp.unicode(tab.id, KBD_FLAGS_RELEASE, ch.charCodeAt(i))
+        }
     }
   }
 
@@ -365,9 +463,10 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
       <canvas
         ref={canvasRef}
         tabIndex={0}
-        onMouseMove={onMove}
-        onMouseDown={onDown}
-        onMouseUp={onUp}
+        onPointerMove={onMove}
+        onPointerDown={onDown}
+        onPointerUp={onUp}
+        onPointerCancel={releaseButtons}
         onWheel={onWheel}
         onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => onKey(e, false)}

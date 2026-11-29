@@ -43,6 +43,12 @@ export const en = {
     view: 'View',
     toggleSidebar: 'Toggle Sidebar',
     toggleHome: 'Toggle Home Screen',
+    closeTab: 'Close Tab',
+    find: 'Find…',
+    fontBigger: 'Bigger Terminal Text',
+    fontSmaller: 'Smaller Terminal Text',
+    fontReset: 'Actual Size Terminal Text',
+    showLog: 'Show Log',
     github: 'Orkestro on GitHub',
     services: 'Services',
     hide: 'Hide Orkestro',
@@ -133,7 +139,7 @@ export const en = {
   toast: {
     noUsername: 'No username set',
     usernameCopied: 'Username copied',
-    passwordCopied: 'Password copied',
+    passwordCopied: 'Password copied — cleared in 60 s',
     noPassword: 'No password saved',
     passwordCopyFailed: 'Could not copy the password',
     empty: (what: string) => `${what}: empty`,
@@ -174,7 +180,27 @@ export const en = {
     vpnOff: 'VPN: not connected'
   },
 
+  errors: {
+    locked: 'The account is locked',
+    expired: 'The password has expired — change it on the server',
+    disabled: 'The account is disabled',
+    noRight: 'This user may not sign in to this server remotely',
+    auth: 'Wrong username or password',
+    dns: 'Server name not found — check the address',
+    refused: 'The server refused the connection — nothing listens on this port',
+    unreachable: 'The server is unreachable — check the network and VPN',
+    timeout: 'The server does not respond — check the address, port and VPN',
+    reset: 'The connection was dropped',
+    nla: 'The server wants another kind of security — try turning NLA on or off in the connection properties',
+    tls: 'A secure connection (TLS) could not be set up',
+    license: 'Remote Desktop licensing problem on the server',
+    otherSession: 'The session was taken over by another connection'
+  },
   session: {
+    details: 'Details',
+    hideDetails: 'Hide details',
+    reconnecting: 'Reconnecting…',
+    reconnectedLine: '— reconnected —',
     connectingTo: (host: string) => `Connecting to ${host}…`,
     theServer: 'the server',
     vpnStep: (name: string) => `VPN “${name}”`,
@@ -197,6 +223,8 @@ export const en = {
 
   app: {
     openFailed: 'Could not open the connections file',
+    saveFailedTitle: 'Changes were not saved',
+    saveFailedText: (why: string) => `The connections file could not be written: ${why}.`,
     updateAvailable: (v: string) => `Version ${v} is available`,
     openDownloadPage: 'Download it now?',
     masterPassword: 'Master password',
@@ -243,7 +271,7 @@ export const en = {
     exportDone: 'Export complete',
     saved: (n: number) => `File saved. Passwords written: ${n}.`,
     protectedFile:
-      'This .rdm file was exported from Remote Desktop Manager with a password, and Orkestro cannot open such files. In RDM, export again without a password: passwords are still transferred.',
+      'This .rdm file was exported from Remote Desktop Manager with a password, and Orkestro cannot open such files. In RDM, export again without a password: passwords are still transferred.'
   },
 
   backup: {
@@ -376,7 +404,8 @@ export const en = {
     modifiersHint: 'What is sent to the server. By default ⌘ works as Ctrl (⌘C, ⌘V…). A connection can override it.',
     modNone: 'Nothing',
     scrolling: 'Trackpad scrolling',
-    scrollingHint: 'Trackpad movement adds up to whole wheel “clicks”, without acceleration. A mouse wheel gives one step per click.',
+    scrollingHint:
+      'Trackpad movement adds up to whole wheel “clicks”, without acceleration. A mouse wheel gives one step per click.',
     speed: 'Speed',
     speeds: { slow: 'Slow', normal: 'Normal', fast: 'Fast' },
     vpnHint: 'VPN is set on a folder (folder Properties). Here: what to do with a VPN that Orkestro brought up.',
@@ -384,6 +413,17 @@ export const en = {
     vpnOnQuit: 'Disconnect when Orkestro quits',
     terminalHint: 'SSH terminal colors. A connection can choose its own in its properties.',
     termThemes: { app: 'Same as the app', dark: 'Always dark', light: 'Always light' },
+    terminal: 'Terminal',
+    fontSize: 'Text size',
+    fontSizeHint: 'Also ⌘+ and ⌘− in a terminal tab.',
+    scrollback: 'Scrollback',
+    scrollbackLines: (n: number) => `${n.toLocaleString('en')} lines`,
+    optionMeta: 'Option as Meta',
+    optionMetaHint: 'For Alt shortcuts in bash, emacs and mc. Option then no longer types special characters.',
+    rdpInput: 'Keyboard input',
+    rdpInputHint:
+      'By characters, text is typed in the Mac layout whatever layout the server has. Shortcuts with ⌘, ⌃ or ⌥ are always sent as keys.',
+    rdpInputs: { keys: 'By keys', chars: 'By characters (Mac layout)' },
     toolbarHint: 'Which buttons to show above the list, and in what order.',
     masterHint:
       'Passwords in the file are always encrypted. Without a master password the key is kept on this Mac; with it, the file can be opened on another Mac if you know the password.',
@@ -400,7 +440,8 @@ export const en = {
     vaultFile: 'Connections file',
     location: 'Location',
     showInFinder: 'Show in Finder',
-    updatesHint: 'New versions are published on GitHub Releases. To install: download the .dmg and drag Orkestro to Applications.',
+    updatesHint:
+      'New versions are published on GitHub Releases. To install: download the .dmg and drag Orkestro to Applications.',
     checkOnLaunch: 'Check at launch',
     checkNow: 'Check now',
     check: 'Check',
@@ -412,6 +453,8 @@ export const en = {
     newRdp: 'New RDP Connection',
     newSsh: 'New SSH Connection',
     newFtp: 'New SFTP/FTP Connection',
+    console: 'Connect to the console (/admin)',
+    consoleHint: 'Like mstsc /admin: the server’s console session, not a new one.',
     encryption: 'Protocol',
     encryptions: {
       sftp: 'SFTP (over SSH)',
@@ -461,7 +504,8 @@ export const en = {
 
   folder: {
     rdpHint: 'For connections in this folder and in subfolders, unless they set their own.',
-    vpnHint: 'Connections in this folder first bring up this VPN and wait for it. A connection can go without VPN or choose another.'
+    vpnHint:
+      'Connections in this folder first bring up this VPN and wait for it. A connection can go without VPN or choose another.'
   },
 
   info: {
@@ -575,10 +619,16 @@ export const en = {
     switchDetail: (other: string, n: number) =>
       `“${other}” is connected now. Sessions opened through it (${n}) will lose their connection.`,
     switchCanceled: 'Connection canceled: VPN was not switched',
+    canceled: 'Connection canceled',
+    failed: (name: string, m: string) => `VPN “${name}”: ${m}`,
     timeout: (name: string, s: number) => `VPN “${name}” did not connect within ${s} s`
   },
 
   main: {
+    noResponse: (s: number) => `The server does not respond (${s} s)`,
+    quitQuestion: (n: number) => `Close ${n} open ${n === 1 ? 'connection' : 'connections'}?`,
+    quitDetail: 'They will be disconnected.',
+    quitButton: 'Close',
     windowClosed: 'the window is closed',
     connectionNotFound: 'connection not found',
     needUser: 'a username is needed',

@@ -25,7 +25,8 @@ import type {
   FilesDownloadMode,
   FilesConflict,
   FilesDoubleClick,
-  FtpEncryption
+  FtpEncryption,
+  RdpInputMode
 } from '@shared/model'
 import { PERF_KEYS, MOD_KEYS, RDP_RESOLUTIONS, FTP_ENCRYPTIONS } from '@shared/model'
 import { ALL_TOOLBAR_BUTTONS } from '@shared/model'
@@ -266,6 +267,11 @@ export const perfLabel = (L: Strings, k: PerfKey): string => L.settings.perf[k]
 
 export const MOD_LABEL: Record<ModKey, string> = { shift: '⇧ Shift', ctrl: '⌃ Control', alt: '⌥ Option', cmd: '⌘ Command' }
 
+export const inputOptions = (L: Strings): { value: RdpInputMode; label: string }[] => [
+  { value: 'keys', label: L.settings.rdpInputs.keys },
+  { value: 'chars', label: L.settings.rdpInputs.chars }
+]
+
 export const modOptions = (L: Strings): { value: ModTarget; label: string }[] => [
   { value: 'shift', label: 'Shift' },
   { value: 'ctrl', label: 'Ctrl' },
@@ -287,7 +293,11 @@ function RdpSettings() {
       </Card>
       <Card title={L.settings.display}>
         <Row label={L.settings.resolution}>
-          <Select<RdpResolution> value={s.rdpResolution} onChange={(rdpResolution) => update({ rdpResolution })} options={resolutionOptions(L)} />
+          <Select<RdpResolution>
+            value={s.rdpResolution}
+            onChange={(rdpResolution) => update({ rdpResolution })}
+            options={resolutionOptions(L)}
+          />
         </Row>
         {/* Symmetric scale: 50 % at the left, 100 % in the middle, 200 % at the right. */}
         <SliderRow
@@ -322,6 +332,11 @@ function RdpSettings() {
             <Toggle value={s.rdpPerf[k]} onChange={(v) => update({ rdpPerf: { ...s.rdpPerf, [k]: v } })} />
           </Row>
         ))}
+      </Card>
+      <Card title={L.settings.rdpInput} hint={L.settings.rdpInputHint}>
+        <Row label={L.settings.rdpInput}>
+          <Select<RdpInputMode> value={s.rdpInput} onChange={(rdpInput) => update({ rdpInput })} options={inputOptions(L)} />
+        </Row>
       </Card>
       <Card title={L.settings.modifiers} hint={L.settings.modifiersHint}>
         {MOD_KEYS.map((k) => (
@@ -382,22 +397,45 @@ function VpnSettings() {
 
 function TerminalSettings() {
   const L = useT()
-  const theme = useStore((st) => st.settings.terminalTheme)
+  const s = useStore((st) => st.settings)
   const update = useStore.getState().updateSettings
   return (
-    <Card hint={L.settings.terminalHint}>
-      <Row label={L.settings.theme}>
-        <Select<TermTheme>
-          value={theme}
-          onChange={(terminalTheme) => update({ terminalTheme })}
-          options={[
-            { value: 'app', label: L.settings.termThemes.app },
-            { value: 'dark', label: L.settings.termThemes.dark },
-            { value: 'light', label: L.settings.termThemes.light }
-          ]}
-        />
-      </Row>
-    </Card>
+    <>
+      <Card hint={L.settings.terminalHint}>
+        <Row label={L.settings.theme}>
+          <Select<TermTheme>
+            value={s.terminalTheme}
+            onChange={(terminalTheme) => update({ terminalTheme })}
+            options={[
+              { value: 'app', label: L.settings.termThemes.app },
+              { value: 'dark', label: L.settings.termThemes.dark },
+              { value: 'light', label: L.settings.termThemes.light }
+            ]}
+          />
+        </Row>
+      </Card>
+      <Card title={L.settings.terminal}>
+        <Row label={L.settings.fontSize} hint={L.settings.fontSizeHint}>
+          <Select<string>
+            value={String(s.sshFontSize)}
+            onChange={(v) => update({ sshFontSize: Number(v) })}
+            options={[...new Set([9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, s.sshFontSize])]
+              .sort((a, b) => a - b)
+              .map((n) => ({ value: String(n), label: `${n} px` }))}
+          />
+        </Row>
+        <Row label={L.settings.scrollback}>
+          <Select<string>
+            value={String(s.sshScrollback)}
+            onChange={(v) => update({ sshScrollback: Number(v) })}
+            options={[1000, 5000, 10000, 50000, 100000].map((n) => ({ value: String(n), label: L.settings.scrollbackLines(n) }))}
+          />
+        </Row>
+        <Row label={L.settings.optionMeta} hint={L.settings.optionMetaHint} end>
+          <Toggle value={s.sshOptionMeta} onChange={(sshOptionMeta) => update({ sshOptionMeta })} />
+        </Row>
+      </Card>
+    </>
   )
 }
 
@@ -406,7 +444,11 @@ function FilesSettings() {
   const F = L.settings.files
   const s = useStore((st) => st.settings)
   const update = useStore.getState().updateSettings
-  const appName = (p: string) => p.split('/').pop()!.replace(/\.app$/i, '')
+  const appName = (p: string) =>
+    p
+      .split('/')
+      .pop()!
+      .replace(/\.app$/i, '')
   const EDITOR_SYSTEM = ''
   const EDITOR_PICK = '\u0000pick'
   return (
@@ -415,10 +457,7 @@ function FilesSettings() {
         {F.hint}
       </div>
       <Card title={F.downloads}>
-        <Row
-          label={F.downloadTo}
-          hint={s.filesDownloadMode === 'custom' && s.filesDownloadDir ? s.filesDownloadDir : undefined}
-        >
+        <Row label={F.downloadTo} hint={s.filesDownloadMode === 'custom' && s.filesDownloadDir ? s.filesDownloadDir : undefined}>
           <div className="flex w-full items-center gap-2">
             <Select<FilesDownloadMode>
               value={s.filesDownloadMode}

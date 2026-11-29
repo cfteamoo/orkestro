@@ -20,6 +20,7 @@ import {
   parseOctal
 } from '@shared/files'
 import type { FilesTransferEvent } from '@shared/ipc'
+import { explainError } from '@shared/errors'
 import { FolderIcon, BackIcon, ForwardIcon, UpIcon, RefreshIcon, NewFolderIcon, UploadIcon, CloseIcon } from '../icons'
 
 /** Double click on these downloads them instead of opening them in the text editor. */
@@ -129,8 +130,13 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
   const sel = shown.filter((e) => selected.has(e.name))
   const full = (e: RemoteEntry) => joinPath(path ?? '/', e.name)
 
+  /** One plain line when the error is known, else the raw text. */
+  const plain = (raw: string) => {
+    const k = explainError(raw)
+    return k ? L.errors[k] : raw
+  }
   const fail = (r: { ok: boolean; error?: string }) => {
-    if (!r.ok) useStore.getState().showToast(T.error(r.error ?? ''))
+    if (!r.ok) useStore.getState().showToast(T.error(plain(r.error ?? '')))
     return r.ok
   }
 
@@ -407,7 +413,7 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
 
         {error && (
           <div className="px-5 py-6 text-[13px]" style={{ color: 'var(--warn)' }}>
-            {T.error(error)}
+            {T.error(plain(error))}
           </div>
         )}
         {!error && path && !loading && shown.length === 0 && (

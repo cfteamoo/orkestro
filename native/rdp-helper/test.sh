@@ -7,3 +7,5 @@ mkdir -p build
 ${CC:-clang} -O1 -g -Wall -Wno-deprecated-declarations -o build/test_clipfiles test_clipfiles.c clipfiles.c \
   $(pkg-config --cflags --libs $PKGS)
 ./build/test_clipfiles
+${CC:-clang} -O1 -g -Wall -o build/test_inbuf test_inbuf.c inbuf.c
+./build/test_inbuf

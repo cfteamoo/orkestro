@@ -57,6 +57,10 @@ export class FilesManager {
     })
   }
 
+  get count(): number {
+    return this.sessions.size
+  }
+
   has(sessionId: string): boolean {
     return this.sessions.has(sessionId)
   }

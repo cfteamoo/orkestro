@@ -7,6 +7,9 @@ import { Client as FtpClient, FileType, type FileInfo } from 'basic-ftp'
 import type { RemoteEntry } from '@shared/files'
 import { joinPath, modeString, ownerFromLongname } from '@shared/files'
 import type { FtpEncryption } from '@shared/model'
+import { T } from '../i18n'
+
+const CONNECT_TIMEOUT_MS = 15_000
 
 export interface Backend {
   /** Folder opened first (home or the configured start folder). */
@@ -66,11 +69,14 @@ export async function connectSftp(o: ConnectOptions): Promise<Backend> {
     }
     client.on('ready', () => {
       settled = true
+      sock.setTimeout(0)
       resolve()
     })
     client.on('error', fail)
     client.on('keyboard-interactive', (_n, _i, _l, _p, finish) => finish([o.password ?? '']))
     const sock = new Socket()
+    sock.setTimeout(CONNECT_TIMEOUT_MS)
+    sock.once('timeout', () => sock.destroy(new Error(T().main.noResponse(CONNECT_TIMEOUT_MS / 1000))))
     sock.on('error', fail)
     sock.connect(o.port, o.host, () =>
       client.connect({
@@ -221,7 +227,7 @@ export async function connectFtp(o: FtpOptions): Promise<Backend> {
     })
   }
   // One client for browsing, one for transfers (a long upload doesn't block the listing).
-  const browse = new FtpClient(20000)
+  const browse = new FtpClient(CONNECT_TIMEOUT_MS)
   await access(browse)
   const serial = new Serial()
   const ready = async (c: FtpClient) => {
@@ -300,7 +306,7 @@ export async function connectFtp(o: FtpOptions): Promise<Backend> {
     let current: FtpClient | null = null
     const done = (async () => {
       if (canceled) throw new Error('canceled')
-      const c = idle.pop() ?? new FtpClient(20000)
+      const c = idle.pop() ?? new FtpClient(CONNECT_TIMEOUT_MS)
       busy.add(c)
       current = c
       try {

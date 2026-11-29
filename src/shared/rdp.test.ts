@@ -11,19 +11,40 @@ import {
   WheelAccumulator,
   isDiscreteWheel,
   resolveRdp,
+  resolveInput,
   remoteGeometry,
   deviceScaleFor
 } from './rdp'
 
 const folder = (id: string, parentId: string | null, extra: Partial<FolderNode> = {}): FolderNode => ({
-  id, kind: 'folder', name: id, parentId, order: 0, ...extra
+  id,
+  kind: 'folder',
+  name: id,
+  parentId,
+  order: 0,
+  ...extra
 })
 const rdp = (id: string, parentId: string | null, extra: Partial<RdpNode> = {}): RdpNode => ({
-  id, kind: 'rdp', name: id, parentId, order: 0, host: 'h', port: 3389, username: '', domain: '', password: null, ...extra
+  id,
+  kind: 'rdp',
+  name: id,
+  parentId,
+  order: 0,
+  host: 'h',
+  port: 3389,
+  username: '',
+  domain: '',
+  password: null,
+  ...extra
 })
 
 describe('graphics mode inheritance', () => {
-  const nodes: TreeNode[] = [folder('co', null, { gfx: 'classic' }), folder('sub', 'co'), rdp('a', 'sub'), rdp('b', 'sub', { gfx: 'noh264' })]
+  const nodes: TreeNode[] = [
+    folder('co', null, { gfx: 'classic' }),
+    folder('sub', 'co'),
+    rdp('a', 'sub'),
+    rdp('b', 'sub', { gfx: 'noh264' })
+  ]
   it('connection → folder → global', () => {
     expect(resolveGfx(nodes, 'b', DEFAULT_SETTINGS).value).toBe('noh264')
     expect(resolveGfx(nodes, 'a', DEFAULT_SETTINGS)).toEqual({ value: 'classic', source: 'folder' })
@@ -81,7 +102,16 @@ describe('display: High DPI and picture scale', () => {
 
   it('defaults: 1:1 CSS pixels, scale 100, the original options', () => {
     const d = resolveRdp(undefined, DEFAULT_SETTINGS)
-    expect(d).toEqual({ hidpi: false, zoom: 100, resolution: 'window', colorDepth: 32, clipboard: true, sound: 'local', nla: true })
+    expect(d).toEqual({
+      hidpi: false,
+      zoom: 100,
+      resolution: 'window',
+      colorDepth: 32,
+      clipboard: true,
+      sound: 'local',
+      nla: true,
+      console: false
+    })
     expect(geo(1200, 800, false)).toMatchObject({ w: 1200, h: 800, desktopScale: 100 })
     // Rounded up to an even width: the picture covers the view, no empty strip.
     expect(geo(1201, 800, false)).toMatchObject({ w: 1202, h: 800 })
@@ -109,12 +139,23 @@ describe('display: High DPI and picture scale', () => {
   })
 
   it('connection overrides and helper options', () => {
-    const d = resolveRdp(rdp('a', null, { zoom: 150, colorDepth: 16, clipboard: 'off', sound: 'off', nla: 'off' }), DEFAULT_SETTINGS)
+    const d = resolveRdp(
+      rdp('a', null, { zoom: 150, colorDepth: 16, clipboard: 'off', sound: 'off', nla: 'off' }),
+      DEFAULT_SETTINGS
+    )
     expect(d).toMatchObject({ zoom: 150, colorDepth: 16, clipboard: false, sound: 'off', nla: false })
     const g = geo(1200, 800, false, d.zoom)
     const opts = helperOptions('auto', resolvePerf(rdp('a', null), DEFAULT_SETTINGS), { ...g, display: d })
     expect(opts).toContain('dsf=150;devsf=140')
     expect(opts).toContain('bpp=16;clip=0;snd=off;nla=0')
+    expect(opts).not.toContain('console')
+    const admin = resolveRdp(rdp('b', null, { console: true }), DEFAULT_SETTINGS)
+    expect(helperOptions('auto', resolvePerf(rdp('b', null), DEFAULT_SETTINGS), { display: admin })).toContain('console=1')
+  })
+  it('keyboard input mode: connection, else global', () => {
+    expect(resolveInput(undefined, DEFAULT_SETTINGS)).toBe('keys')
+    expect(resolveInput(rdp('a', null, { input: 'chars' }), DEFAULT_SETTINGS)).toBe('chars')
+    expect(resolveInput(rdp('a', null), { ...DEFAULT_SETTINGS, rdpInput: 'chars' })).toBe('chars')
   })
   it('device scale steps', () => {
     expect([100, 150, 200].map(deviceScaleFor)).toEqual([100, 140, 180])

@@ -1,7 +1,16 @@
 import { create } from 'zustand'
 import type { TreeNode, Settings, NodeKind, FolderNode, RdpNode, SshNode, FtpNode, ConnectionNode } from '@shared/model'
 import { DEFAULT_SETTINGS, ftpPort } from '@shared/model'
-import type { VaultInfo, AppInfo, SshStatusEvent, RdpFileEvent, RdmPicked, UpdateInfo, FilesTransferEvent } from '@shared/ipc'
+import type {
+  VaultInfo,
+  AppInfo,
+  SshStatusEvent,
+  RdpFileEvent,
+  RdmPicked,
+  UpdateInfo,
+  FilesTransferEvent,
+  SaveResult
+} from '@shared/ipc'
 import type { FilesProto } from '@shared/files'
 import { removeNode, moveNode, nextOrder, newId, descendantIds } from '@shared/tree'
 import { strings } from '@shared/i18n'
@@ -13,6 +22,8 @@ export interface Tab {
   kind: 'home' | 'ssh' | 'rdp' | 'files'
   /** File tabs: SFTP (on an SSH connection) or FTP. */
   proto?: FilesProto
+  /** The session was connected at least once (an SSH tab then keeps its text on screen). */
+  everReady?: boolean
   nodeId?: string
   title: string
   status?: SessionStatus
@@ -104,7 +115,8 @@ interface State {
   setInfoTab(id: string | null): void
   setVpnStep(sessionId: string, step: { name: string; done: boolean } | null): void
   copyUsername(nodeId: string): void
-  copyPassword(nodeId: string): Promise<void>
+  /** sessionId: the RDP tab that may receive it (default: the active tab, if it is RDP). */
+  copyPassword(nodeId: string, sessionId?: string): Promise<void>
 
   openOrFocusSsh(nodeId: string): void
   openAnotherSsh(nodeId: string, cwd?: string): void
@@ -151,8 +163,16 @@ interface State {
   updateSettings(patch: Partial<Settings>): void
 }
 
+/** A failed save (disk full, no access…) is shown, not lost silently. */
+function reportSave(r: SaveResult): void {
+  if (r.ok) return
+  const L = strings(useStore.getState().settings.language)
+  const why = L.home.backupWhy[r.error] + (r.error === 'other' ? ` (${r.message})` : '')
+  useStore.setState({ notice: { title: L.app.saveFailedTitle, lines: [L.app.saveFailedText(why)], tone: 'error' } })
+}
+
 function persist(nodes: TreeNode[]): void {
-  void api().vault.saveNodes(nodes)
+  void api().vault.saveNodes(nodes).then(reportSave)
 }
 
 /** One-time username/password for a session (from the connect prompt). The view takes and removes them. */
@@ -189,7 +209,12 @@ function startSessionTab(
 }
 
 /** Ask for a missing username/password first, or open the tab right away. */
-function openWithPrompt(set: (p: Partial<State>) => void, get: () => State, node: ConnectionNode, what: PendingConnect['kind']): void {
+function openWithPrompt(
+  set: (p: Partial<State>) => void,
+  get: () => State,
+  node: ConnectionNode,
+  what: PendingConnect['kind']
+): void {
   const needPassword = !node.password
   // Plain FTP/FTPS may log in anonymously (no username): then nothing is asked.
   const anonymousOk = node.kind === 'ftp' && node.encryption !== 'sftp'
@@ -273,7 +298,10 @@ export const useStore = create<State>((set, get) => ({
 
   clearFileJobs(sessionId) {
     set((s) => ({
-      fileJobs: { ...s.fileJobs, [sessionId]: (s.fileJobs[sessionId] ?? []).filter((x) => x.state === 'queued' || x.state === 'running') }
+      fileJobs: {
+        ...s.fileJobs,
+        [sessionId]: (s.fileJobs[sessionId] ?? []).filter((x) => x.state === 'queued' || x.state === 'running')
+      }
     }))
   },
 
@@ -320,8 +348,10 @@ export const useStore = create<State>((set, get) => ({
     void window.orkestro.app.copyText(text).then(() => get().showToast(L.toast.usernameCopied))
   },
 
-  async copyPassword(nodeId) {
-    const r = await window.orkestro.vault.copyPassword(nodeId)
+  async copyPassword(nodeId, sessionId) {
+    const active = get().tabs.find((t) => t.id === get().activeTab)
+    const target = sessionId ?? (active?.kind === 'rdp' ? active.id : undefined)
+    const r = await window.orkestro.vault.copyPassword(nodeId, target)
     const L = strings(get().settings.language)
     get().showToast(r.ok ? L.toast.passwordCopied : r.error === 'no password' ? L.toast.noPassword : L.toast.passwordCopyFailed)
   },
@@ -465,7 +495,7 @@ export const useStore = create<State>((set, get) => ({
         if (t.id !== e.sessionId) return t
         // A connection error is usually followed by "closed": keep the error and its text.
         if (t.status === 'error' && e.status === 'closed') return t
-        return { ...t, status: e.status, statusMessage: e.message }
+        return { ...t, status: e.status, statusMessage: e.message, everReady: t.everReady || e.status === 'ready' }
       })
     }))
   },
@@ -518,7 +548,10 @@ export const useStore = create<State>((set, get) => ({
     const { nodes } = get()
     const folder = folderId ? nodes.find((n) => n.id === folderId) : undefined
     if (!folder) return set({ exportFlow: { format: 'share' } })
-    const ids = [folder.id, ...[...descendantIds(nodes, folder.id)].filter((id) => nodes.find((n) => n.id === id)?.kind === 'folder')]
+    const ids = [
+      folder.id,
+      ...[...descendantIds(nodes, folder.id)].filter((id) => nodes.find((n) => n.id === id)?.kind === 'folder')
+    ]
     set({ exportFlow: { format: 'share', folderIds: ids, name: folder.name } })
   },
 
@@ -544,16 +577,15 @@ export const useStore = create<State>((set, get) => ({
     const { nodes } = get()
     const folder = nodes.find((n) => n.id === folderId)
     if (!folder || folder.kind !== 'folder') return
-    const ids = [folderId, ...[...descendantIds(nodes, folderId)].filter((id) => nodes.find((n) => n.id === id)?.kind === 'folder')]
+    const ids = [
+      folderId,
+      ...[...descendantIds(nodes, folderId)].filter((id) => nodes.find((n) => n.id === id)?.kind === 'folder')
+    ]
     void get().runExport(ids, folder.name)
   },
 
   async init() {
-    const [vault, appInfo, accent] = await Promise.all([
-      api().vault.open(),
-      api().app.info(),
-      api().app.accentColor()
-    ])
+    const [vault, appInfo, accent] = await Promise.all([api().vault.open(), api().app.info(), api().app.accentColor()])
     set({ vault, appInfo, accent })
     if (vault.error) return set({ phase: 'error' })
     if (vault.status === 'locked') return set({ phase: 'locked' })
@@ -688,9 +720,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   toggleFolder(id, collapsed) {
-    const next = get().nodes.map((n) =>
-      n.id === id && n.kind === 'folder' ? { ...n, collapsed: collapsed ?? !n.collapsed } : n
-    )
+    const next = get().nodes.map((n) => (n.id === id && n.kind === 'folder' ? { ...n, collapsed: collapsed ?? !n.collapsed } : n))
     set({ nodes: next })
     persist(next)
   },
@@ -698,6 +728,6 @@ export const useStore = create<State>((set, get) => ({
   updateSettings(patch) {
     const settings = { ...get().settings, ...patch }
     set({ settings })
-    void api().vault.saveSettings(settings)
+    void api().vault.saveSettings(settings).then(reportSave)
   }
 }))

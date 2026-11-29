@@ -8,10 +8,10 @@
 // Protocol (binary, lengths and coordinates big-endian):
 //   helper → parent:  [u8 type][u32 len][payload]   (written to a dedicated fd, see g_proto_fd)
 //     1 SIZE   : u16 width, u16 height
-//     2 TILE   : u16 x, u16 y, u16 w, u16 h, then w*h*4 bytes BGRA
+//     2 TILE   : u16 x, u16 y, u16 w, u16 h, then w*h*4 bytes RGBA (alpha always 255)
 //     3 INFO   : utf8 "key=value" lines (for Connection info)
 //     4 CLIP   : utf8 text copied on the server
-//     5 CURNEW : u32 id, u16 w, u16 h, u16 hotX, u16 hotY, then w*h*4 bytes BGRA
+//     5 CURNEW : u32 id, u16 w, u16 h, u16 hotX, u16 hotY, then w*h*4 bytes RGBA
 //     6 CURSET : u32 id
 //     7 CURHIDE: (empty)
 //     8 CURDEF : (empty)
@@ -27,16 +27,19 @@
 //     3 RESIZE : u16 width, u16 height [, u16 desktopScale, u16 deviceScale]  (Display Control)
 //     4 UNICODE: u16 flags, u16 code
 //     5 WHEEL  : s16 delta (120 = one notch; positive = up/right), u8 horizontal
-//     6 CLIP   : utf8 text copied on the Mac
+//     6 CLIP   : utf8 text copied on the Mac (empty = the Mac clipboard was cleared)
 //     7 FDOWNLOAD: utf8 folder to download the announced server files into
 //     8 FLOCAL : newline-separated absolute paths copied in Finder
 //     9 FDISMISS: forget the announced server files
+//    10 SYNC   : u32 lock-key flags (KBD_SYNC_*: Caps Lock, Num Lock …)
+//    11 XMOUSE : u16 flags (PTR_XFLAGS_*: back / forward buttons), u16 x, u16 y
+//   Messages up to INBUF_MAX_MSG (32 MB) are accepted; larger ones are skipped whole (see inbuf.c).
 //
 // Arguments: host port user domain width height
 // Environment:
 //   ORK_RDP_PW   — password (kept out of argv so it does not show up in ps)
 //   ORK_RDP_OPTS — "gfx=auto|noh264|classic;font=1;comp=1;themes=1;wallpaper=1;menuanim=1;fulldrag=1
-//                   [;dsf=200;devsf=180][;bpp=32;clip=1;snd=local|remote|off;nla=1]"
+//                   [;dsf=200;devsf=180][;bpp=32;clip=1;snd=local|remote|off;nla=1][;console=1]"
 
 #include <dlfcn.h>
 #include <errno.h>
@@ -70,6 +73,7 @@
 #include <winpr/user.h>
 
 #include "clipfiles.h"
+#include "inbuf.h"
 #include "proto.h"
 
 // The FreeRDP 3 client API requires the context to start with rdpClientContext
@@ -88,9 +92,10 @@ typedef struct {
   int clip;                                               // shared clipboard
   char snd[8];                                            // local | remote | off
   int nla;                                                // Network Level Authentication
+  int console;                                            // console (admin) session, like mstsc /admin
 } Options;
 
-static Options g_opt = {"auto", 1, 1, 1, 1, 1, 1, 100, 100, 32, 1, "local", 1};
+static Options g_opt = {"auto", 1, 1, 1, 1, 1, 1, 100, 100, 32, 1, "local", 1, 0};
 
 static void parse_options(const char* s) {
   if (!s) return;
@@ -118,6 +123,7 @@ static void parse_options(const char* s) {
     } else if (!strcmp(k, "clip")) g_opt.clip = on;
     else if (!strcmp(k, "snd")) snprintf(g_opt.snd, sizeof(g_opt.snd), "%s", v);
     else if (!strcmp(k, "nla")) g_opt.nla = on;
+    else if (!strcmp(k, "console")) g_opt.console = on;
   }
 }
 
@@ -164,7 +170,8 @@ static void send_size(uint16_t w, uint16_t h) {
 /** End of a frame: the app draws all tiles up to here at once (no half-updated picture). */
 static void send_frame_end(void) { send_msg(14, NULL, 0); }
 
-// One tile: header + BGRA pixels copied row by row from the framebuffer.
+// One tile: header + RGBA pixels copied row by row from the framebuffer. Alpha is set to 255 here
+// (cheap in C), so the app can put the pixels on the canvas as they are.
 static void send_tile(rdpGdi* gdi, int x, int y, int w, int h) {
   if (w <= 0 || h <= 0) return;
   if (x < 0) { w += x; x = 0; }
@@ -183,10 +190,12 @@ static void send_tile(rdpGdi* gdi, int x, int y, int w, int h) {
   put_be16(buf + 6, (uint16_t)h);
   uint8_t* dst = buf + 8;
   const UINT32 stride = gdi->stride;
+  const size_t row_bytes = (size_t)w * 4;
   for (int row = 0; row < h; row++) {
     const uint8_t* src = gdi->primary_buffer + (size_t)(y + row) * stride + (size_t)x * 4;
-    memcpy(dst, src, (size_t)w * 4);
-    dst += (size_t)w * 4;
+    memcpy(dst, src, row_bytes);
+    for (size_t i = 3; i < row_bytes; i += 4) dst[i] = 0xFF;
+    dst += row_bytes;
   }
   send_msg(2, buf, len);
   free(buf);
@@ -221,7 +230,8 @@ static void send_info(rdpContext* context) {
            "deviceScale=%u\n"
            "clipboard=%d\n"
            "audio=%s\n"
-           "nla=%d\n",
+           "nla=%d\n"
+           "console=%d\n",
            freerdp_settings_get_uint32(s, FreeRDP_DesktopWidth),
            freerdp_settings_get_uint32(s, FreeRDP_DesktopHeight),
            freerdp_settings_get_uint32(s, FreeRDP_ColorDepth),
@@ -240,7 +250,8 @@ static void send_info(rdpContext* context) {
            freerdp_settings_get_uint32(s, FreeRDP_DeviceScaleFactor),
            freerdp_settings_get_bool(s, FreeRDP_RedirectClipboard),
            g_opt.snd,
-           freerdp_settings_get_bool(s, FreeRDP_NlaSecurity));
+           freerdp_settings_get_bool(s, FreeRDP_NlaSecurity),
+           freerdp_settings_get_bool(s, FreeRDP_ConsoleSession));
   send_msg(3, buf, (uint32_t)strlen(buf));
 }
 
@@ -302,7 +313,7 @@ static BOOL ork_pointer_new(rdpContext* context, rdpPointer* pointer) {
   put_be16(buf + 6, (uint16_t)h);
   put_be16(buf + 8, (uint16_t)pointer->xPos);
   put_be16(buf + 10, (uint16_t)pointer->yPos);
-  if (!freerdp_image_copy_from_pointer_data(buf + 12, PIXEL_FORMAT_BGRA32, w * 4, 0, 0, w, h, pointer->xorMaskData,
+  if (!freerdp_image_copy_from_pointer_data(buf + 12, PIXEL_FORMAT_RGBA32, w * 4, 0, 0, w, h, pointer->xorMaskData,
                                             pointer->lengthXorMask, pointer->andMaskData, pointer->lengthAndMask,
                                             pointer->xorBpp, &context->gdi->palette)) {
     free(buf);
@@ -493,11 +504,12 @@ static void clip_init(CliprdrClientContext* clip) {
   clip->ServerFileContentsResponse = cf_on_file_contents_response;
 }
 
+// Empty text = the Mac clipboard was cleared (e.g. a copied password expired): offer nothing.
 static void clip_set_local_text(const char* text, size_t len) {
   cf_clear_local_files(); // text replaces files on the Mac clipboard
   pthread_mutex_lock(&g_clip_lock);
   free(g_local_text);
-  g_local_text = (char*)malloc(len + 1);
+  g_local_text = len ? (char*)malloc(len + 1) : NULL;
   if (g_local_text) {
     memcpy(g_local_text, text, len);
     g_local_text[len] = 0;
@@ -608,7 +620,7 @@ static void on_channel_disconnected(void* ctx, const ChannelDisconnectedEventArg
 // ---- connection callbacks ----
 
 static BOOL ork_post_connect(freerdp* instance) {
-  if (!gdi_init(instance, PIXEL_FORMAT_BGRA32)) return FALSE;
+  if (!gdi_init(instance, PIXEL_FORMAT_RGBA32)) return FALSE;
   rdpContext* context = instance->context;
   rdpGdi* gdi = context->gdi;
 
@@ -645,6 +657,8 @@ static BOOL ork_pre_connect(freerdp* instance) {
   freerdp_settings_set_bool(s, FreeRDP_DeviceRedirection, local); // rdpsnd rides on device redirection
   // NLA off: plain TLS / RDP security for old servers.
   freerdp_settings_set_bool(s, FreeRDP_NlaSecurity, g_opt.nla ? TRUE : FALSE);
+  // Console (admin) session, like mstsc /admin.
+  freerdp_settings_set_bool(s, FreeRDP_ConsoleSession, g_opt.console ? TRUE : FALSE);
 
   // Graphics mode.
   if (!strcmp(g_opt.gfx, "classic")) {
@@ -709,11 +723,6 @@ static void client_free(freerdp* instance, rdpContext* context) {
 
 static uint16_t rd_be16(const uint8_t* p) { return (uint16_t)((p[0] << 8) | p[1]); }
 
-typedef struct {
-  uint8_t buf[1 << 20]; // clipboard text can be large
-  size_t have;
-} InBuf;
-
 // Mouse wheel: rotation is a 9-bit two's complement value in the low bits of the flags
 // (bit 8 = PTR_FLAGS_WHEEL_NEGATIVE). Encoding the magnitude instead (as some clients do)
 // makes downward steps ~13% larger than upward ones.
@@ -726,20 +735,11 @@ static void send_wheel(rdpInput* input, int delta, int horizontal) {
   }
 }
 
-static void process_input(rdpContext* context, InBuf* in) {
-  size_t off = 0;
-  while (in->have - off >= 5) {
-    const uint8_t* m = in->buf + off;
-    uint8_t type = m[0];
-    uint32_t len = ((uint32_t)m[1] << 24) | ((uint32_t)m[2] << 16) | ((uint32_t)m[3] << 8) | m[4];
-    if (len > sizeof(in->buf) - 5) { // malformed: drop everything
-      in->have = 0;
-      return;
-    }
-    if (in->have - off - 5 < len) break; // wait for the rest
-    const uint8_t* p = m + 5;
-    rdpInput* input = context->input;
-    switch (type) {
+// One message from the parent (see the protocol at the top).
+static void handle_msg(uint8_t type, const uint8_t* p, uint32_t len, void* ctx) {
+  rdpContext* context = (rdpContext*)ctx;
+  rdpInput* input = context->input;
+  switch (type) {
       case 1:
         if (len >= 6) freerdp_input_send_mouse_event(input, rd_be16(p), rd_be16(p + 2), rd_be16(p + 4));
         break;
@@ -779,14 +779,17 @@ static void process_input(rdpContext* context, InBuf* in) {
       case 9: // FDISMISS
         cf_dismiss();
         break;
+      case 10: // SYNC: lock keys as on the Mac (Caps Lock; Num Lock on — a Mac keypad always types digits)
+        if (len >= 4) {
+          uint32_t f = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+          freerdp_input_send_synchronize_event(input, f);
+        }
+        break;
+      case 11: // XMOUSE: back / forward buttons
+        if (len >= 6) freerdp_input_send_extended_mouse_event(input, rd_be16(p), rd_be16(p + 2), rd_be16(p + 4));
+        break;
       default:
         break;
-    }
-    off += 5 + len;
-  }
-  if (off > 0) {
-    memmove(in->buf, in->buf + off, in->have - off);
-    in->have -= off;
   }
 }
 
@@ -948,18 +951,26 @@ int main(int argc, char** argv) {
     }
   }
 
-  // stdin is non-blocking and polled together with the FreeRDP event handles.
+  // stdin is non-blocking and waited on together with the FreeRDP event handles: the helper
+  // sleeps until the server or the app has something (no polling timer — saves battery).
   int flags = fcntl(STDIN_FILENO, F_GETFL, 0);
   fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK);
+  HANDLE stdin_ev = CreateFileDescriptorEvent(NULL, FALSE, FALSE, STDIN_FILENO, WINPR_FD_READ);
   static InBuf in;
-  in.have = 0;
+  if (!inbuf_reserve(&in, 65536)) {
+    send_log("error: out of memory");
+    freerdp_client_context_free(context);
+    return 1;
+  }
 
   BOOL running = TRUE;
   while (running) {
     HANDLE handles[64];
-    DWORD count = freerdp_get_event_handles(context, handles, 64);
+    DWORD count = freerdp_get_event_handles(context, handles, 63);
     if (count == 0) break;
-    WaitForMultipleObjects(count, handles, FALSE, 8);
+    if (stdin_ev) handles[count++] = stdin_ev;
+    // Without the stdin event (should not happen) fall back to a short poll.
+    WaitForMultipleObjects(count, handles, FALSE, stdin_ev ? 1000 : 8);
 
     if (!freerdp_check_event_handles(context)) {
       if (freerdp_get_last_error(context) != FREERDP_ERROR_SUCCESS) send_error(context);
@@ -967,14 +978,19 @@ int main(int argc, char** argv) {
     }
     if (freerdp_shall_disconnect_context(context)) break;
 
-    ssize_t n = read(STDIN_FILENO, in.buf + in.have, sizeof(in.buf) - in.have);
-    if (n > 0) {
-      in.have += (size_t)n;
-      process_input(context, &in);
-    } else if (n == 0) {
-      running = FALSE; // stdin closed: Orkestro closed the session
+    for (;;) { // read everything available
+      if (in.have == in.cap && !inbuf_reserve(&in, in.cap * 2)) break;
+      ssize_t n = read(STDIN_FILENO, in.buf + in.have, in.cap - in.have);
+      if (n > 0) {
+        in.have += (size_t)n;
+        inbuf_process(&in, handle_msg, context);
+        continue;
+      }
+      if (n == 0) running = FALSE; // stdin closed: Orkestro closed the session
+      break;                       // EAGAIN: nothing more for now
     }
   }
+  if (stdin_ev) CloseHandle(stdin_ev);
 
   freerdp_disconnect(context->instance);
   gdi_free(context->instance);
