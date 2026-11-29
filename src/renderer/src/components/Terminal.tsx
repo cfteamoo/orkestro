@@ -26,7 +26,7 @@ function resolveTheme(nodeTheme: TermTheme | 'default' | undefined, appDefault: 
   const t = !nodeTheme || nodeTheme === 'default' ? appDefault : nodeTheme
   if (t === 'dark') return DARK
   if (t === 'light') return LIGHT
-  return appIsDark ? DARK : LIGHT // 'app' — как тема программы
+  return appIsDark ? DARK : LIGHT // 'app' = follow the app theme
 }
 
 export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
@@ -67,7 +67,7 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
     const dispInput = term.onData((d) => window.orkestro.ssh.input(tab.id, d))
 
     const ro = new ResizeObserver(() => {
-      if (!boxRef.current || boxRef.current.offsetParent === null) return // скрытая вкладка не перемеряется
+      if (!boxRef.current || boxRef.current.offsetParent === null) return // hidden tab: don't re-measure
       fit.fit()
       window.orkestro.ssh.resize(tab.id, term.cols, term.rows)
     })
@@ -80,11 +80,11 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
       term.dispose()
       termRef.current = null
     }
-    // Один раз на вкладку.
+    // Once per tab.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab.id])
 
-  // Стал активным — перемерить и вернуть фокус.
+  // Became active: re-measure and focus.
   useEffect(() => {
     if (!active) return
     const t = termRef.current

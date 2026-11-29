@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useStore } from './store'
 import { ICON_PALETTE } from './icons'
 
-/** Применяет тему, плотность, контраст и акцент к <html>. */
+/** Applies theme, density, contrast and accent to <html>. */
 export function useThemeEffect(): void {
   const settings = useStore((s) => s.settings)
   const accent = useStore((s) => s.accent)

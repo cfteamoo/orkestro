@@ -7,7 +7,7 @@ import { removeNode, moveNode, nextOrder, newId } from '@shared/tree'
 export type SessionStatus = 'connecting' | 'ready' | 'closed' | 'error'
 
 export interface Tab {
-  id: string // он же sessionId
+  id: string // also the session id
   kind: 'home' | 'ssh' | 'rdp'
   nodeId?: string
   title: string
@@ -39,9 +39,9 @@ interface State {
   accent: string
   selectedId: string | null
   renamingId: string | null
-  /** Подключение, открытое в диалоге свойств. */
+  /** Node open in the properties dialog. */
   editingId: string | null
-  /** Только что созданное подключение: при отмене диалога удаляется. */
+  /** Newly created connection: removed if the dialog is cancelled. */
   draftId: string | null
   settingsOpen: boolean
   aboutOpen: boolean
@@ -104,7 +104,7 @@ function persist(nodes: TreeNode[]): void {
   void api().vault.saveNodes(nodes)
 }
 
-/** Разовые логин/пароль для сессии (из диалога при открытии). Терминал забирает и удаляет. */
+/** One-time username/password for a session (from the connect prompt). The view takes and removes them. */
 const pendingCreds = new Map<string, { username?: string; password?: string }>()
 export function takeCreds(sessionId: string): { username?: string; password?: string } {
   const c = pendingCreds.get(sessionId) ?? {}
@@ -124,7 +124,7 @@ function startSessionTab(
   set({ tabs: [...get().tabs, tab], activeTab: id })
 }
 
-/** Куда класть новый узел: в выбранную папку или рядом с выбранным подключением. */
+/** Where a new node goes: into the selected folder or next to the selected connection. */
 function insertParent(nodes: TreeNode[], selectedId: string | null): string | null {
   const sel = nodes.find((n) => n.id === selectedId)
   if (!sel) return null
@@ -216,7 +216,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   openOrFocusSsh(nodeId) {
-    // Клик по живому подключению переключает на его вкладку, а не переподключает.
+    // Clicking a live connection switches to its tab instead of reconnecting.
     const existing = get().tabs.find((t) => t.nodeId === nodeId && t.status !== 'closed' && t.status !== 'error')
     if (existing) return set({ activeTab: existing.id })
     get().openAnotherSsh(nodeId)
@@ -358,7 +358,7 @@ export const useStore = create<State>((set, get) => ({
       kind === 'rdp'
         ? { ...base, kind: 'rdp', host: '', port: 3389, username: '', domain: '', password: null }
         : { ...base, kind: 'ssh', host: '', port: 22, username: '', password: null }
-    // Черновик: в файл попадёт только после «Сохранить» в диалоге.
+    // Draft: written to the file only after Save in the dialog.
     set({
       nodes: [...expandAncestors(nodes, parentId), node],
       selectedId: node.id,

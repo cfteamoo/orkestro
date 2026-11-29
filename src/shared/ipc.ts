@@ -1,4 +1,4 @@
-// Контракт между main и renderer. Renderer видит только этот API (через preload), без Node.
+// Contract between main and renderer. The renderer only sees this API (via preload), no Node.
 
 import type { TreeNode, Settings } from './model'
 
@@ -6,7 +6,7 @@ export interface VaultInfo {
   status: 'locked' | 'unlocked'
   hasMasterPassword: boolean
   path: string
-  /** Ошибка открытия (файл повреждён, нет ключа и т.п.). */
+  /** Error while opening (corrupt file, missing key, etc.). */
   error?: string
 }
 
@@ -81,7 +81,7 @@ export interface OrkestroApi {
     state(): Promise<VaultState>
     saveNodes(nodes: TreeNode[]): Promise<void>
     saveSettings(settings: Settings): Promise<void>
-    /** Зашифровать пароль в main; renderer хранит только зашифрованный вид. */
+    /** Encrypt a password in main; the renderer only keeps the encrypted form. */
     encrypt(plaintext: string): Promise<import('./model').Secret>
     /** Decrypt a connection's password in main and put it on the clipboard (never reaches the UI). */
     copyPassword(nodeId: string): Promise<{ ok: boolean; error?: string }>
@@ -96,7 +96,7 @@ export interface OrkestroApi {
     export(): Promise<ExportSummary>
   }
   ssh: {
-    /** Открыть сессию. username/password — разовые, если у подключения их нет. */
+    /** Open a session. username/password are one-time values if the connection has none. */
     open(req: SshOpenRequest): Promise<{ ok: boolean; error?: string }>
     input(sessionId: string, data: string): void
     resize(sessionId: string, cols: number, rows: number): void

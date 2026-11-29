@@ -1,13 +1,13 @@
-// KeyboardEvent.code → скан-код PC (set 1) для RDP. ext — клавиша с префиксом 0xE0.
+// KeyboardEvent.code → PC scancode (set 1) for RDP. ext = key with the 0xE0 prefix.
 
 export const KBD_FLAGS_RELEASE = 0x8000
 export const KBD_FLAGS_EXTENDED = 0x0100
 
 export const PTR_MOVE = 0x0800
 export const PTR_DOWN = 0x8000
-export const PTR_BUTTON1 = 0x1000 // левая
-export const PTR_BUTTON2 = 0x2000 // правая
-export const PTR_BUTTON3 = 0x4000 // средняя
+export const PTR_BUTTON1 = 0x1000 // left
+export const PTR_BUTTON2 = 0x2000 // right
+export const PTR_BUTTON3 = 0x4000 // middle
 
 interface Scan {
   code: number
@@ -39,7 +39,7 @@ export const SCANCODES: Record<string, Scan> = {
   Numpad4: { code: 0x4b }, Numpad5: { code: 0x4c }, Numpad6: { code: 0x4d }, NumpadAdd: { code: 0x4e },
   Numpad1: { code: 0x4f }, Numpad2: { code: 0x50 }, Numpad3: { code: 0x51 }, Numpad0: { code: 0x52 },
   NumpadDecimal: { code: 0x53 }, F11: { code: 0x57 }, F12: { code: 0x58 },
-  // Расширенные (0xE0)
+  // Extended (0xE0)
   Insert: { code: 0x52, ext: true }, Delete: { code: 0x53, ext: true },
   Home: { code: 0x47, ext: true }, End: { code: 0x4f, ext: true },
   PageUp: { code: 0x49, ext: true }, PageDown: { code: 0x51, ext: true },

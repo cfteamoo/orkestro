@@ -5,7 +5,7 @@ import { buildNodes } from './build'
 import { exportRdm } from './export'
 import { childrenOf } from '../tree'
 
-// Синтетический файл без настоящих данных: выдуманные адреса и «пароли».
+// Synthetic file without real data: made-up addresses and "passwords".
 const SAMPLE = `<?xml version="1.0" encoding="utf-8"?>
 <RDMExport>
   <Connections>
@@ -43,10 +43,10 @@ const SAMPLE = `<?xml version="1.0" encoding="utf-8"?>
   <Version>2</Version>
 </RDMExport>`
 
-// Фейковый «кодек»: открытый текст помечается префиксом PLAIN:.
+// Fake codec: plain text is marked with a PLAIN: prefix.
 const decodeRdm = (s: string) => (s.startsWith('PLAIN:') ? s.slice(6) : null)
 const encodeRdm = (s: string) => `PLAIN:${s}`
-// Фейковое хранилище: шифртекст = открытый текст (для проверки проводки пароля).
+// Fake vault: ciphertext = plain text (to check how the password is passed through).
 const encryptPlain = (s: string): Secret => ({ ct: s, iv: '', tag: '' })
 const decryptVault = (sec: Secret) => sec.ct
 
@@ -67,7 +67,7 @@ describe('разбор .rdm', () => {
 
   it('путь родителя у подключения и у папки', () => {
     const folder = parsed.connections.find((c) => c.kind === 'folder')!
-    expect(folder.parentPath).toEqual(['Office']) // сама папка Servers лежит в Office
+    expect(folder.parentPath).toEqual(['Office']) // the Servers folder itself is inside Office
     const ssh = parsed.connections.find((c) => c.kind === 'ssh')!
     expect(ssh.parentPath).toEqual(['Office'])
   })
@@ -88,7 +88,7 @@ describe('сборка дерева', () => {
     expect(servers.parentId).toBe(office.id)
     const dc = r.nodes.find((n) => n.name === 'DC01') as RdpNode
     expect(dc.parentId).toBe(servers.id)
-    expect(dc.password!.ct).toBe('secret-rdp') // расшифрован и «зашифрован» в хранилище
+    expect(dc.password!.ct).toBe('secret-rdp') // decoded and "encrypted" into the vault
   })
 
   it('нерасшифрованный пароль считается, но не роняет импорт', () => {

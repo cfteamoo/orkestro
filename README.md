@@ -1,29 +1,40 @@
 # Orkestro
 
-Менеджер подключений (RDP, SSH) для macOS на Apple Silicon.
+Connection manager (RDP, SSH) for macOS on Apple Silicon.
 
-## Разработка
+## Development
 
 ```sh
 npm install
-npm run dev        # запуск с горячей перезагрузкой
-npm test           # тесты (Vitest)
-npm run typecheck  # проверка типов
+npm run dev        # run with hot reload
+npm test           # tests (Vitest)
+npm run typecheck  # type check
 ```
 
-## Сборка и релиз
+The RDP helper is native code on FreeRDP 3:
 
-Релиз собирается в GitHub Actions на macOS, когда в `main` приходит новая версия в `package.json`
-(`1.1.0` → релиз `v1.1`). Метку и релиз создаёт сам workflow; если релиз с этой версией уже есть,
-сборка на macOS не запускается.
+```sh
+bash native/rdp-helper/build.sh   # needs FreeRDP 3 dev files (brew install freerdp on macOS)
+```
 
-Готовый `.dmg` появляется в GitHub Releases, текст релиза берётся из `RELEASE_NOTES.md`. Версии: 1.0, 1.1, 1.2 … (после 1.9 — 1.10).
+## Build and release
 
-## Устройство
+Releases are built by GitHub Actions on macOS when `main` gets a new version in `package.json`
+(`1.6.0` → release `v1.6`). The workflow creates the tag and the release; if a release with that
+version already exists, the macOS build is skipped.
 
-- `src/main` — системная часть (окно, меню, хранилище, обновления).
-- `src/preload` — узкий мост между системной частью и интерфейсом.
-- `src/renderer` — интерфейс (React, Zustand, Tailwind v4).
-- `src/shared` — общие типы и чистая логика (дерево, наследование настроек).
+The `.dmg` appears in GitHub Releases; the release text comes from `RELEASE_NOTES.md`.
+FreeRDP and all its libraries are bundled into the app (`native/rdp-helper/bundle.py`), so users
+don't need Homebrew.
 
-Файл подключений: `~/Documents/Orkestro/Connections.orkestro` (JSON). Пароли зашифрованы AES-256-GCM; ключ — в `~/Library/Application Support/Orkestro/vault.key` или, при включённом мастер-пароле, выводится из пароля (Argon2id).
+## Layout
+
+- `src/main` — main process (window, menu, vault, updates, SSH, RDP sessions, VPN, clipboard).
+- `src/preload` — narrow bridge between the main process and the UI.
+- `src/renderer` — UI (React, Zustand, Tailwind v4).
+- `src/shared` — shared types and pure logic (tree, inheritance, RDP options, VPN parsing, .rdm).
+- `native/rdp-helper` — RDP helper process on FreeRDP 3 (one per session), its build and bundling.
+
+Connections file: `~/Documents/Orkestro/Connections.orkestro` (JSON). Passwords are encrypted with
+AES-256-GCM; the key is in `~/Library/Application Support/Orkestro/vault.key` or, with a master
+password, derived from it (Argon2id).

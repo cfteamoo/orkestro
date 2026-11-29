@@ -1,4 +1,4 @@
-// Импорт и экспорт .rdm на стороне main: диалоги файлов, чтение/запись, склейка с хранилищем.
+// .rdm import/export in main: file dialogs, reading/writing, merging into the vault.
 
 import { dialog, BrowserWindow } from 'electron'
 import { promises as fs } from 'node:fs'
@@ -18,7 +18,7 @@ export interface ImportSummary {
   ssh?: number
   passwordsImported?: number
   passwordsFailed?: number
-  /** true, если кодек паролей недоступен (нужна парольная фраза мастер-ключа). */
+  /** true if the password codec is unavailable (a master key passphrase is needed). */
   passwordsUnavailable?: boolean
   warnings?: string[]
 }

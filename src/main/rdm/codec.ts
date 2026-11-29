@@ -1,30 +1,25 @@
-// Кодек паролей RDM: SafePassword ⇄ открытый текст.
+// RDM password codec: SafePassword ⇄ plain text.
 //
-// Статус. Разбор структуры .rdm (папки, RDP, SSH, адреса, логины) готов и работает.
-// Перенос самих паролей зависит от того, как сделан экспорт в RDM:
-//
-//   1) Экспорт С мастер-ключом (парольной фразой). Файл шифруется ключом, выведенным
-//      из заданной тобой фразы. Это обычная расшифровка собственного файла по известной
-//      фразе — честный и понятный путь. Для реализации нужен один образец такого экспорта
-//      (с выдуманными данными), чтобы точно повторить формат.
-//
-//   2) Экспорт БЕЗ мастер-ключа. Пароли в файле зашифрованы встроенным ключом самой RDM.
-//      Разбирать этот формат Orkestro не будет.
-//
-// Поэтому перенос паролей делаем через путь (1): владелец задаёт при экспорте парольную
-// фразу и сообщает её Orkestro. До появления образца формата функции возвращают null —
-// импорт переносит структуру, пароли помечаются как требующие ввода.
+// The .rdm structure (folders, RDP, SSH, addresses, usernames) is imported and exported
+// without this codec. Passwords depend on how the RDM export was made:
+//   1) With a master key (passphrase): the file is encrypted with a key derived from the
+//      passphrase the owner chose — decrypting one's own file with a known passphrase.
+//      Implementing it needs one sample export with made-up data to match the format.
+//   2) Without a master key: passwords are protected by RDM's built-in key. Orkestro does
+//      not handle this format.
+// Until the passphrase format is implemented the functions return null: import brings the
+// structure, and passwords are marked as missing.
 
 export interface RdmCodec {
-  /** SafePassword (base64) → открытый текст, либо null, если расшифровать нельзя. */
+  /** SafePassword (base64) → plain text, or null if it can't be decoded. */
   decode(safePassword: string): string | null
-  /** Открытый текст → SafePassword, либо null, если кодек недоступен. */
+  /** Plain text → SafePassword, or null if the codec is unavailable. */
   encode(plaintext: string): string | null
-  /** Доступен ли перенос паролей (задан ключ/фраза и известен формат). */
+  /** Whether passwords can be transferred (passphrase given and format known). */
   readonly available: boolean
 }
 
-/** Кодек без парольной фразы: структуру переносит, пароли — нет. */
+/** Codec without a passphrase: structure only, no passwords. */
 export const structureOnlyCodec: RdmCodec = {
   available: false,
   decode: () => null,
@@ -32,8 +27,8 @@ export const structureOnlyCodec: RdmCodec = {
 }
 
 /**
- * Выбрать кодек для файла. passphrase — парольная фраза мастер-ключа RDM, если владелец её задал.
- * Пока формат с мастер-ключом не подключён, всегда возвращается structureOnlyCodec.
+ * Pick the codec for a file. passphrase = the RDM master key passphrase, if the owner set one.
+ * Until the master key format is supported, structureOnlyCodec is always returned.
  */
 export function codecFor(_passphrase?: string): RdmCodec {
   return structureOnlyCodec

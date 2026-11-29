@@ -1,7 +1,7 @@
-// Иконки рисуем сами (SVG), чтобы управлять толщиной: Regular / Bold / Heavy.
+// Icons are drawn as SVG so their weight can be controlled: Regular / Bold / Heavy.
 import type { IconWeight } from '@shared/model'
 
-/** Палитра как Accent color в macOS. -1 = системный акцент. */
+/** Palette like macOS Accent color. -1 = system accent. */
 export const ICON_PALETTE = [
   { name: 'Blue', color: '#007aff' },
   { name: 'Purple', color: '#a550a7' },

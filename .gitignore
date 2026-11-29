@@ -9,3 +9,5 @@ coverage/
 
 # нативная сборка helper
 native/**/build/
+__pycache__/
+*.pyc

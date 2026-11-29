@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Упаковка RDP-helper вместе со всеми библиотеками (macOS).
+"""Bundle the RDP helper with all its libraries (macOS).
 
-Берёт собранный helper, рекурсивно собирает все его не-системные dylib (FreeRDP, WinPR,
-OpenSSL, ffmpeg и т.д.) в <dist>/libs, переписывает ссылки на @executable_path/libs/<имя>,
-удаляет rpath на Homebrew, подписывает ad-hoc и проверяет:
-  - ни в одном файле не осталось ссылок на /opt/homebrew, /usr/local, @rpath, @loader_path;
-  - helper запускается (без аргументов печатает usage и выходит с кодом 2).
-Если проверка не прошла — выход с ошибкой, и сборка .dmg не продолжится.
+Takes the built helper, recursively collects its non-system dylibs (FreeRDP, WinPR,
+OpenSSL, ffmpeg, ...) into <dist>/libs, rewrites references to @executable_path/libs/<name>,
+removes Homebrew rpaths, signs ad-hoc, and checks that:
+  - no file references /opt/homebrew, /usr/local, @rpath or @loader_path any more;
+  - the helper starts (prints usage and exits with code 2 without arguments);
+  - the OpenSSL legacy module works (MD4 for NTLM/NLA) with the bundled libraries.
+If a check fails it exits with an error and the .dmg build stops.
 
-Запуск: bundle.py <путь к helper> <папка dist>
+Usage: bundle.py <helper path> <dist folder>
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ def run(*args: str) -> str:
 
 
 def deps_of(path: str) -> list[str]:
-    """Зависимости из otool -L (без собственного id библиотеки)."""
+    """Dependencies from otool -L (without the library's own id)."""
     out = run('otool', '-L', path).splitlines()[1:]
     deps = []
     own_id = None
@@ -66,7 +67,7 @@ def brew_prefix() -> str:
 
 
 def resolve(dep: str, ref_orig: str, helper_orig: str) -> str | None:
-    """Найти реальный файл для зависимости dep, на которую ссылается файл с исходным путём ref_orig."""
+    """Find the real file for dependency dep, referenced by the file originally at ref_orig."""
     ref_dir = os.path.dirname(ref_orig)
     if dep.startswith('@loader_path/'):
         p = os.path.join(ref_dir, dep[len('@loader_path/'):])
@@ -100,12 +101,12 @@ def main() -> int:
     shutil.copy2(helper_src, helper)
     os.chmod(helper, 0o755)
 
-    orig = {helper: os.path.realpath(helper_src)}  # файл в dist → исходный путь
+    orig = {helper: os.path.realpath(helper_src)}  # file in dist → original path
     queue = [helper]
     done = set()
 
     def bundle_queue() -> int:
-        """Разобрать очередь: скопировать зависимости в libs и переписать ссылки на них."""
+        """Process the queue: copy dependencies into libs and rewrite references to them."""
         while queue:
             cur = queue.pop()
             if cur in done:
@@ -116,7 +117,7 @@ def main() -> int:
                     continue
                 real = resolve(dep, orig[cur], orig[helper])
                 if not real:
-                    print(f'ERROR: не найдена зависимость {dep} (из {orig[cur]})', file=sys.stderr)
+                    print(f'ERROR: dependency not found: {dep} (from {orig[cur]})', file=sys.stderr)
                     return 1
                 name = os.path.basename(dep)
                 dest = os.path.join(libs, name)
@@ -132,14 +133,14 @@ def main() -> int:
     if bundle_queue():
         return 1
 
-    # Модуль OpenSSL legacy (MD4 для NTLM/NLA) лежит рядом с libcrypto в ossl-modules.
+    # The OpenSSL legacy module (MD4 for NTLM/NLA) sits next to libcrypto in ossl-modules.
     crypto = [d for d in orig if os.path.basename(d).startswith('libcrypto')]
     if not crypto:
-        print('ERROR: libcrypto не найдена среди зависимостей', file=sys.stderr)
+        print('ERROR: libcrypto not found among dependencies', file=sys.stderr)
         return 1
     legacy_src = os.path.join(os.path.dirname(orig[crypto[0]]), 'ossl-modules', 'legacy.dylib')
     if not os.path.exists(legacy_src):
-        print(f'ERROR: нет модуля OpenSSL legacy: {legacy_src}', file=sys.stderr)
+        print(f'ERROR: OpenSSL legacy module missing: {legacy_src}', file=sys.stderr)
         return 1
     mods = os.path.join(libs, 'ossl-modules')
     os.makedirs(mods)
@@ -152,17 +153,17 @@ def main() -> int:
     if bundle_queue():
         return 1
 
-    # Убрать rpath, ведущие наружу.
+    # Remove rpaths pointing outside the bundle.
     for f in list(done):
         for rp in rpaths_of(f):
             if any(m in rp for m in ('/opt/homebrew', '/usr/local', '@loader_path', '@executable_path')):
                 subprocess.run(['install_name_tool', '-delete_rpath', rp, f], capture_output=True)
 
-    # Подпись ad-hoc (install_name_tool ломает прежнюю подпись).
-    for f in sorted(done, key=lambda p: p == helper):  # helper последним
+    # Ad-hoc signature (install_name_tool invalidates the previous one).
+    for f in sorted(done, key=lambda p: p == helper):  # helper last
         run('codesign', '--force', '--sign', '-', '--timestamp=none', f)
 
-    # Проверка: никаких внешних ссылок.
+    # Check: no external references.
     bad = []
     for f in done:
         for dep in deps_of(f):
@@ -172,22 +173,22 @@ def main() -> int:
             if '/opt/homebrew' in rp or '/usr/local' in rp:
                 bad.append(f'{os.path.relpath(f, dist)} rpath {rp}')
     if bad:
-        print('ERROR: остались внешние ссылки:\n  ' + '\n  '.join(bad), file=sys.stderr)
+        print('ERROR: external references remain:\n  ' + '\n  '.join(bad), file=sys.stderr)
         return 1
 
-    # Тестовый запуск: helper должен загрузиться со своими библиотеками.
+    # Smoke test: the helper must load with its own libraries.
     r = subprocess.run([helper], capture_output=True, timeout=30)
     if r.returncode != 2 or b'usage' not in r.stdout:
-        print(f'ERROR: helper не запустился (код {r.returncode})\n{r.stderr.decode(errors="replace")}', file=sys.stderr)
+        print(f'ERROR: helper did not start (code {r.returncode})\n{r.stderr.decode(errors="replace")}', file=sys.stderr)
         return 1
 
-    # Самопроверка: со своими библиотеками и модулем legacy helper должен уметь MD4 (NTLM).
+    # Self-test: with its libraries and the legacy module the helper must support MD4 (NTLM).
     r = subprocess.run([helper, '--selftest'], capture_output=True, timeout=30)
     if r.returncode != 0 or b'selftest ok md4' not in r.stdout:
-        print(f'ERROR: самопроверка MD4 не прошла (код {r.returncode})\n{r.stdout!r}\n{r.stderr.decode(errors="replace")}', file=sys.stderr)
+        print(f'ERROR: MD4 self-test failed (code {r.returncode})\n{r.stdout!r}\n{r.stderr.decode(errors="replace")}', file=sys.stderr)
         return 1
 
-    print(f'OK: helper + {len(done) - 1} библиотек в {dist}, MD4 доступен')
+    print(f'OK: helper + {len(done) - 1} libraries in {dist}, MD4 available')
     for f in sorted(done):
         print('  ', os.path.relpath(f, dist), os.path.getsize(f) // 1024, 'KB')
     return 0

@@ -10,7 +10,7 @@ files:
 asarUnpack:
   - '**/*.node'
 extraResources:
-  # RDP-helper (FreeRDP) со всеми библиотеками: Contents/Resources/rdp/{ork-rdp-helper,libs/}.
+  # RDP helper (FreeRDP) with all its libraries: Contents/Resources/rdp/{ork-rdp-helper,libs/}.
   - from: native/rdp-helper/dist
     to: rdp
 afterPack: build/afterPack.cjs
@@ -20,7 +20,7 @@ mac:
       arch: arm64
   icon: build/icon.icns
   category: public.app-category.developer-tools
-  # Apple Developer ID нет: без подписи сертификатом. Ad-hoc подпись делает afterPack.
+  # No Apple Developer ID: no certificate signing. afterPack signs ad-hoc.
   identity: null
   hardenedRuntime: false
   gatekeeperAssess: false

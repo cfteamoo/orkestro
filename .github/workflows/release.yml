@@ -1,6 +1,6 @@
-# Сборка .dmg и публикация в GitHub Releases.
-# Запуск: пуш в main с новой версией в package.json (1.N.0 → релиз v1.N).
-# Если релиз с такой версией уже есть — сборка на macOS не запускается (лимит ~40 в месяц).
+# Build the .dmg and publish it to GitHub Releases.
+# Trigger: a push to main with a new version in package.json (1.N.0 → release v1.N).
+# If a release with that version exists, the macOS build is skipped (limited minutes).
 name: Release
 
 on:
@@ -26,10 +26,10 @@ jobs:
           TAG="v$(node -p "const [a,b,c]=require('./package.json').version.split('.');c==='0'?a+'.'+b:a+'.'+b+'.'+c")"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Релиз $TAG уже есть — сборку пропускаем"
+            echo "Release $TAG already exists, skipping the build"
             echo "build=false" >> "$GITHUB_OUTPUT"
           else
-            echo "Новая версия $TAG — собираем"
+            echo "New version $TAG, building"
             echo "build=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -47,26 +47,26 @@ jobs:
 
       - run: npm ci
 
-      - name: Тесты
+      - name: Tests
         run: npm test
 
-      - name: Сборка
+      - name: Build
         run: npm run build
 
-      - name: FreeRDP (для RDP-helper)
+      - name: FreeRDP (for the RDP helper)
         run: brew install freerdp
 
-      - name: Сборка RDP-helper и упаковка библиотек
+      - name: Build RDP helper and bundle libraries
         run: |
           export PKG_CONFIG_PATH="$(brew --prefix freerdp)/lib/pkgconfig:$(brew --prefix)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           bash native/rdp-helper/build.sh
           python3 native/rdp-helper/bundle.py native/rdp-helper/build/ork-rdp-helper native/rdp-helper/dist
           du -sh native/rdp-helper/dist
 
-      - name: Упаковка .dmg
+      - name: Package .dmg
         run: npx electron-builder --mac dmg --arm64 --publish never
 
-      - name: Публикация релиза
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
