@@ -12,7 +12,7 @@ import { VpnController, listVpns } from './vpn'
 import { resolveVpn } from '@shared/vpn'
 import { RdpManager } from './rdp/manager'
 import type { SshOpenRequest, RdpOpenRequest } from '@shared/ipc'
-import { resolveGfx, resolvePerf, helperOptions } from '@shared/rdp'
+import { resolveGfx, resolvePerf, resolveHighDpi, helperOptions } from '@shared/rdp'
 import { ClipboardSync } from './rdp/clipboard'
 
 // macOS must not ask for the keychain password on launch: Chromium uses a mock keychain.
@@ -271,7 +271,7 @@ function registerIpc(): void {
       password,
       width: req.width,
       height: req.height,
-      options: helperOptions(gfx, resolvePerf(node, settings))
+      options: helperOptions(gfx, resolvePerf(node, settings), resolveHighDpi(node, settings))
     })
     clipSync?.start()
     return { ok: true }
@@ -280,7 +280,9 @@ function registerIpc(): void {
   ipcMain.on(IPC.rdpKey, (_e, id: string, flags: number, code: number) => rdp?.key(id, flags, code))
   ipcMain.on(IPC.rdpUnicode, (_e, id: string, flags: number, code: number) => rdp?.unicode(id, flags, code))
   ipcMain.on(IPC.rdpWheel, (_e, id: string, delta: number, horizontal: boolean) => rdp?.wheel(id, delta, horizontal))
-  ipcMain.on(IPC.rdpResize, (_e, id: string, w: number, h: number) => rdp?.resize(id, w, h))
+  ipcMain.on(IPC.rdpResize, (_e, id: string, w: number, h: number, dsf?: number, devsf?: number) =>
+    rdp?.resize(id, w, h, dsf, devsf)
+  )
   // While an RDP view is focused, app menu shortcuts are ignored so ⌘-combinations reach the server.
   ipcMain.on(IPC.rdpFocus, (e, focused: boolean) => e.sender.setIgnoreMenuShortcuts(!!focused))
   ipcMain.on(IPC.rdpClose, (_e, id: string) => {

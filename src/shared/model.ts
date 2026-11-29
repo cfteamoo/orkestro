@@ -42,6 +42,10 @@ export type VpnMode = 'folder' | 'none' | 'custom'
 
 export type ScrollSpeed = 'slow' | 'normal' | 'fast'
 
+/** Windows display scale used in High DPI mode, %. */
+export type RdpScale = 100 | 150 | 200
+export const RDP_SCALES: RdpScale[] = [100, 150, 200]
+
 /** Encrypted field. Passwords are always stored like this in the file. */
 export interface Secret {
   /** base64 ciphertext (AES-256-GCM). */
@@ -66,6 +70,10 @@ export interface RdpNode extends BaseNode {
   mods?: Partial<Record<ModKey, ModTarget>>
   vpnMode?: VpnMode
   vpn?: string
+  /** High DPI (Retina) override; missing = global. */
+  highDpi?: 'on' | 'off'
+  /** Windows scale override for High DPI; missing = global. */
+  scale?: RdpScale
   /** Fields from an imported .rdm that Orkestro doesn't manage yet — written back on export. */
   foreign?: Record<string, unknown>
 }
@@ -138,6 +146,10 @@ export interface Settings {
   rdpPerf: Record<PerfKey, boolean>
   /** RDP: what each Mac modifier sends. */
   rdpMods: Record<ModKey, ModTarget>
+  /** RDP High DPI: the server gets the full Retina resolution and a Windows scale factor. */
+  rdpHighDpi: boolean
+  /** Windows scale in High DPI mode. */
+  rdpScale: RdpScale
   /** Trackpad scrolling speed in RDP sessions. */
   scrollSpeed: ScrollSpeed
   /** Disconnect a VPN brought up by Orkestro when its last session closes. */
@@ -164,6 +176,8 @@ export const DEFAULT_SETTINGS: Settings = {
   rdpGfx: 'auto',
   rdpPerf: { font: true, comp: true, themes: true, wallpaper: true, menuanim: true, fulldrag: true },
   rdpMods: { shift: 'shift', ctrl: 'ctrl', alt: 'alt', cmd: 'ctrl' },
+  rdpHighDpi: false,
+  rdpScale: 200,
   scrollSpeed: 'normal',
   vpnDisconnectAfterLast: true,
   vpnDisconnectOnQuit: true,

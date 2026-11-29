@@ -207,10 +207,13 @@ export class RdpManager {
     this.send(sessionId, msg(2, p))
   }
 
-  resize(sessionId: string, w: number, h: number): void {
-    const p = Buffer.alloc(4)
+  /** Resize request; desktop/device scale factors for High DPI (100 = normal). */
+  resize(sessionId: string, w: number, h: number, desktopScale = 100, deviceScale = 100): void {
+    const p = Buffer.alloc(8)
     p.writeUInt16BE(Math.max(0, Math.min(0xffff, Math.round(w))), 0)
     p.writeUInt16BE(Math.max(0, Math.min(0xffff, Math.round(h))), 2)
+    p.writeUInt16BE(Math.max(100, Math.min(500, Math.round(desktopScale))), 4)
+    p.writeUInt16BE(deviceScale, 6)
     this.send(sessionId, msg(3, p))
   }
 

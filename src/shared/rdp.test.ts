@@ -9,7 +9,10 @@ import {
   modifierScancode,
   macModifier,
   WheelAccumulator,
-  isDiscreteWheel
+  isDiscreteWheel,
+  resolveHighDpi,
+  remoteSizeFor,
+  deviceScaleFor
 } from './rdp'
 
 const folder = (id: string, parentId: string | null, extra: Partial<FolderNode> = {}): FolderNode => ({
@@ -69,5 +72,21 @@ describe('wheel accumulation', () => {
     expect(isDiscreteWheel(0, -120, 100)).toBe(true)
     expect(isDiscreteWheel(0, -9, 3)).toBe(false)
     expect(isDiscreteWheel(1, undefined, 3)).toBe(true)
+  })
+})
+
+describe('High DPI', () => {
+  it('off by default: 1:1 CSS pixels, scale 100', () => {
+    expect(resolveHighDpi(undefined, DEFAULT_SETTINGS)).toEqual({ on: false, desktopScale: 100, deviceScale: 100 })
+    expect(remoteSizeFor(1201, 800, 2, false)).toEqual({ w: 1200, h: 800 })
+  })
+  it('on: device pixels and Windows scale', () => {
+    const h = resolveHighDpi(rdp('a', null, { highDpi: 'on', scale: 150 }), DEFAULT_SETTINGS)
+    expect(h).toEqual({ on: true, desktopScale: 150, deviceScale: 140 })
+    expect(remoteSizeFor(1200, 800, 2, true)).toEqual({ w: 2400, h: 1600 })
+    expect(helperOptions('auto', resolvePerf(rdp('a', null), DEFAULT_SETTINGS), h)).toContain('dsf=150;devsf=140')
+  })
+  it('device scale steps', () => {
+    expect([100, 150, 200].map(deviceScaleFor)).toEqual([100, 140, 180])
   })
 })

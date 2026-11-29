@@ -56,7 +56,8 @@ const api: OrkestroApi = {
     key: (sessionId, flags, code) => ipcRenderer.send(IPC.rdpKey, sessionId, flags, code),
     unicode: (sessionId, flags, code) => ipcRenderer.send(IPC.rdpUnicode, sessionId, flags, code),
     wheel: (sessionId, delta, horizontal) => ipcRenderer.send(IPC.rdpWheel, sessionId, delta, horizontal),
-    resize: (sessionId, width, height) => ipcRenderer.send(IPC.rdpResize, sessionId, width, height),
+    resize: (sessionId, width, height, desktopScale, deviceScale) =>
+      ipcRenderer.send(IPC.rdpResize, sessionId, width, height, desktopScale, deviceScale),
     focus: (focused) => ipcRenderer.send(IPC.rdpFocus, focused),
     close: (sessionId) => ipcRenderer.send(IPC.rdpClose, sessionId),
     onFrame: (cb) => on(IPC.rdpFrame, cb),
