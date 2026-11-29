@@ -21,40 +21,40 @@ const s = (id: string, parentId: string | null = null, order = 0): SshNode => ({
   username: 'root', password: null
 })
 
-describe('сортировка', () => {
+describe('sorting', () => {
   const nodes: TreeNode[] = [s('beta'), r('alpha'), f('zeta'), r('Server10'), r('Server9')]
 
-  it('A–Z: папки, затем RDP, затем SSH; числа по-человечески', () => {
+  it('A–Z: folders, then RDP, then SSH; natural number order', () => {
     expect(childrenOf(nodes, null, 'az').map((n) => n.id)).toEqual([
       'zeta', 'alpha', 'Server9', 'Server10', 'beta'
     ])
   })
 
-  it('ручная: по order', () => {
+  it('manual: by order', () => {
     const manual = [r('a', null, 2), r('b', null, 0), r('c', null, 1)]
     expect(childrenOf(manual, null, 'manual').map((n) => n.id)).toEqual(['b', 'c', 'a'])
   })
 })
 
-describe('удаление и перемещение', () => {
+describe('remove and move', () => {
   const nodes: TreeNode[] = [f('A'), f('B', 'A'), r('x', 'B'), r('y'), r('z')]
 
-  it('удаление папки удаляет всё внутри', () => {
+  it('removing a folder removes everything inside', () => {
     expect(removeNode(nodes, 'A').map((n) => n.id)).toEqual(['y', 'z'])
   })
 
-  it('папку нельзя положить в её же потомка', () => {
+  it('a folder cannot go into its own descendant', () => {
     expect(moveNode(nodes, 'A', 'B', null)).toBe(nodes)
   })
 
-  it('перемещение в папку перед указанным узлом', () => {
+  it('move into a folder before a given node', () => {
     const base: TreeNode[] = [f('F'), r('a', 'F', 0), r('b', 'F', 1), r('c')]
     const moved = moveNode(base, 'c', 'F', 'b')
     expect(childrenOf(moved, 'F', 'manual').map((n) => n.id)).toEqual(['a', 'c', 'b'])
   })
 })
 
-describe('наследование', () => {
+describe('inheritance', () => {
   type WithMode = TreeNode & { mode?: string }
   const nodes: WithMode[] = [
     { ...f('Company'), mode: 'nogfx' },
@@ -64,22 +64,22 @@ describe('наследование', () => {
   ]
   const get = (n: TreeNode) => (n as WithMode).mode
 
-  it('своё значение важнее папки', () => {
+  it('own value wins over the folder', () => {
     expect(resolveInherited(nodes, 'own', get, 'auto')).toEqual({ value: 'classic', source: 'own' })
   })
-  it('без своего — берётся у ближайшей папки', () => {
+  it('without one — taken from the nearest folder', () => {
     expect(resolveInherited(nodes, 'srv', get, 'auto')).toEqual({ value: 'nogfx', source: 'folder' })
   })
-  it('нигде нет — глобальное', () => {
+  it('none anywhere — global', () => {
     expect(resolveInherited([r('solo')], 'solo', get, 'auto')).toEqual({ value: 'auto', source: 'global' })
   })
-  it('путь от корня', () => {
+  it('path from the root', () => {
     expect(ancestry(nodes, 'srv').map((n) => n.id)).toEqual(['Company', 'Sub', 'srv'])
   })
 })
 
-describe('поиск', () => {
-  it('по имени, адресу и логину', () => {
+describe('search', () => {
+  it('by name, address and username', () => {
     const nodes: TreeNode[] = [r('web'), s('db'), f('Office')]
     expect(searchNodes(nodes, 'db.loc').map((n) => n.id)).toEqual(['db'])
     expect(searchNodes(nodes, 'ROOT').map((n) => n.id)).toEqual(['db'])

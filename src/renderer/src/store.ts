@@ -3,6 +3,7 @@ import type { TreeNode, Settings, NodeKind, FolderNode, RdpNode, SshNode } from 
 import { DEFAULT_SETTINGS } from '@shared/model'
 import type { VaultInfo, AppInfo, SshStatusEvent, RdpFileEvent } from '@shared/ipc'
 import { removeNode, moveNode, nextOrder, newId } from '@shared/tree'
+import { strings } from '@shared/i18n'
 
 export type SessionStatus = 'connecting' | 'ready' | 'closed' | 'error'
 
@@ -213,14 +214,16 @@ export const useStore = create<State>((set, get) => ({
   copyUsername(nodeId) {
     const n = get().nodes.find((x) => x.id === nodeId)
     if (!n || n.kind === 'folder') return
-    if (!n.username) return get().showToast('Логин не задан')
+    const L = strings(get().settings.language)
+    if (!n.username) return get().showToast(L.toast.noUsername)
     const text = n.kind === 'rdp' && n.domain ? `${n.domain}\\${n.username}` : n.username
-    void window.orkestro.app.copyText(text).then(() => get().showToast('Логин скопирован'))
+    void window.orkestro.app.copyText(text).then(() => get().showToast(L.toast.usernameCopied))
   },
 
   async copyPassword(nodeId) {
     const r = await window.orkestro.vault.copyPassword(nodeId)
-    get().showToast(r.ok ? 'Пароль скопирован' : r.error === 'no password' ? 'Пароль не сохранён' : 'Не удалось скопировать пароль')
+    const L = strings(get().settings.language)
+    get().showToast(r.ok ? L.toast.passwordCopied : r.error === 'no password' ? L.toast.noPassword : L.toast.passwordCopyFailed)
   },
 
   setActiveTab: (activeTab) => set({ activeTab }),
@@ -299,32 +302,27 @@ export const useStore = create<State>((set, get) => ({
   async importRdm() {
     const r = await api().rdm.import()
     if (r.canceled) return
-    if (!r.ok) return set({ notice: { title: 'Импорт не удался', lines: [r.error ?? 'Ошибка'], tone: 'error' } })
+    const L = strings(get().settings.language).rdm
+    if (r.protectedFile) return set({ notice: { title: L.importFailed, lines: [L.protectedFile], tone: 'error' } })
+    if (!r.ok) return set({ notice: { title: L.importFailed, lines: [r.error ?? L.importFailed], tone: 'error' } })
     const st = await api().vault.state()
     set({ nodes: st.nodes })
     const lines = [
-      `Папок: ${r.folders}, RDP: ${r.rdp}, SSH: ${r.ssh}.`,
-      ...(r.passwordsUnavailable
-        ? [
-            'Пароли не перенесены: для этого нужен экспорт из RDM с парольной фразой (мастер-ключом). Структура и адреса на месте.'
-          ]
-        : [`Паролей перенесено: ${r.passwordsImported}${r.passwordsFailed ? `, не удалось: ${r.passwordsFailed}` : ''}.`]),
-      ...(r.warnings ?? [])
+      L.counts(r.folders ?? 0, r.rdp ?? 0, r.ssh ?? 0),
+      L.passwordsImported(r.passwordsImported ?? 0),
+      ...(r.passwordsFailed ? [L.passwordsFailed(r.passwordsFailed)] : []),
+      ...(r.skipped ?? []).map((x) => L.skipped(x.name, x.type))
     ]
-    set({ notice: { title: 'Импорт завершён', lines, tone: r.passwordsUnavailable || r.passwordsFailed ? 'warn' : 'ok' } })
+    const warn = !!r.passwordsFailed || !!r.skipped?.length
+    set({ notice: { title: L.importDone, lines, tone: warn ? 'warn' : 'ok' } })
   },
 
   async exportRdm() {
     const r = await api().rdm.export()
     if (r.canceled) return
-    if (!r.ok) return set({ notice: { title: 'Экспорт не удался', lines: [r.error ?? 'Ошибка'], tone: 'error' } })
-    const lines = [
-      `Файл сохранён.`,
-      ...(r.passwordsOmitted
-        ? [`Пароли (${r.passwordsOmitted}) в файл не записаны: для этого нужен экспорт с парольной фразой. Структура и адреса записаны.`]
-        : [])
-    ]
-    set({ notice: { title: 'Экспорт завершён', lines, tone: r.passwordsOmitted ? 'warn' : 'ok' } })
+    const L = strings(get().settings.language).rdm
+    if (!r.ok) return set({ notice: { title: L.exportFailed, lines: [r.error ?? L.exportFailed], tone: 'error' } })
+    set({ notice: { title: L.exportDone, lines: [L.saved(r.passwordsWritten ?? 0)], tone: 'ok' } })
   },
 
   async init() {
@@ -342,7 +340,7 @@ export const useStore = create<State>((set, get) => ({
 
   async unlock(password) {
     const res = await api().vault.unlock(password)
-    if (!res.ok) return res.error ?? 'Ошибка'
+    if (!res.ok) return res.error ?? strings(get().settings.language).common.error
     const st = await api().vault.state()
     set({ phase: 'ready', nodes: st.nodes, settings: st.settings })
     return null
@@ -420,7 +418,7 @@ export const useStore = create<State>((set, get) => ({
     const copy = {
       ...structuredClone(src),
       id: newId(),
-      name: `${src.name} копия`,
+      name: `${src.name} ${strings(get().settings.language).tree.copySuffix}`,
       order: src.order + 0.5
     } as TreeNode
     // Renumber the siblings so the copy sits right after the original in manual order.

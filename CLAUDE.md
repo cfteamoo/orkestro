@@ -1,7 +1,10 @@
 # Orkestro project rules
 
 - Talk to the owner in **Russian**. Everything on GitHub — commit messages, release notes,
-  README, docs and code comments — is in **English**. The app UI stays in Russian.
+  README, docs, code comments and test names — is in **English**.
+- The app UI has two languages: **English (default)** and Russian (Settings → General → Language).
+  Every UI string lives in `src/shared/i18n/en.ts` and `ru.ts`; a new string goes into both.
+  No UI text hard-coded in components or in the main process.
 - Without the owner's explicit "делай" — no code, commits, pushes or builds. New items go to the queue.
   A list of planned work is not a go-ahead: wait for "делай" after showing it.
 - Never enter passwords or credentials.

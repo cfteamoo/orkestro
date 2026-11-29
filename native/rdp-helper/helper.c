@@ -19,7 +19,8 @@
 //    10 FILES  : files copied on the server, lines "isDir\tsize\trelative/path"
 //    11 FPROGRESS: u8 direction (0 down, 1 up), u32 index, u32 count, u64 done, u64 total
 //    12 FDONE  : utf8 folder the files were downloaded to
-//    13 FERROR : utf8 message
+//    13 FERROR : error code ("server-changed", "write-failed", …)
+//    14 FRAME  : (empty) end of a frame — the tiles since the last FRAME are drawn together
 //   parent → helper (stdin): [u8 type][u32 len][payload]
 //     1 MOUSE  : u16 flags (PTR_FLAGS_*), u16 x, u16 y
 //     2 KEY    : u16 flags (KBD_FLAGS_*), u16 scancode
@@ -149,6 +150,9 @@ static void send_size(uint16_t w, uint16_t h) {
   send_msg(1, p, 4);
 }
 
+/** End of a frame: the app draws all tiles up to here at once (no half-updated picture). */
+static void send_frame_end(void) { send_msg(14, NULL, 0); }
+
 // One tile: header + BGRA pixels copied row by row from the framebuffer.
 static void send_tile(rdpGdi* gdi, int x, int y, int w, int h) {
   if (w <= 0 || h <= 0) return;
@@ -240,6 +244,7 @@ static BOOL ork_end_paint(rdpContext* context) {
     HGDI_RGN r = &hwnd->cinvalid[i];
     send_tile(gdi, r->x, r->y, r->w, r->h);
   }
+  if (n > 0) send_frame_end();
   hwnd->invalid->null = TRUE;
   hwnd->ninvalid = 0;
   return TRUE;
@@ -252,6 +257,7 @@ static BOOL ork_desktop_resize(rdpContext* context) {
   if (!gdi_resize(gdi, w, h)) return FALSE;
   send_size((uint16_t)w, (uint16_t)h);
   send_tile(gdi, 0, 0, (int)w, (int)h);
+  send_frame_end();
   send_info(context);
   return TRUE;
 }
@@ -597,6 +603,7 @@ static BOOL ork_post_connect(freerdp* instance) {
 
   send_size((uint16_t)gdi->width, (uint16_t)gdi->height);
   send_tile(gdi, 0, 0, (int)gdi->width, (int)gdi->height);
+  send_frame_end();
   send_info(context);
   send_log("connected");
   return TRUE;

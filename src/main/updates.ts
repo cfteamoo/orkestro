@@ -3,6 +3,7 @@
 
 import type { UpdateInfo } from '@shared/ipc'
 import { REPO_OWNER, REPO_NAME, REPO_URL } from '@shared/ipc'
+import { T } from './i18n'
 
 /** Parse "v1.10" / "1.2.0" into numbers. */
 export function parseVersion(v: string): number[] {
@@ -42,11 +43,11 @@ export async function checkForUpdates(current: string): Promise<UpdateInfo> {
       return {
         ok: false,
         current,
-        error: 'Релизы не найдены (репозиторий приватный или релизов ещё нет).',
+        error: T().updates.noReleases,
         url: `${REPO_URL}/releases`
       }
     }
-    if (!res.ok) return { ok: false, current, error: `GitHub ответил ${res.status}` }
+    if (!res.ok) return { ok: false, current, error: T().updates.githubStatus(res.status) }
     const data = (await res.json()) as { tag_name?: string; html_url?: string }
     const latest = data.tag_name ?? ''
     return {
@@ -57,6 +58,6 @@ export async function checkForUpdates(current: string): Promise<UpdateInfo> {
       url: data.html_url ?? `${REPO_URL}/releases`
     }
   } catch (e) {
-    return { ok: false, current, error: `Нет связи с GitHub: ${(e as Error).message}` }
+    return { ok: false, current, error: T().updates.noConnection((e as Error).message) }
   }
 }

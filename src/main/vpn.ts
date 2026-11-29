@@ -10,6 +10,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { dialog, type BrowserWindow } from 'electron'
 import { mergeVpnList, parseStatus, isL2tp, type VpnService, type VpnState } from '@shared/vpn'
+import { T } from './i18n'
 
 const run = promisify(execFile)
 
@@ -90,7 +91,7 @@ export class VpnController {
   async ensure(name: string, sessionId: string): Promise<string | null> {
     const list = await listVpns()
     const svc = list.find((v) => v.name === name)
-    if (!svc) return `VPN «${name}» не найден в Системных настройках`
+    if (!svc) return T().vpn.notFound(name)
 
     this.events.step(sessionId, { name, done: false })
     try {
@@ -102,14 +103,14 @@ export class VpnController {
           const win = this.window()
           const opts = {
             type: 'warning' as const,
-            buttons: ['Переключить', 'Отмена'],
+            buttons: [T().vpn.switch, T().common.cancel],
             defaultId: 0,
             cancelId: 1,
-            message: `Переключить VPN на «${name}»?`,
-            detail: `Сейчас подключён «${otherName}». Открытые через него сессии (${other.sessions.size}) потеряют связь.`
+            message: T().vpn.switchQuestion(name),
+            detail: T().vpn.switchDetail(otherName, other.sessions.size)
           }
           const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)
-          if (res.response !== 0) return 'Подключение отменено: VPN не переключён'
+          if (res.response !== 0) return T().vpn.switchCanceled
         }
         await stop(other.service)
         this.owned.delete(otherName)
@@ -125,7 +126,7 @@ export class VpnController {
         await start(svc)
         if (!(await waitFor(svc, 'connected', CONNECT_TIMEOUT_MS))) {
           await stop(svc)
-          return `VPN «${name}» не подключился за ${CONNECT_TIMEOUT_MS / 1000} с`
+          return T().vpn.timeout(name, CONNECT_TIMEOUT_MS / 1000)
         }
         this.owned.set(name, { service: svc, sessions: new Set([sessionId]) })
       }

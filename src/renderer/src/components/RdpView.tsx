@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { SessionOverlay } from './SessionOverlay'
 import { FileTransfer } from './FileTransfer'
 import type { Tab } from '../store'
+import type { RdpFrameEvent } from '@shared/ipc'
 import { takeCreds, useStore } from '../store'
 import {
   scanFor,
@@ -42,13 +43,25 @@ export const rdpMetrics = new Map<string, RdpMetrics>()
 
 const RESIZE_DEBOUNCE_MS = 300
 
+/**
+ * CSS cursor from a server cursor image. In High DPI mode the server draws the cursor in device
+ * pixels (e.g. 64×64 at 200%), so it is given as a Retina image (image-set at `scale`x): normal
+ * size, still sharp. The hotspot is in CSS pixels.
+ */
+function cursorCss(c: { url: string; hotX: number; hotY: number }, scale: number): string {
+  if (scale <= 1) return `url(${c.url}) ${c.hotX} ${c.hotY}, default`
+  const hx = Math.round(c.hotX / scale)
+  const hy = Math.round(c.hotY / scale)
+  return `-webkit-image-set(url(${c.url}) ${scale}x) ${hx} ${hy}, default`
+}
+
 export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [remote, setRemote] = useState({ w: 0, h: 0 })
   const [view, setView] = useState({ w: 0, h: 0 })
   const remoteRef = useRef({ w: 0, h: 0 })
-  const cursors = useRef(new Map<number, string>())
+  const cursors = useRef(new Map<number, { url: string; hotX: number; hotY: number }>())
   // Keys pressed while ⌘ is held: macOS sends no key-up for them, so they are released with ⌘.
   const heldWithCmd = useRef(new Set<string>())
   const pressed = useRef(new Map<string, { code: number; flags: number }>())
@@ -77,25 +90,48 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     const w = size.w
     const h = size.h
 
+    // Whole frames are queued and drawn together on the next display refresh, so the picture is
+    // never shown half-updated (no visible seams while the server repaints).
+    type Tiles = Extract<RdpFrameEvent, { kind: 'frame' }>['tiles']
+    let queue: Tiles[] = []
+    let raf = 0
+    const draw = () => {
+      raf = 0
+      const frames = queue
+      queue = []
+      for (const tiles of frames) {
+        for (const t of tiles) {
+          // BGRA → RGBA, opaque.
+          const src = t.data
+          const img = ctx.createImageData(t.w, t.h)
+          const dst = img.data
+          for (let i = 0; i < src.length; i += 4) {
+            dst[i] = src[i + 2]!
+            dst[i + 1] = src[i + 1]!
+            dst[i + 2] = src[i]!
+            dst[i + 3] = 255
+          }
+          ctx.putImageData(img, t.x, t.y)
+        }
+      }
+    }
     const offFrame = window.orkestro.rdp.onFrame((e) => {
       if (e.sessionId !== tab.id) return
       if (e.kind === 'size') {
+        // Resizing the canvas clears it: frames queued for the old size are dropped.
+        queue = []
         canvas.width = e.w
         canvas.height = e.h
         remoteRef.current = { w: e.w, h: e.h }
         setRemote({ w: e.w, h: e.h })
       } else {
-        // BGRA → RGBA, opaque.
-        const src = e.data
-        const img = ctx.createImageData(e.w, e.h)
-        const dst = img.data
-        for (let i = 0; i < src.length; i += 4) {
-          dst[i] = src[i + 2]!
-          dst[i + 1] = src[i + 1]!
-          dst[i + 2] = src[i]!
-          dst[i + 3] = 255
-        }
-        ctx.putImageData(img, e.x, e.y)
+        queue.push(e.tiles)
+        // A hidden or minimized window gets no animation frames: draw right away instead of
+        // letting frames pile up (also if many are waiting).
+        if (document.hidden || queue.length > 30) {
+          if (raf) cancelAnimationFrame(raf)
+          draw()
+        } else if (!raf) raf = requestAnimationFrame(draw)
       }
     })
 
@@ -117,9 +153,10 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
           img.data[i + 3] = s[i + 3]!
         }
         cx.putImageData(img, 0, 0)
-        cursors.current.set(e.id, `url(${c.toDataURL()}) ${e.hotX} ${e.hotY}, default`)
+        cursors.current.set(e.id, { url: c.toDataURL(), hotX: e.hotX, hotY: e.hotY })
       } else if (e.kind === 'cursor-set') {
-        canvas.style.cursor = cursors.current.get(e.id) ?? 'default'
+        const cur = cursors.current.get(e.id)
+        canvas.style.cursor = cur ? cursorCss(cur, hidpiRef.current.on ? window.devicePixelRatio : 1) : 'default'
       } else if (e.kind === 'cursor-hide') {
         canvas.style.cursor = 'none'
       } else {
@@ -133,6 +170,7 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     })
 
     return () => {
+      if (raf) cancelAnimationFrame(raf)
       offFrame()
       offCursor()
       rdpMetrics.delete(tab.id)
@@ -152,8 +190,9 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     const ro = new ResizeObserver(() => {
       if (wrap.offsetParent === null) return // hidden tab: don't measure
       const r = wrap.getBoundingClientRect()
-      const vw = Math.floor(r.width)
-      const vh = Math.floor(r.height)
+      // Fractional sizes round up: the remote picture must cover the whole view.
+      const vw = Math.ceil(r.width)
+      const vh = Math.ceil(r.height)
       setView({ w: vw, h: vh })
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => request(vw, vh), RESIZE_DEBOUNCE_MS)
@@ -161,7 +200,7 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     ro.observe(wrap)
     // High DPI toggled or scale changed: apply right away.
     const r = wrap.getBoundingClientRect()
-    if (wrap.offsetParent !== null && r.width > 0) request(Math.floor(r.width), Math.floor(r.height))
+    if (wrap.offsetParent !== null && r.width > 0) request(Math.ceil(r.width), Math.ceil(r.height))
     return () => {
       ro.disconnect()
       if (timer) clearTimeout(timer)
@@ -285,11 +324,16 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   }, [])
 
   const canvasStyle: React.CSSProperties = pixelExact
-    ? { width: cssW, height: cssH, imageRendering: hidpi.on ? 'auto' : 'pixelated' }
+    ? { width: cssW, height: cssH, flexShrink: 0, imageRendering: hidpi.on ? 'auto' : 'pixelated' }
     : { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', imageRendering: 'auto' }
 
   return (
-    <div ref={wrapRef} className="relative flex h-full w-full items-center justify-center overflow-hidden" style={{ background: 'var(--content)' }}>
+    <div
+      ref={wrapRef}
+      // 1:1: from the top-left corner (an extra remote pixel is cut at the right/bottom); fitted: centered.
+      className={`relative flex h-full w-full overflow-hidden ${pixelExact ? 'items-start justify-start' : 'items-center justify-center'}`}
+      style={{ background: 'var(--content)' }}
+    >
       <SessionOverlay tab={tab} />
       <FileTransfer sessionId={tab.id} />
       <canvas

@@ -9,8 +9,8 @@ import { ancestry, childrenOf } from '../tree'
 
 export interface ExportOptions {
   decryptVault: (secret: Secret) => string
-  /** Plain text → RDM SafePassword. null = don't write the password (codec unavailable). */
-  encodeRdm: (plaintext: string) => string | null
+  /** Plain text → RDM SafePassword (the key depends on the entry type). null = don't write it. */
+  encodeRdm: (plaintext: string, kind: 'rdp' | 'ssh') => string | null
   /** DatabaseID to write — from the original file when it was imported. */
   databaseId?: string
 }
@@ -46,13 +46,16 @@ function connectionObject(nodes: TreeNode[], node: TreeNode, opts: ExportOptions
     return base
   }
 
-  const safe = node.password ? (opts.encodeRdm(opts.decryptVault(node.password)) ?? undefined) : undefined
+  const safe = node.password ? (opts.encodeRdm(opts.decryptVault(node.password), node.kind) ?? undefined) : undefined
 
   if (node.kind === 'rdp') {
     base.ConnectionType = (raw?.ConnectionType as string) ?? 'RDPConfigured'
     base.Url = node.port && node.port !== 3389 ? `${node.host}:${node.port}` : node.host
     const rdp = { ...((raw?.RDP as Record<string, unknown>) ?? {}) }
-    rdp.UserName = node.domain ? `${node.domain}\\${node.username}` : node.username
+    // RDM keeps the domain in its own field.
+    rdp.UserName = node.username
+    if (node.domain) rdp.Domain = node.domain
+    else delete rdp.Domain
     if (safe !== undefined) rdp.SafePassword = safe
     else delete rdp.SafePassword
     base.RDP = rdp

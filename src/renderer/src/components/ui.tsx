@@ -1,6 +1,7 @@
 // System Settings-style elements: grouped cards, rows with controls on the right, hints.
 import { useEffect } from 'react'
 import { ResetIcon } from '../icons'
+import { useT } from '../i18n'
 
 export function Modal({
   width,
@@ -134,10 +135,11 @@ export function InheritedSelect<T extends string>({
   onChange: (v: T | 'default') => void
 }) {
   const isDefault = value === 'default'
+  const L = useT()
   return (
     <>
       {!isDefault && (
-        <button title="Сбросить к значению по умолчанию" onClick={() => onChange('default')} style={{ color: 'var(--text-2)' }}>
+        <button title={L.common.resetToDefault} onClick={() => onChange('default')} style={{ color: 'var(--text-2)' }}>
           <ResetIcon size={14} />
         </button>
       )}
@@ -147,7 +149,7 @@ export function InheritedSelect<T extends string>({
         className="mac-field !pr-6"
         style={{ minWidth: 160, color: isDefault ? 'var(--text-2)' : undefined }}
       >
-        <option value="default">Default ({inheritedLabel})</option>
+        <option value="default">{L.common.default(inheritedLabel)}</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}

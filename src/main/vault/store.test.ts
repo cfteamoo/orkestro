@@ -28,14 +28,14 @@ describe('VaultStore', () => {
     paths = makePaths()
   })
 
-  it('создаёт новый файл без мастер-пароля и сразу открыт', async () => {
+  it('creates a new file without a master password, open right away', async () => {
     const s = new VaultStore(paths)
     expect(await s.open()).toBe('unlocked')
     expect(existsSync(paths.vault)).toBe(true)
     expect(existsSync(paths.keyFile)).toBe(true)
   })
 
-  it('пароли в файле лежат зашифрованными и читаются после перезапуска', async () => {
+  it('passwords are stored encrypted and readable after a restart', async () => {
     const s = new VaultStore(paths)
     await s.open()
     await s.save([rdp('a', s.encrypt('секрет-42'))])
@@ -47,7 +47,7 @@ describe('VaultStore', () => {
     expect(s2.decrypt(n.password!)).toBe('секрет-42')
   })
 
-  it('мастер-пароль: файл открывается заблокированным, неверный пароль не подходит', async () => {
+  it('master password: the file opens locked, a wrong password does not fit', async () => {
     const s = new VaultStore(paths)
     await s.open()
     await s.save([rdp('a', s.encrypt('p1'))])
@@ -61,7 +61,7 @@ describe('VaultStore', () => {
     expect(s2.decrypt((s2.getNodes()[0] as RdpNode).password!)).toBe('p1')
   })
 
-  it('выключение мастер-пароля возвращает ключ в файл и сохраняет пароли', async () => {
+  it('turning off the master password brings back the key file and keeps passwords', async () => {
     const s = new VaultStore(paths)
     await s.open()
     await s.save([rdp('a', s.encrypt('p1'))])
@@ -73,14 +73,14 @@ describe('VaultStore', () => {
     expect(s2.decrypt((s2.getNodes()[0] as RdpNode).password!)).toBe('p1')
   })
 
-  it('без ключа (файл с другого Mac) понятная ошибка', async () => {
+  it('without the key (file from another Mac) a clear error', async () => {
     const s = new VaultStore(paths)
     await s.open()
     writeFileSync(paths.keyFile, Buffer.alloc(32, 7).toString('base64'))
-    await expect(new VaultStore(paths).open()).rejects.toThrow(/ключ/)
+    await expect(new VaultStore(paths).open()).rejects.toThrow(/key/)
   })
 
-  it('копия перед новой версией, хранится не больше 5', async () => {
+  it('backup before a new version, at most 5 kept', async () => {
     const s = new VaultStore(paths)
     await s.open()
     expect(await s.backupIfNewVersion('1.0.0')).not.toBeNull()

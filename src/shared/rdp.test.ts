@@ -78,7 +78,10 @@ describe('wheel accumulation', () => {
 describe('High DPI', () => {
   it('off by default: 1:1 CSS pixels, scale 100', () => {
     expect(resolveHighDpi(undefined, DEFAULT_SETTINGS)).toEqual({ on: false, desktopScale: 100, deviceScale: 100 })
-    expect(remoteSizeFor(1201, 800, 2, false)).toEqual({ w: 1200, h: 800 })
+    // Rounded up to an even width: the picture covers the view, no empty strip.
+    expect(remoteSizeFor(1201, 800, 2, false)).toEqual({ w: 1202, h: 800 })
+    expect(remoteSizeFor(1200.5, 799.5, 2, false)).toEqual({ w: 1202, h: 800 })
+    expect(remoteSizeFor(1200, 800, 2, false)).toEqual({ w: 1200, h: 800 })
   })
   it('on: device pixels and Windows scale', () => {
     const h = resolveHighDpi(rdp('a', null, { highDpi: 'on', scale: 150 }), DEFAULT_SETTINGS)

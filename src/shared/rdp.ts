@@ -56,10 +56,13 @@ export function resolveHighDpi(node: RdpNode | undefined, settings: Settings): H
 /**
  * Remote desktop size for a view of cssW×cssH CSS pixels. Normal mode: one remote pixel per CSS
  * pixel (2×2 device pixels on Retina). High DPI: one remote pixel per device pixel.
+ * Windows needs an even width. Both sizes are rounded up, never down, so the picture always
+ * covers the view (at most 1 extra pixel is cut off at the right/bottom edge — no empty strip).
  */
 export function remoteSizeFor(cssW: number, cssH: number, dpr: number, hidpi: boolean): { w: number; h: number } {
   const k = hidpi ? dpr : 1
-  return { w: Math.floor(cssW * k) & ~1, h: Math.floor(cssH * k) }
+  const w = Math.ceil(cssW * k - 0.001)
+  return { w: w + (w & 1), h: Math.ceil(cssH * k - 0.001) }
 }
 
 /** Options string for the helper (ORK_RDP_OPTS). */

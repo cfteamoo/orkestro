@@ -3,13 +3,15 @@ import {
   buildFilenamesPlist,
   describeSet,
   fileUrlToPath,
-  formatBytes,
   parseFileList,
   parseFilenamesPlist,
-  plural,
   SpeedMeter,
   summarize
 } from './clipfiles'
+import { formatBytes, strings } from './i18n'
+
+const EN = strings('en')
+const RU = strings('ru')
 
 describe('parseFileList', () => {
   it('reads helper lines and skips junk', () => {
@@ -26,12 +28,13 @@ describe('summarize / describeSet', () => {
   it('counts files and top-level items', () => {
     const s = summarize(parseFileList('1\t0\tA\n0\t10\tA/x\n0\t20\tA/y\n0\t5\tb.txt\n'))
     expect(s).toEqual({ files: 3, bytes: 35, roots: ['A', 'b.txt'] })
-    expect(describeSet(s)).toBe('3 файла')
-    expect(describeSet({ files: 1, roots: ['report.pdf'] })).toBe('report.pdf')
+    expect(describeSet(s, RU)).toBe('3 файла')
+    expect(describeSet(s, EN)).toBe('3 files')
+    expect(describeSet({ files: 1, roots: ['report.pdf'] }, EN)).toBe('report.pdf')
   })
 
   it('Russian plurals', () => {
-    expect([1, 2, 5, 11, 21, 22, 25, 112].map((n) => plural(n, 'файл', 'файла', 'файлов'))).toEqual([
+    expect([1, 2, 5, 11, 21, 22, 25, 112].map((n) => RU.plural(n, 'файл', 'файла', 'файлов'))).toEqual([
       'файл',
       'файла',
       'файлов',
@@ -46,10 +49,11 @@ describe('summarize / describeSet', () => {
 
 describe('formatBytes', () => {
   it('uses short units', () => {
-    expect(formatBytes(512)).toBe('512 Б')
-    expect(formatBytes(1536)).toBe('1,5 КБ')
-    expect(formatBytes(25 * 1024 * 1024)).toBe('25 МБ')
-    expect(formatBytes(3 * 1024 ** 3)).toBe('3,0 ГБ')
+    expect(formatBytes(512, RU)).toBe('512 Б')
+    expect(formatBytes(1536, RU)).toBe('1,5 КБ')
+    expect(formatBytes(25 * 1024 * 1024, RU)).toBe('25 МБ')
+    expect(formatBytes(3 * 1024 ** 3, RU)).toBe('3,0 ГБ')
+    expect(formatBytes(1536, EN)).toBe('1.5 KB')
   })
 })
 

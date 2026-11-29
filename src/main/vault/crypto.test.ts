@@ -11,25 +11,25 @@ import {
 } from './crypto'
 
 describe('AES-256-GCM', () => {
-  it('расшифровывает то, что зашифровал', () => {
+  it('decrypts what it encrypted', () => {
     const key = newKey()
     const secret = encryptSecret('пароль123', key)
     expect(decryptSecret(secret, key)).toBe('пароль123')
   })
 
-  it('каждый раз даёт разный шифртекст (случайный IV)', () => {
+  it('gives a different ciphertext each time (random IV)', () => {
     const key = newKey()
     const a = encryptSecret('x', key)
     const b = encryptSecret('x', key)
     expect(a.ct !== b.ct || a.iv !== b.iv).toBe(true)
   })
 
-  it('не расшифровывается чужим ключом', () => {
+  it('does not decrypt with another key', () => {
     const secret = encryptSecret('секрет', newKey())
     expect(() => decryptSecret(secret, newKey())).toThrow()
   })
 
-  it('ловит подмену шифртекста (auth tag)', () => {
+  it('detects tampered ciphertext (auth tag)', () => {
     const key = newKey()
     const secret = encryptSecret('секрет', key)
     const broken = { ...secret, ct: Buffer.from('tampered').toString('base64') }
@@ -38,7 +38,7 @@ describe('AES-256-GCM', () => {
 })
 
 describe('Argon2id KDF', () => {
-  it('один пароль и соль дают один ключ', async () => {
+  it('same password and salt give the same key', async () => {
     const params = newKdfParams()
     const k1 = await deriveKey('мастер-пароль', params)
     const k2 = await deriveKey('мастер-пароль', params)
@@ -46,7 +46,7 @@ describe('Argon2id KDF', () => {
     expect(k1.equals(k2)).toBe(true)
   })
 
-  it('разный пароль — разный ключ', async () => {
+  it('different password — different key', async () => {
     const params = newKdfParams()
     const k1 = await deriveKey('пароль-а', params)
     const k2 = await deriveKey('пароль-б', params)
@@ -54,8 +54,8 @@ describe('Argon2id KDF', () => {
   })
 })
 
-describe('sentinel (проверка ключа при открытии)', () => {
-  it('верный ключ проходит, неверный — нет', () => {
+describe('sentinel (key check on open)', () => {
+  it('the right key passes, a wrong one does not', () => {
     const key = newKey()
     const sentinel = makeSentinel(key)
     expect(checkKey(sentinel, key)).toBe(true)

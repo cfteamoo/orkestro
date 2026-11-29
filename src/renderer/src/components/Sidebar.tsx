@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { ToolbarButton } from '@shared/model'
 import { SIDEBAR_MIN, SIDEBAR_MAX } from '@shared/model'
 import { useStore } from '../store'
+import { useT } from '../i18n'
 import { Tree, confirmDelete } from './Tree'
 import { ContextMenu } from './ContextMenu'
 import {
@@ -17,16 +18,17 @@ import {
   MoreIcon
 } from '../icons'
 
-export const TOOLBAR_META: Record<ToolbarButton, { label: string; icon: (p: { size: number }) => React.ReactNode }> = {
-  'new-rdp': { label: 'Новое RDP-подключение', icon: (p) => <RdpIcon {...p} /> },
-  'new-ssh': { label: 'Новое SSH-подключение', icon: (p) => <SshIcon {...p} /> },
-  'new-folder': { label: 'Новая папка', icon: (p) => <FolderIcon {...p} /> },
-  properties: { label: 'Свойства', icon: (p) => <InfoIcon {...p} /> },
-  'copy-user': { label: 'Скопировать логин', icon: (p) => <UserIcon {...p} /> },
-  'copy-pass': { label: 'Скопировать пароль', icon: (p) => <KeyIcon {...p} /> },
-  delete: { label: 'Удалить', icon: (p) => <TrashIcon {...p} /> },
-  sort: { label: 'Сортировка: A–Z / вручную', icon: (p) => <SortIcon {...p} /> },
-  settings: { label: 'Настройки', icon: (p) => <GearIcon {...p} /> }
+/** Toolbar icons; labels come from the dictionary (L.toolbar). */
+export const TOOLBAR_ICON: Record<ToolbarButton, (p: { size: number }) => React.ReactNode> = {
+  'new-rdp': (p) => <RdpIcon {...p} />,
+  'new-ssh': (p) => <SshIcon {...p} />,
+  'new-folder': (p) => <FolderIcon {...p} />,
+  properties: (p) => <InfoIcon {...p} />,
+  'copy-user': (p) => <UserIcon {...p} />,
+  'copy-pass': (p) => <KeyIcon {...p} />,
+  delete: (p) => <TrashIcon {...p} />,
+  sort: (p) => <SortIcon {...p} />,
+  settings: (p) => <GearIcon {...p} />
 }
 
 /** Buttons that act on the selected connection (disabled when a folder or nothing is selected). */
@@ -66,6 +68,7 @@ const LIGHTS_W = 76 // space for the traffic lights
 
 /** Sidebar: one solid panel without lines; user-resizable; toolbar overflows into a ⋯ menu. */
 export function Sidebar() {
+  const L = useT()
   const toolbar = useStore((s) => s.settings.toolbar)
   const sort = useStore((s) => s.settings.sort)
   const savedWidth = useStore((s) => s.settings.sidebarWidth)
@@ -114,26 +117,25 @@ export function Sidebar() {
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width, background: 'var(--sidebar)' }}>
       <div className="drag flex h-[38px] shrink-0 items-center justify-end gap-[2px] pr-[8px]" style={{ paddingLeft: LIGHTS_W }}>
         {visible.map((btn) => {
-          const meta = TOOLBAR_META[btn]
           const on = btn === 'sort' && sort === 'manual'
           const disabled = isDisabled(btn)
           return (
             <button
               key={btn}
-              title={meta.label}
+              title={L.toolbar[btn]}
               disabled={disabled}
               onClick={() => runToolbar(btn)}
               className="no-drag flex h-[26px] w-[28px] items-center justify-center rounded-[6px] enabled:hover:bg-[var(--hover)]"
               style={{ color: on ? 'var(--accent)' : 'var(--text-2)', opacity: disabled ? 0.35 : 1 }}
             >
-              {meta.icon({ size: 16 })}
+              {TOOLBAR_ICON[btn]({ size: 16 })}
             </button>
           )
         })}
         {overflow && (
           <button
             ref={moreRef}
-            title="Ещё"
+            title={L.toolbar.more}
             onClick={() => {
               const r = moreRef.current!.getBoundingClientRect()
               setMore({ x: r.left, y: r.bottom + 4 })
@@ -152,7 +154,7 @@ export function Sidebar() {
         onDoubleClick={() => useStore.getState().updateSettings({ sidebarWidth: 280 })}
         className="no-drag absolute right-0 top-0 z-20 h-full w-[5px] translate-x-[2px]"
         style={{ cursor: 'col-resize' }}
-        title="Потяните, чтобы изменить ширину"
+        title={L.toolbar.resize}
       />
       {more && (
         <ContextMenu
@@ -160,7 +162,7 @@ export function Sidebar() {
           y={more.y}
           onClose={() => setMore(null)}
           items={hidden.map((b) => ({
-            label: TOOLBAR_META[b].label,
+            label: L.toolbar[b],
             disabled: isDisabled(b),
             onClick: () => runToolbar(b)
           }))}

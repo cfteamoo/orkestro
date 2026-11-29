@@ -33,11 +33,17 @@ Kept up to date for the owner and for future sessions.
 - **1.8 — fix.** White window on RDP connect in 1.7 (store selector returned a new object each
   render → endless re-render). Windows scale always visible in Settings → RDP.
 
+- **1.9 — languages, .rdm passwords, smoother RDP.** UI dictionaries (`src/shared/i18n`, English
+  default + Russian), .rdm passwords with RDM's built-in key (`src/main/rdm/codec.ts`, tested on
+  the owner's sample exports in `src/main/rdm/fixtures`), clipboard between RDP sessions, whole-frame
+  drawing (helper FRAME mark), no right-edge strip, High DPI cursor size, tab highlight and menu,
+  Close on the ended/error screen, opaque connecting screen.
+
 ## Waiting for the owner
 
-- **.rdm passwords** via the RDM master key passphrase: needs a sample export with made-up data
-  and the passphrase. The codec hook is `src/main/rdm/codec.ts`; the rest is wired up.
-- **Testing 1.8 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
+- **.rdm files exported with a password** (Devolutions Crypto container): detected and explained,
+  not imported. Exports without a password work with passwords.
+- **Testing 1.9 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
   could only be compiled and unit-tested here, not run against a server.
 - **Local terminal** (node-pty, native; builds on macOS).
 - **Certificate checks** in the RDP helper (currently the server certificate is accepted).
