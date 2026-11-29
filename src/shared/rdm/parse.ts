@@ -1,14 +1,14 @@
-// Разбор файла Remote Desktop Manager (.rdm): XML с корнем RDMExport.
-// Выдаёт промежуточные записи. Пароли (SafePassword) берутся как есть, строкой —
-// их расшифровка/зашифровка живёт отдельно (codec.ts), чтобы разбор структуры был независим.
+// Remote Desktop Manager (.rdm) parsing: XML with an RDMExport root.
+// Produces intermediate records. Passwords (SafePassword) are kept as-is, as strings —
+// decoding/encoding lives separately (codec.ts) so structure parsing stays independent.
 //
-// Структура файла (по реальному экспорту RDM 2026.x):
+// File structure (from a real RDM 2026.x export):
 //   RDMExport > Connections > Connection[]
-//   Connection.ConnectionType: 'Group' (папка) | 'RDPConfigured' (RDP) | 'SSHShell' (SSH)
-//   Connection.Group: путь папки через '\' (у папки — её собственный путь, у подключения — путь родителя)
-//   RDP:  Url (адрес, порт через ':'), RDP/UserName, RDP/SafePassword
+//   Connection.ConnectionType: 'Group' (folder) | 'RDPConfigured' (RDP) | 'SSHShell' (SSH)
+//   Connection.Group: folder path with '\' (a folder's own path; for a connection, its parent's)
+//   RDP:  Url (address, port after ':'), RDP/UserName, RDP/SafePassword
 //   SSH:  Terminal/Host, Terminal/Username, Terminal/SafePassword, Terminal/ProxyType
-//   MetaInformation/PasswordHistory — не переносим.
+//   MetaInformation/PasswordHistory — not imported.
 
 import { XMLParser } from 'fast-xml-parser'
 
@@ -16,29 +16,29 @@ export type ImportedKind = 'folder' | 'rdp' | 'ssh'
 
 export interface ImportedConnection {
   kind: ImportedKind
-  /** Путь папки, в которой лежит узел (сегменты через '\'); для папки — путь её родителя. */
+  /** Path of the folder containing the node ('\'-separated); for a folder, its parent's path. */
   parentPath: string[]
   name: string
   host?: string
   port?: number
   username?: string
   domain?: string
-  /** Зашифрованный пароль в формате RDM (base64), как в файле. null — пароль не задан. */
+  /** Encrypted password in RDM format (base64), as in the file. null = no password. */
   safePassword: string | null
-  /** Исходный объект Connection целиком — для обратного экспорта без потерь. */
+  /** The whole original Connection object — for lossless export back. */
   raw: Record<string, unknown>
 }
 
 export interface ParsedRdm {
   connections: ImportedConnection[]
-  /** Разобранный корень — пригодится при экспорте, чтобы сохранить DatabaseID и прочее. */
+  /** Parsed root — useful on export to keep DatabaseID and the like. */
   root: Record<string, unknown>
   warnings: string[]
 }
 
 const parser = new XMLParser({
   ignoreAttributes: true,
-  parseTagValue: false, // значения как строки: порт и адрес разберём сами
+  parseTagValue: false, // values as strings: address and port are parsed here
   trimValues: true,
   isArray: (name) => name === 'Connection'
 })
@@ -49,7 +49,7 @@ function str(v: unknown): string | undefined {
   return s === '' ? undefined : s
 }
 
-/** Путь RDM через '\' → сегменты. Пустые отбрасываются. */
+/** RDM '\' path → segments. Empty ones are dropped. */
 export function splitGroup(group: string | undefined): string[] {
   if (!group) return []
   return group.split('\\').map((s) => s.trim()).filter(Boolean)
@@ -58,7 +58,7 @@ export function splitGroup(group: string | undefined): string[] {
 function splitHostPort(url: string | undefined): { host?: string; port?: number } {
   const s = str(url)
   if (!s) return {}
-  // IPv6 в скобках RDM не использует; делим по последнему ':' если справа число.
+  // RDM doesn't use bracketed IPv6; split at the last ':' if a number follows.
   const m = s.match(/^(.*):(\d{1,5})$/)
   if (m) return { host: m[1], port: Number.parseInt(m[2]!, 10) }
   return { host: s }
@@ -99,7 +99,7 @@ export function parseRdm(xml: string): ParsedRdm {
     }
 
     const group = splitGroup(str(c.Group))
-    // У папки Group — её собственный путь (включая имя); родитель — без последнего сегмента.
+    // A folder's Group is its own path (including its name); the parent drops the last segment.
     const parentPath = kind === 'folder' ? group.slice(0, -1) : group
 
     let host: string | undefined

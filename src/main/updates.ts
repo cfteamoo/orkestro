@@ -1,10 +1,10 @@
-// Проверка обновлений: последний релиз в GitHub Releases своего репозитория.
-// Сравнение версий вынесено в чистую функцию для тестов.
+// Update check: the latest release in this repository's GitHub Releases.
+// Version comparison is a pure function for tests.
 
 import type { UpdateInfo } from '@shared/ipc'
 import { REPO_OWNER, REPO_NAME, REPO_URL } from '@shared/ipc'
 
-/** Разбор "v1.10" / "1.2.0" в массив чисел. */
+/** Parse "v1.10" / "1.2.0" into numbers. */
 export function parseVersion(v: string): number[] {
   return v
     .trim()
@@ -14,7 +14,7 @@ export function parseVersion(v: string): number[] {
     .map((n) => (Number.isFinite(n) ? n : 0))
 }
 
-/** >0 если a новее b. 1.10 новее 1.9. */
+/** > 0 if a is newer than b. 1.10 is newer than 1.9. */
 export function compareVersions(a: string, b: string): number {
   const pa = parseVersion(a)
   const pb = parseVersion(b)
@@ -26,7 +26,7 @@ export function compareVersions(a: string, b: string): number {
   return 0
 }
 
-/** Отображаемая версия: "1.0.0" → "1.0", "1.10.0" → "1.10". */
+/** Display version: "1.0.0" → "1.0", "1.10.0" → "1.10". */
 export function displayVersion(v: string): string {
   const [maj = 0, min = 0, patch = 0] = parseVersion(v)
   return patch ? `${maj}.${min}.${patch}` : `${maj}.${min}`

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Сборка RDP-helper. Линкуется с FreeRDP 3.x через pkg-config.
-# На macOS FreeRDP ставится через Homebrew (brew install freerdp); PKG_CONFIG_PATH на его .pc.
+# Build the RDP helper, linked against FreeRDP 3.x via pkg-config.
+# On macOS FreeRDP comes from Homebrew (brew install freerdp); PKG_CONFIG_PATH points at its .pc files.
 set -euo pipefail
 cd "$(dirname "$0")"
 

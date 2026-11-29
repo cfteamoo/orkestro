@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Схема «macOS». Значения подменяются для тёмной темы через .dark на <html>. */
+/* "macOS" scheme. Values are swapped for the dark theme via .dark on <html>. */
 :root {
   --accent: #007aff;
   --sidebar: #ecedee;
@@ -65,7 +65,7 @@ body {
   font-size: 13px;
   color: var(--text);
   background: var(--content);
-  -webkit-font-smoothing: auto; /* системный рендеринг текста macOS */
+  -webkit-font-smoothing: auto; /* native macOS text rendering */
   user-select: none;
   cursor: default;
   overflow: hidden;
@@ -86,7 +86,7 @@ select {
   -webkit-app-region: no-drag;
 }
 
-/* Поле ввода в стиле macOS */
+/* macOS-style text field */
 .mac-field {
   background: var(--field);
   border: 1px solid var(--field-border);
@@ -120,7 +120,7 @@ select {
   opacity: 0.5;
 }
 
-/* Скроллбары как в macOS: тонкие, появляются на прокрутке */
+/* macOS-like scrollbars: thin */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -133,7 +133,7 @@ select {
   background: transparent;
 }
 
-/* Спиннер крутится даже при «Уменьшить движение» — это индикатор работы, а не украшение */
+/* The spinner keeps turning even with Reduce Motion: it shows progress, it's not decoration */
 @keyframes ork-spin {
   to {
     transform: rotate(360deg);

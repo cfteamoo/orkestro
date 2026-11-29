@@ -8,7 +8,7 @@ import { RdpView } from './RdpView'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
 import type { Tab } from '../store'
 
-/** Рабочая область: панель вкладок + содержимое. Home всегда есть; SSH-сессии — отдельные вкладки. */
+/** Workspace: tab bar + content. Home is always there; SSH and RDP sessions get their own tabs. */
 export function Main() {
   const tabs = useStore((s) => s.tabs)
   const activeTab = useStore((s) => s.activeTab)

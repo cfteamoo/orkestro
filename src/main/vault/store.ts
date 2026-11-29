@@ -1,5 +1,5 @@
-// Хранилище Orkestro: файл .orkestro на диске + ключ шифрования.
-// Пути передаются снаружи (в приложении — из app.getPath), поэтому модуль тестируется без Electron.
+// Orkestro vault: the .orkestro file on disk plus the encryption key.
+// Paths are passed in (from app.getPath in the app), so the module is testable without Electron.
 
 import { promises as fs } from 'node:fs'
 import { dirname, join, basename } from 'node:path'
@@ -20,11 +20,11 @@ import { parseVaultFile, serializeVaultFile, type VaultFile } from './format'
 export interface VaultPaths {
   /** ~/Documents/Orkestro/Connections.orkestro */
   vault: string
-  /** ~/Library/Application Support/Orkestro/vault.key — ключ для режима без мастер-пароля. */
+  /** ~/Library/Application Support/Orkestro/vault.key — the key when no master password is set. */
   keyFile: string
-  /** Папка копий рядом с файлом. */
+  /** Backup folder next to the file. */
   backupDir: string
-  /** Файл с версией программы, которая последней открывала хранилище. */
+  /** File with the app version that last opened the vault. */
   versionFile: string
 }
 
@@ -47,7 +47,7 @@ async function exists(p: string): Promise<boolean> {
   }
 }
 
-/** Атомарная запись: во временный файл рядом, затем переименование. */
+/** Atomic write: to a temp file next to it, then rename. */
 async function writeAtomic(path: string, data: string | Buffer, mode?: number): Promise<void> {
   await fs.mkdir(dirname(path), { recursive: true })
   const tmp = join(dirname(path), `.${basename(path)}.${process.pid}.${Date.now()}.tmp`)
@@ -81,9 +81,9 @@ export class VaultStore {
   }
 
   /**
-   * Открыть хранилище. Если файла нет — создаётся новый (без мастер-пароля).
-   * Без мастер-пароля сразу разблокируется ключом из keyFile.
-   * С мастер-паролем остаётся 'locked' до unlock().
+   * Open the vault. If there is no file, a new one is created (no master password).
+   * Without a master password it unlocks right away with the key file.
+   * With a master password it stays 'locked' until unlock().
    */
   async open(): Promise<VaultStatus> {
     if (!(await exists(this.paths.vault))) {
@@ -147,7 +147,7 @@ export class VaultStore {
     return decryptSecret(secret, this.key!)
   }
 
-  /** Включить мастер-пароль: новый ключ из пароля, все пароли перешифровываются, keyFile удаляется. */
+  /** Enable the master password: new key from it, all passwords re-encrypted, key file deleted. */
   async enableMasterPassword(password: string): Promise<void> {
     this.requireUnlocked()
     const kdf = newKdfParams()
@@ -158,7 +158,7 @@ export class VaultStore {
     await fs.rm(this.paths.keyFile, { force: true })
   }
 
-  /** Выключить мастер-пароль: случайный ключ в keyFile, все пароли перешифровываются. */
+  /** Disable the master password: random key in the key file, all passwords re-encrypted. */
   async disableMasterPassword(): Promise<void> {
     this.requireUnlocked()
     const newK = newKey()
@@ -173,15 +173,15 @@ export class VaultStore {
   }
 
   /**
-   * Копия файла перед первым запуском новой версии программы. Хранятся последние BACKUPS_KEPT.
-   * Возвращает путь копии или null, если копия не понадобилась.
+   * Back up the file before the first launch of a new app version. Keeps the last BACKUPS_KEPT.
+   * Returns the backup path, or null when no backup was needed.
    */
   async backupIfNewVersion(appVersion: string): Promise<string | null> {
     let last: string | null = null
     try {
       last = (await fs.readFile(this.paths.versionFile, 'utf8')).trim()
     } catch {
-      /* первый запуск */
+      /* first launch */
     }
     let copy: string | null = null
     if (last !== appVersion && (await exists(this.paths.vault))) {

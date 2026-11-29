@@ -1,5 +1,5 @@
-// Менеджер SSH-сессий. Каждая сессия: клиент ssh2 + интерактивный shell-поток.
-// Вывод уходит в renderer событием, ввод и resize приходят обратно по id сессии.
+// SSH session manager. Each session is an ssh2 client plus an interactive shell stream.
+// Output goes to the renderer as events; input and resize come back by session id.
 
 import { Socket } from 'node:net'
 import { Client, type ClientChannel } from 'ssh2'
@@ -10,7 +10,7 @@ export interface SshConnectInfo {
   host: string
   port: number
   username: string
-  /** Открытый пароль (используется один раз, нигде не сохраняется). */
+  /** Plain password (used once, never stored). */
   password?: string
   cols: number
   rows: number
@@ -68,7 +68,7 @@ export class SshManager {
       this.emitStatus(info.sessionId, 'closed')
     })
 
-    // Свой сокет с TCP_NODELAY: каждое нажатие уходит сразу, без задержки Нейгла.
+    // Own socket with TCP_NODELAY: every keystroke goes out at once, no Nagle delay.
     const sock = new Socket()
     sock.setNoDelay(true)
     sock.on('error', (err) => this.emitStatus(info.sessionId, 'error', err.message))
@@ -82,7 +82,7 @@ export class SshManager {
       })
     })
 
-    // keyboard-interactive с тем же паролем (многие серверы просят так).
+    // keyboard-interactive with the same password (many servers ask this way).
     client.on('keyboard-interactive', (_n, _i, _l, _p, finish) => finish([info.password ?? '']))
   }
 
@@ -111,7 +111,7 @@ export class SshManager {
   }
 }
 
-/** Привязать менеджер к конкретному окну. */
+/** Bind a manager to a window. */
 export function makeSshManager(wc: WebContents, channels: { data: string; status: string }): SshManager {
   return new SshManager((channel, payload) => {
     if (!wc.isDestroyed()) wc.send(channel, payload)

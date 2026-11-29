@@ -1,5 +1,5 @@
-// Формат файла .orkestro на диске и миграции схемы.
-// Чистый модуль: ничего из fs/electron, только разбор и преобразование — удобно тестировать.
+// On-disk .orkestro file format and schema migrations.
+// Pure module: no fs/electron, only parsing and transforming — easy to test.
 
 import {
   SCHEMA_VERSION,
@@ -12,13 +12,13 @@ import {
 import type { KdfParams } from './crypto'
 import type { Secret } from '@shared/model'
 
-/** То, что реально лежит в файле. */
+/** What is actually stored in the file. */
 export interface VaultFile {
   app: 'orkestro'
   schema: number
-  /** Параметры Argon2id, если включён мастер-пароль; иначе null (ключ в keyfile). */
+  /** Argon2id parameters when a master password is set; otherwise null (key in the key file). */
   kdf: KdfParams | null
-  /** Проба для проверки ключа при открытии. */
+  /** Sentinel used to verify the key when opening. */
   sentinel: Secret
   nodes: TreeNode[]
   settings: Settings
@@ -26,7 +26,7 @@ export interface VaultFile {
 
 export class VaultFormatError extends Error {}
 
-/** Разобрать текст файла в объект, проверив базовую структуру. */
+/** Parse the file text into an object, checking the basic structure. */
 export function parseVaultFile(text: string): VaultFile {
   let raw: unknown
   try {
@@ -48,14 +48,14 @@ export function parseVaultFile(text: string): VaultFile {
 }
 
 /**
- * Привести файл любой прошлой версии к текущей схеме.
- * Пока версия одна; дальше сюда добавляются шаги по возрастанию.
+ * Bring a file of any previous version to the current schema.
+ * There is one version so far; future steps are added here in ascending order.
  */
 export function migrate(obj: Record<string, unknown>): VaultFile {
   let schema = obj.schema as number
 
-  // Пример будущего шага:
-  // if (schema < 2) { ...преобразование...; schema = 2 }
+  // Example of a future step:
+  // if (schema < 2) { ...transform...; schema = 2 }
 
   if (schema > SCHEMA_VERSION) {
     throw new VaultFormatError(

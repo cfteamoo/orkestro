@@ -1,4 +1,4 @@
-// Элементы в стиле System Settings: карточки-группы, строки с переключателем справа, подсказки.
+// System Settings-style elements: grouped cards, rows with controls on the right, hints.
 import { useEffect } from 'react'
 import { ResetIcon } from '../icons'
 
@@ -119,8 +119,8 @@ export function Select<T extends string>({
 }
 
 /**
- * Унаследованное значение показывается серым «Default (…)», своё — с кнопкой ↺ сброса.
- * Используется в настройках подключений и папок.
+ * An inherited value shows as grey "Default (…)"; an own value gets a ↺ reset button.
+ * Used in connection and folder settings.
  */
 export function InheritedSelect<T extends string>({
   value,

@@ -1,57 +1,45 @@
-## Orkestro 1.5 — исправление входа RDP (NLA)
+## Orkestro 1.6 — RDP features, VPN per folder, UI improvements
 
-**Исправлено**
-- **Не проходил вход по RDP** с ошибкой `ERRCONNECT_CONNECT_TRANSPORT_FAILED` и `Failed to initialize digest md4`. Для входа по NLA (NTLM) нужен алгоритм MD4, а в OpenSSL 3+ он вынесен в отдельный модуль «legacy», которого не было внутри приложения. Теперь модуль вложен, и RDP-модуль подключает его сам.
-- Сборка теперь сама проверяет, что MD4 работает на вложенных библиотеках, — без этого версия не выйдет.
+### RDP
+- **Clipboard**: copy and paste text between the Mac and the server in both directions.
+- **Modifier keys**: ⇧ ⌃ ⌥ ⌘ can send Shift / Ctrl / Alt / Win / nothing. By default ⌘ works as
+  Ctrl (⌘C, ⌘V, ⌘A…). Global setting plus per-connection override. Keys pressed together with ⌘
+  are released with it. While the session has focus, shortcuts like ⌘N / ⌘W go to the server
+  instead of the Orkestro menu.
+- **Fits the window**: the remote desktop resizes with the tab on the fly. When the size matches,
+  it is drawn pixel for pixel — crisp on Retina.
+- **Mouse wheel and trackpad**: fixed wheel steps (scrolling down used to be ~13% larger than up);
+  trackpad movement is summed into whole wheel steps without acceleration; a mouse wheel gives one
+  step per click; scrolling speed slow / normal / fast; horizontal scrolling.
+- **Performance and graphics**: connection type LAN (with bandwidth auto-detect, one retry with
+  auto-detect if the server rejects the connection). Font smoothing, desktop composition, visual
+  styles, wallpaper, menu animations and full window drag — Default / On / Off globally and per
+  connection. Graphics mode Auto (H.264) / No H.264 (RemoteFX) / Classic, inherited connection →
+  folder → global.
+- **Connection info** (right-click a tab): server and window size, scale, graphics mode, DPI and
+  the performance flags actually sent, with a Copy button.
+- **Reconnect** in the same tab; the server's **cursor** shapes are shown.
 
-Если снова не подключится — «Скопировать текст» во вкладке и пришли мне.
+### VPN per folder
+- A folder can bring up a VPN service from System Settings before its connections connect. A
+  connection can follow its folder, go without VPN or use another VPN.
+- The connecting screen shows the steps: VPN → server.
+- Switching to another company's VPN asks first if open sessions would lose their connection.
+- A VPN that Orkestro started is disconnected after the last session closes and on quit (both can
+  be turned off in Settings → VPN). A green dot in the tab bar shows it; click it to disconnect.
 
----
+### Interface
+- The window remembers its size, position and full-screen state.
+- Lower title bar and tab bar.
+- The sidebar can be resized (drag its right edge; double-click to reset). Toolbar buttons that
+  don't fit go into a "⋯" menu.
+- **Copy Username / Copy Password** in the context menu and toolbar, plus a **Properties** button.
+  The password goes straight to the clipboard without passing through the UI.
+- Folder properties: name, graphics mode and VPN.
 
-### Из 1.4 — исправление RDP (чёрный экран)
+### Notes
+- Clipboard, H.264, cursor, resize and VPN were built and unit-tested but could not be tried
+  against a real server before release — please report anything odd (Connection info → Copy helps).
 
-**Исправлено**
-- **Чёрный экран при RDP.** В RDP-модуле нашлась ошибка: структура контекста была меньше, чем требует FreeRDP 3, и он работал с чужой памятью. Исправлено.
-- Вывод библиотек больше не может испортить поток картинки (картинка идёт отдельным каналом).
-- `DOMAIN\user` в поле «Пользователь» при пустом «Домене» теперь делится на домен и пользователя — раньше вход с таким логином мог не проходить.
-
-**Новое**
-- Во вкладке RDP видно, что происходит: «Подключение к …» со счётчиком секунд, а при ошибке — понятный текст причины и журнал, кнопки «Переподключить» и «Скопировать текст».
-
-Если снова не подключится — нажми «Скопировать текст» и пришли мне: там будет точная причина.
-
----
-
-### Из 1.3 — RDP без Homebrew
-
-FreeRDP теперь зашит внутрь приложения. Ничего ставить не нужно: `brew install freerdp` больше не требуется.
-
-Всё остальное — как в 1.2: первое RDP-подключение во вкладке Orkestro, мышь, колесо, клавиатура, спрос логина/пароля, `DOMAIN\\user`, живые подключения. Расскажи, как подключается к твоим серверам — по этому пойдут следующие шаги (флаги производительности, режимы графики, чёткое масштабирование, колесо/трекпад, курсор, VPN).
-
-**Установка:** .dmg → «Программы». Первый запуск: Системные настройки → Конфиденциальность и безопасность → «Всё равно открыть».
-
----
-
-### Из 1.2 — RDP (первое подключение)
-
-Первый, ранний RDP (вариант B: свой процесс на FreeRDP, картинка во вкладке Orkestro). Это фундамент — проверяем, что подключение и ввод работают; тонкие настройки (флаги производительности, режимы графики, чёткое масштабирование, аккуратное колесо, VPN) пойдут следующими версиями.
-
-**ВАЖНО — один раз установить FreeRDP.** Пока RDP-часть использует FreeRDP, установленный через Homebrew. Без него RDP-вкладка не откроется (SSH и всё остальное работают и без этого). В Терминале:
-```
-brew install freerdp
-```
-(В одной из следующих версий зашью FreeRDP внутрь — тогда этот шаг не понадобится.)
-
-**Что уже есть в RDP**
-- Двойной клик по RDP-подключению (или «Open») открывает рабочий стол во вкладке.
-- Мышь (движение, кнопки, колесо) и клавиатура, модификаторы.
-- Если логин/пароль не заданы — спросит при входе (разово), `DOMAIN\user` поддерживается.
-- Живые подключения в списке: зелёная точка, клик переключает на вкладку.
-
-**Чего в RDP пока нет:** флагов производительности и режимов графики (сейчас базовый GDI без H.264), чёткого масштабирования 1:1, тонкой настройки колеса/трекпада, обработки курсора, RD Gateway (не нужен), VPN на папку, Connection info. Всё это — следующие шаги.
-
-**Как помочь:** попробуй подключиться к своему серверу и расскажи, что происходит — подключается ли, видно ли картинку, как мышь и клавиатура. По результату буду чинить.
-
-**Из прошлых версий:** SSH, импорт/экспорт структуры .rdm, дерево, хранилище, мастер-пароль, настройки.
-
-**Установка:** .dmg → «Программы». Первый запуск: Системные настройки → Конфиденциальность и безопасность → «Всё равно открыть».
+**Install:** open the .dmg and drag Orkestro to Applications. First launch: System Settings →
+Privacy & Security → "Open Anyway".

@@ -1,9 +1,9 @@
-// Модель данных Orkestro. Общая для main и renderer.
-// Хранится в файле ~/Documents/Orkestro/Connections.orkestro (JSON).
+// Orkestro data model, shared by main and renderer.
+// Stored in ~/Documents/Orkestro/Connections.orkestro (JSON).
 
 export type NodeKind = 'folder' | 'rdp' | 'ssh'
 
-/** Унаследованное значение настройки: 'default' берёт из родителя (папка → глобально). */
+/** Inheritable setting value: 'default' takes it from the parent (folder → global). */
 export type Inherited<T> = T | 'default'
 
 export interface BaseNode {
@@ -11,7 +11,7 @@ export interface BaseNode {
   kind: NodeKind
   name: string
   parentId: string | null
-  /** Позиция среди соседей при ручной сортировке. */
+  /** Position among siblings in manual sort order. */
   order: number
 }
 
@@ -42,13 +42,13 @@ export type VpnMode = 'folder' | 'none' | 'custom'
 
 export type ScrollSpeed = 'slow' | 'normal' | 'fast'
 
-/** Зашифрованное поле. Пароли в файле всегда в таком виде. */
+/** Encrypted field. Passwords are always stored like this in the file. */
 export interface Secret {
-  /** base64 шифртекста (AES-256-GCM). */
+  /** base64 ciphertext (AES-256-GCM). */
   ct: string
-  /** base64 nonce (12 байт). */
+  /** base64 nonce (12 bytes). */
   iv: string
-  /** base64 auth tag (16 байт). */
+  /** base64 auth tag (16 bytes). */
   tag: string
 }
 
@@ -66,7 +66,7 @@ export interface RdpNode extends BaseNode {
   mods?: Partial<Record<ModKey, ModTarget>>
   vpnMode?: VpnMode
   vpn?: string
-  /** Поля из импортированного .rdm, которые Orkestro пока не трогает — чтобы вернуть при экспорте. */
+  /** Fields from an imported .rdm that Orkestro doesn't manage yet — written back on export. */
   foreign?: Record<string, unknown>
 }
 
@@ -78,7 +78,7 @@ export interface SshNode extends BaseNode {
   port: number
   username: string
   password: Secret | null
-  /** Тема цветов терминала для этого подключения; 'default' — как в настройках программы. */
+  /** Terminal colors for this connection; 'default' = as in the app settings. */
   termTheme?: TermTheme | 'default'
   vpnMode?: VpnMode
   vpn?: string
@@ -95,7 +95,7 @@ export type SortMode = 'az' | 'manual'
 export type Density = 'compact' | 'regular'
 export type Contrast = 'high' | 'normal'
 
-/** Кнопки панели инструментов сайдбара. */
+/** Sidebar toolbar buttons. */
 export type ToolbarButton =
   | 'new-rdp'
   | 'new-ssh'
@@ -118,19 +118,19 @@ export const SIDEBAR_MAX = 520
 
 export interface Settings {
   theme: Theme
-  /** Цвет иконок в списке: индекс в палитре; -1 = системный акцент macOS. */
+  /** Icon color in the list: palette index; -1 = macOS system accent. */
   iconColor: number
   iconWeight: IconWeight
   sort: SortMode
   density: Density
   contrast: Contrast
-  /** Видимые кнопки панели инструментов, по порядку. */
+  /** Visible toolbar buttons, in order. */
   toolbar: ToolbarButton[]
   /** Toolbar layout version (used to append newly added buttons once). */
   toolbarVersion: number
   /** Sidebar width in px (user-resizable). */
   sidebarWidth: number
-  /** Тема цветов терминала по умолчанию. */
+  /** Default terminal colors. */
   terminalTheme: TermTheme
   /** RDP: global graphics mode. */
   rdpGfx: GfxMode
@@ -144,9 +144,9 @@ export interface Settings {
   vpnDisconnectAfterLast: boolean
   /** Disconnect VPNs brought up by Orkestro when quitting. */
   vpnDisconnectOnQuit: boolean
-  /** Проверять обновления при запуске. */
+  /** Check for updates on launch. */
   checkUpdates: boolean
-  /** Включён ли мастер-пароль (ключ выводится из пароля, не хранится). */
+  /** Master password enabled (the key is derived from it and never stored). */
   masterPassword: boolean
 }
 
@@ -171,7 +171,7 @@ export const DEFAULT_SETTINGS: Settings = {
   masterPassword: false
 }
 
-/** Версия схемы файла. Поднимается при миграциях. */
+/** File schema version. Bumped by migrations. */
 export const SCHEMA_VERSION = 1
 
 export interface VaultData {

@@ -1,7 +1,7 @@
-// Узлы дерева Orkestro → файл Remote Desktop Manager (.rdm).
-// Чужие поля, сохранённые при импорте (foreign.rdm), возвращаются как есть; Orkestro
-// перезаписывает только то, чем управляет (адрес, логин, пароль, путь папки).
-// Пароль: Secret (Orkestro) → decryptVault → открытый текст → encodeRdm → SafePassword.
+// Orkestro tree nodes → Remote Desktop Manager file (.rdm).
+// Foreign fields kept on import (foreign.rdm) are written back as-is; Orkestro only
+// overwrites what it manages (address, username, password, folder path).
+// Password: Secret (Orkestro) → decryptVault → plain text → encodeRdm → SafePassword.
 
 import { XMLBuilder } from 'fast-xml-parser'
 import type { TreeNode, Secret } from '../model'
@@ -9,9 +9,9 @@ import { ancestry, childrenOf } from '../tree'
 
 export interface ExportOptions {
   decryptVault: (secret: Secret) => string
-  /** Открытый текст → SafePassword RDM. null — пароль в файл не писать (кодек недоступен). */
+  /** Plain text → RDM SafePassword. null = don't write the password (codec unavailable). */
   encodeRdm: (plaintext: string) => string | null
-  /** Что писать в DatabaseID и Version — из исходного файла, если импортировали. */
+  /** DatabaseID to write — from the original file when it was imported. */
   databaseId?: string
 }
 
@@ -23,7 +23,7 @@ const builder = new XMLBuilder({
 })
 
 function groupPath(nodes: TreeNode[], node: TreeNode): string {
-  // Для подключения — путь родительских папок; для папки — включая её саму.
+  // For a connection: the parent folders' path; for a folder: including itself.
   const chain = ancestry(nodes, node.id)
   const folders = node.kind === 'folder' ? chain : chain.slice(0, -1)
   return folders.map((n) => n.name).join('\\')
@@ -32,7 +32,7 @@ function groupPath(nodes: TreeNode[], node: TreeNode): string {
 function connectionObject(nodes: TreeNode[], node: TreeNode, opts: ExportOptions): Record<string, unknown> {
   const raw = (node.kind !== 'folder' && node.foreign?.rdm) as Record<string, unknown> | undefined
   const base: Record<string, unknown> = raw ? { ...raw } : {}
-  // MetaInformation с историей паролей не тащим обратно — только чистим, если была.
+  // MetaInformation (with password history) is not written back — just dropped.
   delete base.MetaInformation
 
   base.Name = node.name
@@ -69,7 +69,7 @@ function connectionObject(nodes: TreeNode[], node: TreeNode, opts: ExportOptions
   return base
 }
 
-/** Узлы в порядке дерева (папки раньше их содержимого), чтобы RDM видел папки до подключений. */
+/** Nodes in tree order (folders before their contents) so RDM sees folders first. */
 function ordered(nodes: TreeNode[]): TreeNode[] {
   const out: TreeNode[] = []
   const walk = (parentId: string | null) => {
@@ -92,8 +92,8 @@ export function exportRdm(nodes: TreeNode[], opts: ExportOptions): string {
       Version: '2'
     }
   }
-  // XMLBuilder не пишет декларацию из объекта '?xml' без ignoreAttributes:false на разбор;
-  // добавим декларацию вручную для совместимости с RDM.
+  // XMLBuilder doesn't emit the declaration from a '?xml' object here;
+  // add it by hand for RDM compatibility.
   const body = builder.build({ RDMExport: doc.RDMExport })
   return `<?xml version="1.0" encoding="utf-8"?>\n${body}`
 }

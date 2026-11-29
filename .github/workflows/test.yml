@@ -1,4 +1,4 @@
-# Тесты и проверка типов на каждый пуш — на Linux (дешёвые минуты, лимит macOS не тратится).
+# Tests and type checks on every push — on Linux (cheap minutes, macOS minutes are saved).
 name: Test
 
 on:

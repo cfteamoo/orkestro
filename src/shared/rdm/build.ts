@@ -1,20 +1,20 @@
-// Промежуточные записи RDM → узлы дерева Orkestro.
-// Папки создаются из путей (Group). Пароль проходит путь:
-//   SafePassword (RDM) → decodeRdm → открытый текст → encryptPlain → Secret (Orkestro).
-// Обе функции передаются снаружи, поэтому сборка структуры тестируется без шифрования.
+// RDM intermediate records → Orkestro tree nodes.
+// Folders are created from paths (Group). A password goes:
+//   SafePassword (RDM) → decodeRdm → plain text → encryptPlain → Secret (Orkestro).
+// Both functions are passed in, so building the structure is testable without encryption.
 
 import type { TreeNode, FolderNode, RdpNode, SshNode, Secret } from '../model'
 import { newId } from '../tree'
 import type { ImportedConnection, ParsedRdm } from './parse'
 
 export interface BuildOptions {
-  /** Расшифровать пароль RDM в открытый текст. null, если не удалось. */
+  /** Decode an RDM password to plain text. null if not possible. */
   decodeRdm: (safePassword: string) => string | null
-  /** Зашифровать открытый текст в формат хранилища Orkestro. */
+  /** Encrypt plain text into the Orkestro vault format. */
   encryptPlain: (plaintext: string) => Secret
-  /** Класть импортированное в эту папку (id) или в корень (null). */
+  /** Put imported nodes into this folder (id) or at the root (null). */
   targetParentId?: string | null
-  /** Порядок для первого узла верхнего уровня. */
+  /** Order of the first top-level node. */
   startOrder?: number
 }
 
@@ -23,12 +23,12 @@ export interface BuildResult {
   folders: number
   rdp: number
   ssh: number
-  /** Пароли, которые не удалось расшифровать. */
+  /** Passwords that could not be decoded. */
   passwordsFailed: number
   passwordsImported: number
 }
 
-/** Ключ папки в карте — путь целиком, чтобы одинаковые имена в разных ветках не слипались. */
+/** Folder map key is the whole path, so equal names in different branches don't merge. */
 function pathKey(segments: string[]): string {
   return segments.join('\u0000')
 }
@@ -36,7 +36,7 @@ function pathKey(segments: string[]): string {
 export function buildNodes(parsed: ParsedRdm, opts: BuildOptions): BuildResult {
   const { decodeRdm, encryptPlain, targetParentId = null, startOrder = 0 } = opts
   const nodes: TreeNode[] = []
-  const folderId = new Map<string, string>() // путь → id папки
+  const folderId = new Map<string, string>() // path → folder id
   const orderAt = new Map<string | null, number>()
   const res: BuildResult = { nodes, folders: 0, rdp: 0, ssh: 0, passwordsFailed: 0, passwordsImported: 0 }
 
@@ -46,7 +46,7 @@ export function buildNodes(parsed: ParsedRdm, opts: BuildOptions): BuildResult {
     return o
   }
 
-  /** Вернуть id папки по пути, создав её и всех предков при необходимости. */
+  /** Folder id for a path, creating it and its ancestors if needed. */
   const ensureFolder = (segments: string[]): string | null => {
     let parentId: string | null = targetParentId
     for (let i = 0; i < segments.length; i++) {

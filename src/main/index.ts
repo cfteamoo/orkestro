@@ -15,9 +15,9 @@ import type { SshOpenRequest, RdpOpenRequest } from '@shared/ipc'
 import { resolveGfx, resolvePerf, helperOptions } from '@shared/rdp'
 import { ClipboardSync } from './rdp/clipboard'
 
-// macOS не должен спрашивать пароль связки ключей при запуске: Chromium работает с mock keychain.
+// macOS must not ask for the keychain password on launch: Chromium uses a mock keychain.
 app.commandLine.appendSwitch('use-mock-keychain')
-// Без поиска устройств в локальной сети — иначе macOS при старте спрашивает про локальную сеть.
+// No local network device discovery — otherwise macOS asks for local network access on launch.
 app.commandLine.appendSwitch('disable-features', 'MediaRouter,DialMediaRouteProvider,GlobalMediaControls')
 
 app.setName('Orkestro')
@@ -109,7 +109,7 @@ function createWindow(): void {
   trackWindowState(win, winState)
   win.once('ready-to-show', () => win?.show())
 
-  // Внешние ссылки — в браузере, не внутри окна.
+  // External links open in the browser, not inside the window.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url)
     return { action: 'deny' }
@@ -141,7 +141,7 @@ function registerIpc(): void {
   }))
   ipcMain.handle(IPC.accent, () => accentHex())
   ipcMain.handle(IPC.openExternal, (_e, url: string) => {
-    // Только https-ссылки (GitHub, документация).
+    // Only https links (GitHub, docs).
     if (typeof url === 'string' && url.startsWith('https://')) return shell.openExternal(url)
   })
   ipcMain.handle(IPC.showVault, () => shell.showItemInFolder(vault.path))
@@ -239,7 +239,7 @@ function registerIpc(): void {
     if (!rdp) return { ok: false, error: 'окно закрыто' }
     let username = req.username || node.username
     if (!username) return { ok: false, error: 'нужен пользователь' }
-    // DOMAIN\user: если поле «Домен» пустое — делим на домен и пользователя.
+    // DOMAIN\user: if the Domain field is empty, split it into domain and user.
     let domain = node.domain || ''
     if (!domain && username.includes('\\')) {
       const i = username.indexOf('\\')
@@ -287,7 +287,7 @@ function registerIpc(): void {
 
 app.whenReady().then(async () => {
   vault = new VaultStore(vaultPaths())
-  // Копия хранилища перед первым запуском новой версии.
+  // Back up the vault before the first launch of a new version.
   try {
     await vault.backupIfNewVersion(app.getVersion())
   } catch (e) {

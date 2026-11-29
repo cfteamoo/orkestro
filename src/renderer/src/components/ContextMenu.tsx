@@ -16,7 +16,7 @@ interface Props {
   onClose: () => void
 }
 
-/** Контекстное меню в стиле macOS: выделение пункта — сплошной акцент с белым текстом. */
+/** macOS-style context menu: the highlighted item is solid accent with white text. */
 export function ContextMenu({ x, y, items, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x, y })

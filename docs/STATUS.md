@@ -1,58 +1,32 @@
-# Состояние работы
+# Status
 
-Обновляется по ходу. Для следующих сессий и для владельца.
+Kept up to date for the owner and for future sessions.
 
-## Готово
+## Done
 
-- **Этап 1 — основа. Выпущено: Orkestro 1.0** (релиз `v1.0`).
-  Окно macOS, дерево папок/подключений, хранилище `.orkestro` (JSON, пароли AES-256-GCM,
-  мастер-пароль по желанию, Argon2id), настройки, проверка обновлений, иконка.
-- **Этап 2 — импорт/экспорт .rdm, структура.** Вошло в 1.1.
-  Папки, RDP, SSH, адреса, порты, логины, домен; чужие поля сохраняются. Проверено на реальном образце.
-- **Этап 3 — SSH. Выпущено: Orkestro 1.1** (релиз `v1.1`).
-  ssh2 + xterm: сессии во вкладках, TCP_NODELAY, живые подключения, Open Another Session,
-  спрос логина/пароля, темы терминала. Локальный терминал отложен (node-pty).
-- **Этап 4 — RDP, первое подключение. Идёт к релизу 1.2.**
-  Вариант B: свой процесс `native/rdp-helper` на FreeRDP, картинка (BGRA-плитки) во вкладке через canvas,
-  ввод (мышь/колесо/клавиатура со скан-кодами) обратно. Helper собирается в CI через `brew install freerdp`,
-  кладётся в Resources, подписывается ad-hoc. **Пока требует `brew install freerdp` у пользователя**
-  (dylib не зашиты — сделать позже). helper.c компилируется и локально (FreeRDP 3.32 в Linux-окружении).
+- **1.0 — foundation.** macOS window, folder/connection tree, `.orkestro` vault (JSON, AES-256-GCM
+  passwords, optional master password with Argon2id), settings, update check, icon.
+- **1.1 — SSH.** ssh2 + xterm sessions in tabs, TCP_NODELAY, live connections, Open Another Session,
+  one-time credential prompt, terminal themes. Remote Desktop Manager (.rdm) structure import/export.
+- **1.2–1.5 — RDP.** Helper process on FreeRDP 3 (`native/rdp-helper`), frames on a canvas in a tab,
+  mouse/keyboard input. FreeRDP bundled into the app (no Homebrew needed). Fixed: wrong context
+  size (black screen), missing OpenSSL legacy module (MD4 for NTLM/NLA). Build self-test checks MD4.
+- **1.6 — RDP features, VPN, UI.**
+  - RDP: clipboard (text), modifier mapping (Cmd → Ctrl by default, per-connection override, keys
+    released with Cmd, menu shortcuts go to the server), live resize via Display Control with 1:1
+    drawing on Retina, wheel fix (9-bit encoding) and trackpad accumulation with speed setting,
+    LAN + performance flags + graphics modes with inheritance, Connection info, reconnect in the
+    same tab, remote cursor.
+  - VPN per folder: scutil/networksetup, steps on the connecting screen, switching with
+    confirmation, auto-disconnect after the last session and on quit, green dot in the tab bar.
+  - UI: window state restored, lower title bar, resizable sidebar with toolbar overflow, Copy
+    Username / Copy Password, Properties for connections and folders.
 
-## Ждёт владельца / следующие шаги
+## Waiting for the owner
 
-- **RDP, качество (после проверки первого подключения):** флаги производительности, режимы графики
-  (Auto/без H.264/Classic) с наследованием, чёткое масштабирование 1:1, колесо/трекпад, курсор,
-  Connection info, переподключение. Проверять на реальных серверах — только владелец.
-- **FreeRDP зашит в .dmg (1.3):** `native/rdp-helper/bundle.py` собирает dylib в Resources/rdp/libs, переписывает пути на @executable_path/libs, подписывает и проверяет в CI (нет ссылок на Homebrew, helper запускается).
-- **VPN на папку.**
-- **Пароли .rdm** через парольную фразу — ждут образец экспорта с мастер-ключом + фразу.
-- **Понятное окно** при зашифрованном .rdm.
-- **Локальный терминал** (node-pty, собирается на macOS).
-- Мелкие баги от владельца — войдут в ближайшую сборку.
-
-## Ждёт решения владельца (НЕ делать вслепую)
-
-- **Перенос паролей из .rdm.** Структура переносится, пароли — нет.
-  - Путь без мастер-ключа опирается на встроенный секретный ключ RDM — его не реверсим.
-  - Рабочий путь: экспорт из RDM **с парольной фразой (мастер-ключом)**; Orkestro расшифрует
-    своей фразой — это расшифровка собственного файла по известной фразе, законно и однозначно.
-    Для реализации нужен **образец такого экспорта с выдуманными данными**, чтобы повторить формат.
-  - Кодек: `src/main/rdm/codec.ts` (сейчас `structureOnlyCodec`). Когда появится образец и фраза —
-    реализовать `decode`/`encode`, остальное (`build`/`export`/сервис/UI) уже к нему подключено.
-  - Автоматический предохранитель несколько раз обрывал работу по теме паролей RDM — учитывать.
-
-## Дальше по плану
-
-- **Этап 3 — SSH. Сделано (идёт к релизу 1.1).** ssh2 + xterm, сессии во вкладках, TCP_NODELAY,
-  живые подключения (зелёная точка, клик→вкладка), Open Another Session, спрос логина/пароля,
-  темы терминала (глобально и на подключение), скрытые вкладки не перемеряются.
-  Проверить на реальных серверах сможет только владелец на Mac.
-  - **Локальный терминал отложен:** node-pty (нативный модуль) не собирается в Linux-окружении
-    сессии; добавить позже (собирается на macOS) или через дочерний процесс shell.
-- **Этап 4 — RDP** (FreeRDP 3.x отдельным процессом) со всеми правками из истории проекта.
-
-## Правила выпуска
-
-- Новый .dmg = поднять версию в `package.json` (`1.N.0`) и запушить в `main`; workflow сам создаст
-  релиз `v1.N`. Поднимать версию только на завершённом этапе с зелёными тестами (`npm test`).
-- Перед релизом обновить `RELEASE_NOTES.md`.
+- **.rdm passwords** via the RDM master key passphrase: needs a sample export with made-up data
+  and the passphrase. The codec hook is `src/main/rdm/codec.ts`; the rest is wired up.
+- **Testing 1.6 on real servers**: clipboard, H.264/RemoteFX, cursor, resize and VPN could only be
+  compiled and unit-tested here, not run against a server.
+- **Local terminal** (node-pty, native; builds on macOS).
+- **Certificate checks** in the RDP helper (currently the server certificate is accepted).

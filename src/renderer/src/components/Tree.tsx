@@ -54,7 +54,7 @@ export function Tree() {
   const dragId = useRef<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
-  // Выбранная строка всегда видна.
+  // Keep the selected row visible.
   useEffect(() => {
     if (!selectedId) return
     listRef.current?.querySelector(`[data-id="${selectedId}"]`)?.scrollIntoView({ block: 'nearest' })
@@ -244,7 +244,7 @@ export function Tree() {
             }}
             onMouseDown={() => {
               select(node.id)
-              // Клик по живому подключению переключает на его вкладку, а не переподключает.
+              // Clicking a live connection switches to its tab instead of reconnecting.
               if (liveIds.has(node.id)) {
                 if (node.kind === 'ssh') openOrFocusSsh(node.id)
                 else if (node.kind === 'rdp') openRdp(node.id)

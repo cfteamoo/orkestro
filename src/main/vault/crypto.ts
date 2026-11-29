@@ -1,9 +1,9 @@
-// Шифрование полей хранилища. Чистый модуль без Electron — удобно тестировать.
+// Vault field encryption. Pure module without Electron — easy to test.
 //
-// Пароли в файле всегда зашифрованы AES-256-GCM.
-// Ключ (32 байта) получается двумя способами:
-//   - без мастер-пароля: случайный ключ лежит отдельным файлом в App Support;
-//   - с мастер-паролем: ключ выводится из пароля через Argon2id, нигде не хранится.
+// Passwords in the file are always encrypted with AES-256-GCM.
+// The 32-byte key comes from one of two places:
+//   - no master password: a random key stored in a separate file in Application Support;
+//   - master password: derived from it with Argon2id and never stored.
 
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto'
 import { hashRaw, Algorithm } from '@node-rs/argon2'
@@ -12,17 +12,17 @@ import type { Secret } from '@shared/model'
 export const KEY_LEN = 32
 const IV_LEN = 12
 
-/** Параметры Argon2id. Хранятся вместе с солью, чтобы файл открылся и после смены параметров. */
+/** Argon2id parameters, stored with the salt so the file still opens if defaults change. */
 export interface KdfParams {
   memoryCost: number
   timeCost: number
   parallelism: number
-  /** base64 соли. */
+  /** base64 salt. */
   salt: string
 }
 
 export const DEFAULT_KDF: Omit<KdfParams, 'salt'> = {
-  memoryCost: 19456, // 19 MiB (OWASP-рекомендация для Argon2id)
+  memoryCost: 19456, // 19 MiB (OWASP recommendation for Argon2id)
   timeCost: 2,
   parallelism: 1
 }
@@ -35,7 +35,7 @@ export function newKey(): Buffer {
   return randomBytes(KEY_LEN)
 }
 
-/** Вывести ключ из мастер-пароля. */
+/** Derive the key from the master password. */
 export async function deriveKey(password: string, params: KdfParams): Promise<Buffer> {
   const out = await hashRaw(Buffer.from(password, 'utf8'), {
     algorithm: Algorithm.Argon2id,
@@ -69,9 +69,9 @@ export function decryptSecret(secret: Secret, key: Buffer): string {
 }
 
 /**
- * Проверка ключа при открытии файла: расшифровка «пробы».
- * В файл кладётся sentinel = encryptSecret(SENTINEL_TEXT, key); если он
- * расшифровывается в SENTINEL_TEXT, ключ (или мастер-пароль) верный.
+ * Key check when opening the file: decrypt a sentinel.
+ * The file stores sentinel = encryptSecret(SENTINEL_TEXT, key); if it decrypts
+ * to SENTINEL_TEXT, the key (or master password) is correct.
  */
 export const SENTINEL_TEXT = 'orkestro-vault-ok'
 

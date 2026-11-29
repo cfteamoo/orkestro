@@ -1,4 +1,4 @@
-// Операции над деревом папок и подключений. Чистые функции: принимают массив узлов, возвращают новый.
+// Folder/connection tree operations. Pure functions: take a node array, return a new one.
 
 import type { TreeNode, NodeKind, SortMode } from './model'
 
@@ -16,7 +16,7 @@ export function childrenOf(nodes: TreeNode[], parentId: string | null, sort: Sor
   return list.sort((a, b) => a.order - b.order || collator.compare(a.name, b.name))
 }
 
-/** Все потомки узла (без него самого). */
+/** All descendants of a node (not the node itself). */
 export function descendantIds(nodes: TreeNode[], id: string): Set<string> {
   const out = new Set<string>()
   const stack = [id]
@@ -45,8 +45,8 @@ export function nextOrder(nodes: TreeNode[], parentId: string | null): number {
 }
 
 /**
- * Переместить узел в папку newParentId перед узлом beforeId (или в конец, если null).
- * Папку нельзя положить внутрь неё самой или её потомков — тогда возвращается исходный массив.
+ * Move a node into folder newParentId before node beforeId (or to the end if null).
+ * A folder can't be moved into itself or its descendants — then the input array is returned.
  */
 export function moveNode(
   nodes: TreeNode[],
@@ -77,7 +77,7 @@ export function moveNode(
   })
 }
 
-/** Путь от корня до узла (включая его), для хлебных крошек и наследования. */
+/** Path from the root to the node (inclusive), for breadcrumbs and inheritance. */
 export function ancestry(nodes: TreeNode[], id: string): TreeNode[] {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const out: TreeNode[] = []
@@ -92,8 +92,8 @@ export function ancestry(nodes: TreeNode[], id: string): TreeNode[] {
 }
 
 /**
- * Наследование настройки: подключение → папки вверх по дереву → глобальное значение.
- * getter возвращает значение узла или 'default'/undefined, если не задано.
+ * Setting inheritance: connection → folders up the tree → global value.
+ * getter returns the node's value, or 'default'/undefined when not set.
  */
 export function resolveInherited<T>(
   nodes: TreeNode[],

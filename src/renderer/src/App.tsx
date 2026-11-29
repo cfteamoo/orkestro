@@ -65,7 +65,7 @@ export function App() {
     }
   }, [])
 
-  // Тихая проверка обновлений при запуске.
+  // Quiet update check on launch.
   const checkUpdates = useStore((s) => s.settings.checkUpdates)
   const [updateNote, setUpdateNote] = useState<{ latest: string; url: string } | null>(null)
   useEffect(() => {

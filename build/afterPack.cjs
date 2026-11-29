@@ -1,7 +1,7 @@
-// Ad-hoc подпись перед упаковкой в .dmg.
-// На Apple Silicon любой исполняемый код должен быть подписан (хотя бы ad-hoc «-»).
-// Подписываем библиотеки FreeRDP и RDP-helper, затем всё приложение целиком.
-// Apple Developer ID нет, поэтому Gatekeeper при первом запуске спросит «Всё равно открыть».
+// Ad-hoc signing before packaging the .dmg.
+// On Apple Silicon all executable code must be signed (at least ad-hoc, "-").
+// Sign the FreeRDP libraries and the RDP helper, then the whole app.
+// There is no Apple Developer ID, so Gatekeeper asks "Open Anyway" on first launch.
 const { execFileSync } = require('node:child_process')
 const path = require('node:path')
 const fs = require('node:fs')
@@ -17,7 +17,7 @@ exports.default = async function afterPack(context) {
 
   const rdpDir = path.join(app, 'Contents', 'Resources', 'rdp')
   const libsDir = path.join(rdpDir, 'libs')
-  // Все файлы библиотек, включая вложенные (libs/ossl-modules/legacy.dylib).
+  // All library files, including nested ones (libs/ossl-modules/legacy.dylib).
   const walk = (dir) => {
     for (const f of fs.readdirSync(dir)) {
       const p = path.join(dir, f)
