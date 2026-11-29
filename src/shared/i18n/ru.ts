@@ -555,6 +555,7 @@ export const ru: Strings = {
     pasteInFinder: 'Файлы в буфере обмена — вставьте в Finder (⌘V)',
     sent: (label) => `Отправлено на сервер: ${label}`,
     failed: 'Передача файлов не удалась',
+    imageFailed: 'Изображение не скопировано',
     items: (n) => `${n} ${plural(n, 'элемент', 'элемента', 'элементов')}`,
     filesCount: (n) => `${n} ${plural(n, 'файл', 'файла', 'файлов')}`,
     errors: {
@@ -566,7 +567,9 @@ export const ru: Strings = {
       'write-failed': 'Не удалось записать файл (нет места?)',
       'temp-folder': 'Не удалось создать временную папку',
       'not-downloaded': 'Файлы не скачались',
-      'clipboard-failed': 'Не удалось положить файлы в буфер'
+      'clipboard-failed': 'Не удалось положить файлы в буфер',
+      'image-too-large': 'Изображение больше 30 МБ',
+      'image-unreadable': 'Не удалось прочитать изображение'
     }
   },
 

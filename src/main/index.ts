@@ -20,6 +20,8 @@ import { connectSftp, connectFtp, type Backend } from './files/backends'
 import type { RemoteEntry } from '@shared/files'
 import { resolveGfx, resolvePerf, resolveRdp, helperOptions } from '@shared/rdp'
 import { ClipboardSync } from './rdp/clipboard'
+import { macClipboard } from './rdp/macclip'
+import { PasteboardWatch } from './rdp/pbwatch'
 import { loadLang, setLang, T } from './i18n'
 import { log } from './log'
 import { copySecret } from './secret'
@@ -181,7 +183,7 @@ function createWindow(): void {
       emit(IPC.rdpStatus, { sessionId, status, message })
       if (status === 'error') log.warn(`rdp ${sessionId.slice(0, 8)} error:\n${message ?? ''}`)
       else if (status !== 'connecting') log.info(`rdp ${sessionId.slice(0, 8)} ${status}`)
-      if (status === 'ready') clipSync?.sessionReady(sessionId)
+      if (status === 'ready') void clipSync?.sessionReady(sessionId)
       if (status === 'closed' || status === 'error') {
         clipSync?.sessionClosed(sessionId)
         void vpnCtl?.release(sessionId)
@@ -192,8 +194,10 @@ function createWindow(): void {
     cursor: (sessionId, c) => emit(IPC.rdpCursor, { sessionId, ...c }),
     files: (sessionId, list) => clipSync?.remoteFiles(sessionId, list),
     fileProgress: (sessionId, p) => clipSync?.progress(sessionId, p),
-    filesDone: (sessionId, dir) => clipSync?.downloaded(sessionId, dir),
-    filesError: (sessionId, message) => clipSync?.failed(sessionId, message)
+    filesDone: (sessionId, dir) => void clipSync?.downloaded(sessionId, dir),
+    filesError: (sessionId, message) => clipSync?.failed(sessionId, message),
+    image: (sessionId, format, data) => void clipSync?.remoteImage(sessionId, format, data),
+    imageRequest: (sessionId, format) => clipSync?.imageRequest(sessionId, format)
   })
   files = new FilesManager(
     {
@@ -209,9 +213,16 @@ function createWindow(): void {
     },
     join(app.getPath('temp'), 'Orkestro-files')
   )
-  clipSync = new ClipboardSync(rdp, (e) => emit(IPC.rdpFiles, e), join(app.getPath('temp'), 'Orkestro-clipboard'))
+  clipSync = new ClipboardSync(
+    rdp,
+    macClipboard,
+    (e) => emit(IPC.rdpFiles, e),
+    join(app.getPath('temp'), 'Orkestro-clipboard'),
+    process.platform === 'darwin' ? (onChange, onFail) => new PasteboardWatch(onChange, onFail) : null
+  )
 
   trackWindowState(win, winState)
+  win.on('focus', () => clipSync?.windowFocused())
   win.once('ready-to-show', () => win?.show())
   // Closing the window ends every session (and quits): ask first when connections are open.
   win.on('close', (e) => {

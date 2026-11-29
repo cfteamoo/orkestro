@@ -1,6 +1,6 @@
 {
   "name": "orkestro",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "description": "Orkestro — менеджер подключений для macOS",
   "author": "cfteamoo",
   "private": true,
@@ -33,7 +33,7 @@
     "@types/react-dom": "^19.0.0",
     "@types/ssh2": "^1.15.6",
     "@vitejs/plugin-react": "^4.3.4",
-    "electron": "^43.8.13",
+    "electron": "^45.5.0",
     "electron-builder": "^25.1.8",
     "electron-vite": "^3.0.0",
     "react": "^19.0.0",

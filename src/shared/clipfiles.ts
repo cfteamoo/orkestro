@@ -53,11 +53,7 @@ export function describeSet(s: Pick<FileSetSummary, 'files' | 'roots'>, L: Strin
   return L.files.filesCount(s.files)
 }
 
-// ---- macOS pasteboard: NSFilenamesPboardType is an XML plist with an array of paths ----
-
-function xmlEscape(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}
+// ---- macOS pasteboard ----
 
 function xmlUnescape(s: string): string {
   return s
@@ -70,17 +66,7 @@ function xmlUnescape(s: string): string {
     .replace(/&amp;/g, '&')
 }
 
-export function buildFilenamesPlist(paths: string[]): string {
-  return (
-    '<?xml version="1.0" encoding="UTF-8"?>\n' +
-    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n' +
-    '<plist version="1.0">\n<array>\n' +
-    paths.map((p) => `\t<string>${xmlEscape(p)}</string>\n`).join('') +
-    '</array>\n</plist>\n'
-  )
-}
-
-/** Paths from an NSFilenamesPboardType plist (empty when there are none). */
+/** Paths from an NSFilenamesPboardType plist (the older form of copied files; empty when there are none). */
 export function parseFilenamesPlist(xml: string): string[] {
   if (!xml.includes('<array')) return []
   const out: string[] = []
@@ -93,7 +79,7 @@ export function parseFilenamesPlist(xml: string): string[] {
   return out
 }
 
-/** file:///Users/a/b%20c.txt → /Users/a/b c.txt (public.file-url fallback). */
+/** file:///Users/a/b%20c.txt → /Users/a/b c.txt */
 export function fileUrlToPath(url: string): string | null {
   const u = url.trim().replace(/\0+$/, '')
   if (!u.startsWith('file://')) return null
@@ -103,6 +89,22 @@ export function fileUrlToPath(url: string): string | null {
   } catch {
     return null
   }
+}
+
+/** Copied files as a text/uri-list (one file:// URL per line), the form Finder pastes. */
+export function toUriList(paths: string[]): string {
+  return paths.map((p) => 'file://' + p.split('/').map(encodeURIComponent).join('/')).join('\r\n')
+}
+
+/** Paths from a text/uri-list; lines that are not file URLs are skipped. */
+export function parseUriList(text: string): string[] {
+  const out: string[] = []
+  for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith('#')) continue // comment line (RFC 2483)
+    const p = fileUrlToPath(line)
+    if (p) out.push(p)
+  }
+  return out
 }
 
 // ---- transfer speed ----

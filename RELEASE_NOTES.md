@@ -1,3 +1,16 @@
+## Orkestro 1.18 — images in the RDP clipboard, Electron 45
+
+RDP clipboard
+- **Images both ways**: a screenshot or picture copied on the Mac pastes on the server, and an
+  image copied on the server pastes on the Mac. Up to 30 MB. When a copy holds both text and a
+  picture (cells copied in Excel), the text is passed on.
+- The Mac clipboard is read only after something is copied, not every second.
+- Files copied in Finder are read and put on the clipboard the way Finder does it (file URLs).
+- Quick copies on the server no longer mix up text and images: each reply is matched to its request.
+
+Other
+- Electron 45 (Chromium 156, Node 24) with its new clipboard interface.
+
 ## Orkestro 1.17 — fixes, faster RDP, terminal, Electron 43
 
 Fixes

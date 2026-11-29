@@ -1,6 +1,6 @@
 // RDP session manager. Each session is a helper process (ork-rdp-helper, FreeRDP).
 // Frames, info, clipboard, cursor and file-transfer messages come from its protocol
-// output; input, resize requests, clipboard text and files go to its stdin.
+// output; input, resize requests, clipboard text, files and images go to its stdin.
 // See native/rdp-helper/helper.c and clipfiles.c.
 
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -47,6 +47,10 @@ export interface RdpOut {
   /** Server files were downloaded into this folder. */
   filesDone: (sessionId: string, dir: string) => void
   filesError: (sessionId: string, message: string) => void
+  /** An image copied on the server: PNG bytes or a Windows DIB. */
+  image: (sessionId: string, format: 'png' | 'dib', data: Buffer) => void
+  /** The server pastes the Mac image: answer with imageData(). */
+  imageRequest: (sessionId: string, format: 'png' | 'dib') => void
 }
 
 export interface RdpTile {
@@ -234,6 +238,12 @@ export class RdpManager {
         case 13:
           this.out.filesError(sessionId, p.toString('utf8'))
           break
+        case 15:
+          if (len >= 1) this.out.image(sessionId, p.readUInt8(0) === 1 ? 'dib' : 'png', p.subarray(1))
+          break
+        case 16:
+          if (len >= 1) this.out.imageRequest(sessionId, p.readUInt8(0) === 1 ? 'dib' : 'png')
+          break
         case 9: {
           const text = p.toString('utf8')
           if (text === 'connected') {
@@ -335,6 +345,16 @@ export class RdpManager {
 
   filesDismiss(sessionId: string): void {
     this.send(sessionId, msg(9, Buffer.alloc(0)))
+  }
+
+  /** The Mac clipboard holds an image: the helper offers it to the server (PNG and DIB). */
+  imageOffer(sessionId: string): void {
+    this.send(sessionId, msg(12, Buffer.alloc(0)))
+  }
+
+  /** Answer to an image request (null: the image could not be given). */
+  imageData(sessionId: string, data: Buffer | null): void {
+    this.send(sessionId, msg(13, data ?? Buffer.alloc(0)))
   }
 
   close(sessionId: string): void {

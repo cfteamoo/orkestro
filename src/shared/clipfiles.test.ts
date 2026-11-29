@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildFilenamesPlist,
   describeSet,
   fileUrlToPath,
   parseFileList,
   parseFilenamesPlist,
+  parseUriList,
+  toUriList,
   SpeedMeter,
   summarize
 } from './clipfiles'
@@ -58,18 +59,29 @@ describe('formatBytes', () => {
 })
 
 describe('NSFilenamesPboardType plist', () => {
-  it('round-trips paths with special characters', () => {
-    const paths = ['/Users/me/Отчёт & итоги <2026>.pdf', '/tmp/a b']
-    expect(parseFilenamesPlist(buildFilenamesPlist(paths))).toEqual(paths)
-  })
-
   it('reads a Finder plist and ignores non-path strings', () => {
     const xml =
       '<?xml version="1.0"?><plist version="1.0"><array><string>/Users/x/a.txt</string>' +
-      '<string>/Users/x/R&amp;D</string></array></plist>'
-    expect(parseFilenamesPlist(xml)).toEqual(['/Users/x/a.txt', '/Users/x/R&D'])
+      '<string>/Users/x/R&amp;D &lt;2026&gt;</string></array></plist>'
+    expect(parseFilenamesPlist(xml)).toEqual(['/Users/x/a.txt', '/Users/x/R&D <2026>'])
     expect(parseFilenamesPlist('')).toEqual([])
     expect(parseFilenamesPlist('<plist><string>hello</string></plist>')).toEqual([])
+  })
+})
+
+describe('text/uri-list', () => {
+  it('round-trips paths with spaces, Cyrillic and URL characters', () => {
+    const paths = ['/Users/me/Отчёт & итоги #2 (100%).pdf', '/tmp/a b?c;d', '/Volumes/Data/Папка']
+    const list = toUriList(paths)
+    expect(list.split('\r\n')).toHaveLength(3)
+    expect(list.startsWith('file:///Users/me/')).toBe(true)
+    expect(parseUriList(list)).toEqual(paths)
+  })
+
+  it('reads lists written by others: raw UTF-8, comments, LF line ends, non-file URLs', () => {
+    const text = '# comment\nfile:///Users/me/Документы/a%20b.txt\nhttps://example.com/x\nfile:///Users/me/Folder/\n'
+    expect(parseUriList(text)).toEqual(['/Users/me/Документы/a b.txt', '/Users/me/Folder'])
+    expect(parseUriList('')).toEqual([])
   })
 })
 

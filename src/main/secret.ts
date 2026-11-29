@@ -42,13 +42,15 @@ let clearTimer: NodeJS.Timeout | null = null
 export async function copySecret(text: string, onCleared?: () => void): Promise<void> {
   if (!(await writeConcealed(text))) {
     log.warn('concealed clipboard write failed, using a plain one')
-    clipboard.writeText(text)
+    await clipboard.writeText(text)
   }
   if (clearTimer) clearTimeout(clearTimer)
   clearTimer = setTimeout(() => {
     clearTimer = null
-    if (clipboard.readText() !== text) return // something else was copied since
-    clipboard.clear()
-    onCleared?.()
+    void clipboard.readText().then((now) => {
+      if (now !== text) return // something else was copied since
+      clipboard.clear()
+      onCleared?.()
+    })
   }, CLEAR_AFTER_MS)
 }

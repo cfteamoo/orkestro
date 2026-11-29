@@ -545,6 +545,7 @@ export const en = {
     pasteInFinder: 'Files are on the clipboard — paste in Finder (⌘V)',
     sent: (label: string) => `Sent to the server: ${label}`,
     failed: 'File transfer failed',
+    imageFailed: 'Image not copied',
     items: (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`,
     filesCount: (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`,
     errors: {
@@ -556,7 +557,9 @@ export const en = {
       'write-failed': 'Could not write the file (out of disk space?)',
       'temp-folder': 'Could not create a temporary folder',
       'not-downloaded': 'The files were not downloaded',
-      'clipboard-failed': 'Could not put the files on the clipboard'
+      'clipboard-failed': 'Could not put the files on the clipboard',
+      'image-too-large': 'The image is larger than 30 MB',
+      'image-unreadable': 'Could not read the image'
     } as Record<string, string>
   },
 

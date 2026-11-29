@@ -86,7 +86,7 @@ export function FileTransfer({ sessionId }: { sessionId: string }) {
       detail = fb(t.total)
     }
   } else {
-    title = L.files.failed
+    title = t.message.startsWith('image-') ? L.files.imageFailed : L.files.failed
     detail = L.files.errors[t.message] ?? t.message
   }
 

@@ -19,8 +19,10 @@
 //    10 FILES  : files copied on the server, lines "isDir\tsize\trelative/path"
 //    11 FPROGRESS: u8 direction (0 down, 1 up), u32 index, u32 count, u64 done, u64 total
 //    12 FDONE  : utf8 folder the files were downloaded to
-//    13 FERROR : error code ("server-changed", "write-failed", …)
+//    13 FERROR : error code ("server-changed", "write-failed", "image-too-large", …)
 //    14 FRAME  : (empty) end of a frame — the tiles since the last FRAME are drawn together
+//    15 IMAGE  : u8 format (0 PNG, 1 DIB), then the image copied on the server (up to 30 MB)
+//    16 IMGREQ : u8 format (0 PNG, 1 DIB) — the server pastes the Mac image; answered by IMGDATA
 //   parent → helper (stdin): [u8 type][u32 len][payload]
 //     1 MOUSE  : u16 flags (PTR_FLAGS_*), u16 x, u16 y
 //     2 KEY    : u16 flags (KBD_FLAGS_*), u16 scancode
@@ -33,6 +35,8 @@
 //     9 FDISMISS: forget the announced server files
 //    10 SYNC   : u32 lock-key flags (KBD_SYNC_*: Caps Lock, Num Lock …)
 //    11 XMOUSE : u16 flags (PTR_XFLAGS_*: back / forward buttons), u16 x, u16 y
+//    12 IMAGE  : (empty) the Mac clipboard holds an image — offered to the server as PNG and DIB
+//    13 IMGDATA: the image for the oldest unanswered IMGREQ, in the requested format (empty = none)
 //   Messages up to INBUF_MAX_MSG (32 MB) are accepted; larger ones are skipped whole (see inbuf.c).
 //
 // Arguments: host port user domain width height
@@ -51,6 +55,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 #include <freerdp/freerdp.h>
@@ -369,30 +374,84 @@ static void register_pointer(rdpContext* context) {
   graphics_register_pointer(context->graphics, &pointer);
 }
 
-// ---- clipboard (text, both directions) ----
+// ---- clipboard (text and images, both directions; files in clipfiles.c) ----
 
 static CliprdrClientContext* g_clip = NULL;
 static pthread_mutex_t g_clip_lock = PTHREAD_MUTEX_INITIALIZER;
 static char* g_local_text = NULL; // last text copied on the Mac (owned by g_clip_lock)
+static int g_local_image = 0;     // the Mac clipboard holds an image (data comes from the parent)
+static int g_image_waiting = 0;   // image requests passed to the parent and not answered yet
 static int g_clip_ready = 0;
 
-// Offer what the Mac clipboard holds: files (copied in Finder) or text.
+/** Format id Orkestro uses when it offers the Mac image as PNG (CF_DIB is offered as well). */
+#define CF_LOCAL_PNG_ID 0xC0F2
+/** Images larger than this are not copied (the parent's limit, MAX_IMAGE_BYTES). */
+#define MAX_IMAGE_BYTES (30u * 1024 * 1024)
+
+// Data requests we sent to the server, in order. The responses come in the same order but do
+// not say which format they carry; a server that copies twice quickly would otherwise get its
+// image read as text.
+enum { REQ_NONE, REQ_FILES, REQ_TEXT, REQ_PNG, REQ_DIB };
+#define REQ_MAX 8
+static int g_req[REQ_MAX];
+static int g_req_head = 0, g_req_n = 0; // under g_clip_lock
+
+static void req_push(int kind) {
+  pthread_mutex_lock(&g_clip_lock);
+  if (g_req_n < REQ_MAX) g_req[(g_req_head + g_req_n++) % REQ_MAX] = kind;
+  pthread_mutex_unlock(&g_clip_lock);
+}
+
+static int req_pop(void) {
+  pthread_mutex_lock(&g_clip_lock);
+  int kind = REQ_NONE;
+  if (g_req_n) {
+    kind = g_req[g_req_head];
+    g_req_head = (g_req_head + 1) % REQ_MAX;
+    g_req_n--;
+  }
+  pthread_mutex_unlock(&g_clip_lock);
+  return kind;
+}
+
+static UINT clip_request(CliprdrClientContext* clip, UINT32 formatId, int kind) {
+  CLIPRDR_FORMAT_DATA_REQUEST req;
+  memset(&req, 0, sizeof(req));
+  req.common.msgType = CB_FORMAT_DATA_REQUEST;
+  req.requestedFormatId = formatId;
+  req_push(kind);
+  UINT rc = clip->ClientFormatDataRequest(clip, &req);
+  if (rc != CHANNEL_RC_OK) { // not sent: no response will come
+    pthread_mutex_lock(&g_clip_lock);
+    if (g_req_n) g_req_n--;
+    pthread_mutex_unlock(&g_clip_lock);
+  }
+  return rc;
+}
+
+// Offer what the Mac clipboard holds: files (copied in Finder), an image (PNG and DIB) or text.
 static UINT clip_send_format_list(CliprdrClientContext* clip) {
   char fgdName[] = "FileGroupDescriptorW";
+  char pngName[] = "PNG";
   CLIPRDR_FORMAT text = {.formatId = CF_UNICODETEXT, .formatName = NULL};
   CLIPRDR_FORMAT files = {.formatId = CF_LOCAL_FGD_ID, .formatName = fgdName};
+  CLIPRDR_FORMAT image[2] = {{.formatId = CF_LOCAL_PNG_ID, .formatName = pngName}, {.formatId = CF_DIB, .formatName = NULL}};
   CLIPRDR_FORMAT_LIST list;
   memset(&list, 0, sizeof(list));
   list.common.msgType = CB_FORMAT_LIST;
+  pthread_mutex_lock(&g_clip_lock);
+  int have_text = g_local_text != NULL;
+  int have_image = g_local_image;
+  pthread_mutex_unlock(&g_clip_lock);
   if (cf_has_local_files()) {
     list.numFormats = 1;
     list.formats = &files;
+  } else if (have_image) {
+    list.numFormats = 2;
+    list.formats = image;
   } else {
-    pthread_mutex_lock(&g_clip_lock);
-    int have = g_local_text != NULL;
-    pthread_mutex_unlock(&g_clip_lock);
-    list.numFormats = have ? 1 : 0;
-    list.formats = have ? &text : NULL;
+    list.numFormats = have_text ? 1 : 0;
+    list.formats = have_text ? &text : NULL;
   }
   return clip->ClientFormatList(clip, &list);
 }
@@ -424,6 +483,9 @@ static UINT clip_server_caps(CliprdrClientContext* clip, const CLIPRDR_CAPABILIT
   return CHANNEL_RC_OK;
 }
 
+// The server copied: fetch files, else text, else an image (PNG when the app put one there, as
+// Office and browsers do, else the DIB Windows always has). Text wins over an image: a table
+// copied in Excel comes with a picture of the cells, but the text is what is wanted.
 static UINT clip_server_format_list(CliprdrClientContext* clip, const CLIPRDR_FORMAT_LIST* list) {
   CLIPRDR_FORMAT_LIST_RESPONSE resp;
   memset(&resp, 0, sizeof(resp));
@@ -431,17 +493,21 @@ static UINT clip_server_format_list(CliprdrClientContext* clip, const CLIPRDR_FO
   resp.common.msgFlags = CB_RESPONSE_OK;
   UINT rc = clip->ClientFormatListResponse(clip, &resp);
   if (rc != CHANNEL_RC_OK) return rc;
-  // Files take priority over text (Windows offers both when files are copied).
-  if (cf_on_server_format_list(clip, list)) return CHANNEL_RC_OK;
-  for (UINT32 i = 0; i < list->numFormats; i++) {
-    if (list->formats[i].formatId == CF_UNICODETEXT) {
-      CLIPRDR_FORMAT_DATA_REQUEST req;
-      memset(&req, 0, sizeof(req));
-      req.common.msgType = CB_FORMAT_DATA_REQUEST;
-      req.requestedFormatId = CF_UNICODETEXT;
-      return clip->ClientFormatDataRequest(clip, &req);
-    }
+  if (cf_on_server_format_list(clip, list)) {
+    req_push(REQ_FILES); // its response can only arrive after this callback returns
+    return CHANNEL_RC_OK;
   }
+  BOOL text = FALSE, dib = FALSE;
+  UINT32 png = 0;
+  for (UINT32 i = 0; i < list->numFormats; i++) {
+    const CLIPRDR_FORMAT* f = &list->formats[i];
+    if (f->formatId == CF_UNICODETEXT) text = TRUE;
+    else if (f->formatId == CF_DIB) dib = TRUE;
+    else if (f->formatName && (!strcmp(f->formatName, "PNG") || !strcasecmp(f->formatName, "image/png"))) png = f->formatId;
+  }
+  if (text) return clip_request(clip, CF_UNICODETEXT, REQ_TEXT);
+  if (png) return clip_request(clip, png, REQ_PNG);
+  if (dib) return clip_request(clip, CF_DIB, REQ_DIB);
   return CHANNEL_RC_OK;
 }
 
@@ -451,12 +517,37 @@ static UINT clip_server_format_list_response(CliprdrClientContext* clip, const C
   return CHANNEL_RC_OK;
 }
 
-// The server pastes: answer with the Mac text in UTF-16LE.
-static UINT clip_server_data_request(CliprdrClientContext* clip, const CLIPRDR_FORMAT_DATA_REQUEST* req) {
-  if (cf_on_data_request(clip, req)) return CHANNEL_RC_OK;
+static void clip_respond(CliprdrClientContext* clip, const BYTE* data, UINT32 len) {
   CLIPRDR_FORMAT_DATA_RESPONSE resp;
   memset(&resp, 0, sizeof(resp));
   resp.common.msgType = CB_FORMAT_DATA_RESPONSE;
+  if (data && len) {
+    resp.common.msgFlags = CB_RESPONSE_OK;
+    resp.common.dataLen = len;
+    resp.requestedFormatData = data;
+  } else {
+    resp.common.msgFlags = CB_RESPONSE_FAIL;
+  }
+  (void)clip->ClientFormatDataResponse(clip, &resp);
+}
+
+// The server pastes: answer with the Mac text in UTF-16LE, or ask the parent for the image
+// (answered later, in order, by an IMGDATA message).
+static UINT clip_server_data_request(CliprdrClientContext* clip, const CLIPRDR_FORMAT_DATA_REQUEST* req) {
+  if (cf_on_data_request(clip, req)) return CHANNEL_RC_OK;
+  if (req->requestedFormatId == CF_LOCAL_PNG_ID || req->requestedFormatId == CF_DIB) {
+    pthread_mutex_lock(&g_clip_lock);
+    int have = g_local_image;
+    if (have) g_image_waiting++;
+    pthread_mutex_unlock(&g_clip_lock);
+    if (!have) {
+      clip_respond(clip, NULL, 0);
+      return CHANNEL_RC_OK;
+    }
+    uint8_t format = req->requestedFormatId == CF_DIB ? 1 : 0;
+    send_msg(16, &format, 1);
+    return CHANNEL_RC_OK;
+  }
   WCHAR* wide = NULL;
   size_t wlen = 0;
   if (req->requestedFormatId == CF_UNICODETEXT) {
@@ -464,24 +555,52 @@ static UINT clip_server_data_request(CliprdrClientContext* clip, const CLIPRDR_F
     if (g_local_text) wide = ConvertUtf8ToWCharAlloc(g_local_text, &wlen);
     pthread_mutex_unlock(&g_clip_lock);
   }
-  if (wide) {
-    resp.common.msgFlags = CB_RESPONSE_OK;
-    resp.common.dataLen = (UINT32)((wlen + 1) * sizeof(WCHAR));
-    resp.requestedFormatData = (const BYTE*)wide;
-  } else {
-    resp.common.msgFlags = CB_RESPONSE_FAIL;
-  }
-  UINT rc = clip->ClientFormatDataResponse(clip, &resp);
+  clip_respond(clip, (const BYTE*)wide, wide ? (UINT32)((wlen + 1) * sizeof(WCHAR)) : 0);
   free(wide);
-  return rc;
+  return CHANNEL_RC_OK;
 }
 
-// The server copied: forward the text to the Mac.
+/** The parent's answer to an image request (empty: no image). */
+static void clip_image_data(const uint8_t* p, uint32_t len) {
+  pthread_mutex_lock(&g_clip_lock);
+  int waiting = g_image_waiting;
+  if (waiting) g_image_waiting--;
+  CliprdrClientContext* clip = g_clip_ready ? g_clip : NULL;
+  pthread_mutex_unlock(&g_clip_lock);
+  if (waiting && clip) clip_respond(clip, p, len);
+}
+
+/** Header + data as one message, without copying the data. */
+static void send_msg2(uint8_t type, const void* head, uint32_t hlen, const void* data, uint32_t dlen) {
+  uint8_t hdr[5];
+  hdr[0] = type;
+  put_be32(hdr + 1, hlen + dlen);
+  pthread_mutex_lock(&g_out_lock);
+  if (write_all(hdr, 5) == 0 && write_all(head, hlen) == 0 && dlen) write_all(data, dlen);
+  pthread_mutex_unlock(&g_out_lock);
+}
+
+// The server copied: forward the text or the image to the Mac.
 static UINT clip_server_data_response(CliprdrClientContext* clip, const CLIPRDR_FORMAT_DATA_RESPONSE* resp) {
   (void)clip;
-  if (cf_on_data_response(resp)) return CHANNEL_RC_OK;
-  if (resp->common.msgFlags != CB_RESPONSE_OK || !resp->requestedFormatData || resp->common.dataLen < 2)
+  int kind = req_pop();
+  if (kind == REQ_FILES || kind == REQ_NONE) {
+    if (cf_on_data_response(resp) || kind == REQ_FILES) return CHANNEL_RC_OK; // a stale file list is dropped
+    kind = REQ_TEXT;
+  }
+  BOOL ok = resp->common.msgFlags == CB_RESPONSE_OK && resp->requestedFormatData;
+  if (kind == REQ_PNG || kind == REQ_DIB) {
+    if (!ok || !resp->common.dataLen) return CHANNEL_RC_OK;
+    if (resp->common.dataLen > MAX_IMAGE_BYTES) {
+      const char* e = "image-too-large";
+      send_msg(13, e, (uint32_t)strlen(e));
+      return CHANNEL_RC_OK;
+    }
+    uint8_t format = kind == REQ_DIB ? 1 : 0;
+    send_msg2(15, &format, 1, resp->requestedFormatData, resp->common.dataLen);
     return CHANNEL_RC_OK;
+  }
+  if (!ok || resp->common.dataLen < 2) return CHANNEL_RC_OK;
   size_t outlen = 0;
   char* utf8 = ConvertWCharNToUtf8Alloc((const WCHAR*)resp->requestedFormatData, resp->common.dataLen / sizeof(WCHAR),
                                         &outlen);
@@ -493,6 +612,10 @@ static UINT clip_server_data_response(CliprdrClientContext* clip, const CLIPRDR_
 }
 
 static void clip_init(CliprdrClientContext* clip) {
+  pthread_mutex_lock(&g_clip_lock);
+  g_req_head = g_req_n = 0;
+  g_image_waiting = 0;
+  pthread_mutex_unlock(&g_clip_lock);
   g_clip = clip;
   clip->MonitorReady = clip_monitor_ready;
   clip->ServerCapabilities = clip_server_caps;
@@ -506,7 +629,7 @@ static void clip_init(CliprdrClientContext* clip) {
 
 // Empty text = the Mac clipboard was cleared (e.g. a copied password expired): offer nothing.
 static void clip_set_local_text(const char* text, size_t len) {
-  cf_clear_local_files(); // text replaces files on the Mac clipboard
+  cf_clear_local_files(); // text replaces files and images on the Mac clipboard
   pthread_mutex_lock(&g_clip_lock);
   free(g_local_text);
   g_local_text = len ? (char*)malloc(len + 1) : NULL;
@@ -514,6 +637,18 @@ static void clip_set_local_text(const char* text, size_t len) {
     memcpy(g_local_text, text, len);
     g_local_text[len] = 0;
   }
+  g_local_image = 0;
+  pthread_mutex_unlock(&g_clip_lock);
+  if (g_clip && g_clip_ready) clip_send_format_list(g_clip);
+}
+
+/** The Mac clipboard holds an image now (it replaces text and files). */
+static void clip_set_local_image(void) {
+  cf_clear_local_files();
+  pthread_mutex_lock(&g_clip_lock);
+  free(g_local_text);
+  g_local_text = NULL;
+  g_local_image = 1;
   pthread_mutex_unlock(&g_clip_lock);
   if (g_clip && g_clip_ready) clip_send_format_list(g_clip);
 }
@@ -605,8 +740,11 @@ static void on_channel_disconnected(void* ctx, const ChannelDisconnectedEventArg
     gdi_graphics_pipeline_uninit(context->gdi, (RdpgfxClientContext*)e->pInterface);
     g_gfx_active = 0;
   } else if (strcmp(e->name, CLIPRDR_SVC_CHANNEL_NAME) == 0) {
+    pthread_mutex_lock(&g_clip_lock);
     g_clip = NULL;
     g_clip_ready = 0;
+    g_image_waiting = 0;
+    pthread_mutex_unlock(&g_clip_lock);
   } else if (strcmp(e->name, DISP_DVC_CHANNEL_NAME) == 0) {
     pthread_mutex_lock(&g_disp_lock);
     g_disp = NULL;
@@ -772,6 +910,7 @@ static void handle_msg(uint8_t type, const uint8_t* p, uint32_t len, void* ctx) 
           pthread_mutex_lock(&g_clip_lock);
           free(g_local_text);
           g_local_text = NULL;
+          g_local_image = 0;
           pthread_mutex_unlock(&g_clip_lock);
           if (g_clip && g_clip_ready) clip_send_format_list(g_clip);
         }
@@ -787,6 +926,12 @@ static void handle_msg(uint8_t type, const uint8_t* p, uint32_t len, void* ctx) 
         break;
       case 11: // XMOUSE: back / forward buttons
         if (len >= 6) freerdp_input_send_extended_mouse_event(input, rd_be16(p), rd_be16(p + 2), rd_be16(p + 4));
+        break;
+      case 12: // IMAGE: the Mac clipboard holds an image
+        clip_set_local_image();
+        break;
+      case 13: // IMGDATA: the image the server asked for (empty: none)
+        clip_image_data(p, len);
         break;
       default:
         break;

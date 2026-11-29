@@ -81,13 +81,25 @@ Kept up to date for the owner and for future sessions.
   log.ts. Renderer: Caps Lock sync, DPR watcher, pointer capture, input by characters, terminal
   settings/search/links/WebGL, SSH bar after disconnect, friendly errors (shared/errors.ts).
   CI: FreeRDP version guard (native/rdp-helper/FREERDP_VERSION), release notes = latest section.
+- **1.18 — clipboard images, Electron 45.** Electron 44+ asynchronous clipboard (W3C ClipboardItem)
+  in `rdp/macclip.ts`: files as text/uri-list (NSFilenamesPboardType plist as a fallback), images as
+  image/png. `rdp/pbwatch.ts`: an osascript (JXA) loop reads NSPasteboard.changeCount 4× a second, so
+  the clipboard is read only after a copy; polling once a second when the watcher can't run or misses
+  Orkestro's own write; another check when the window comes to the front. Images: the helper fetches
+  the server's "PNG" format, else CF_DIB, only when there is no text; data requests go in a queue
+  (responses carry no format id); the Mac image is offered as "PNG" (id 0xC0F2) and CF_DIB and asked
+  from main per request (IMGREQ/IMGDATA, answered in order). `rdp/image.ts`: DIB → pixels (1–32 bpp,
+  bit fields, V5 alpha) → PNG (own encoder, zlib off the main thread); Mac PNG → nativeImage →
+  24-bit DIB over white. 30 MB limit, errors in the transfer card. When polling, two images in a row
+  with the same pasteboard types can't be told apart (the second is not offered).
 
 ## Waiting for the owner
 
 - **.rdm files exported with a password** (Devolutions Crypto container): detected and explained,
   not imported. Exports without a password work with passwords.
-- **Testing 1.17 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
-  could only be compiled and unit-tested here, not run against a server.
+- **Testing 1.18 on real servers**: clipboard images and files, the clipboard watcher, High DPI,
+  H.264/RemoteFX, cursor, resize and VPN could only be compiled and unit-tested here, not run against
+  a server or on a Mac.
 - **RDP local devices (later)**: smart card / e-signature token redirection (default off, global and per
   connection); COM ports only if FreeRDP on macOS supports them.
 - **Local terminal** (node-pty, native; builds on macOS).
