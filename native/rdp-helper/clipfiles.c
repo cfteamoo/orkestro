@@ -13,6 +13,7 @@
 //      pulls file contents (size / ranges) while pasting, which we read from disk.
 //
 // Parent messages (see proto.h): 10 FILES, 11 FPROGRESS, 12 FDONE, 13 FERROR.
+// FERROR carries an error code ("write-failed"…); the app shows it in the chosen language.
 
 #include "clipfiles.h"
 #include "proto.h"
@@ -135,7 +136,7 @@ BOOL cf_on_server_format_list(CliprdrClientContext* clip, const CLIPRDR_FORMAT_L
   // The server's clipboard changed: whatever was being downloaded is stale.
   if (g_downloading) {
     abort_download_locked();
-    send_error("Буфер обмена на сервере изменился — загрузка остановлена");
+    send_error("server-changed");
   }
   free_remote_locked();
   g_fgd_pending = id != 0;
@@ -163,7 +164,7 @@ BOOL cf_on_data_response(const CLIPRDR_FORMAT_DATA_RESPONSE* resp) {
   if (resp->common.msgFlags != CB_RESPONSE_OK || !resp->requestedFormatData ||
       cliprdr_parse_file_list(resp->requestedFormatData, resp->common.dataLen, &arr, &count) != CHANNEL_RC_OK) {
     pthread_mutex_unlock(&g_lock);
-    send_error("Не удалось прочитать список файлов с сервера");
+    send_error("list-unreadable");
     return TRUE;
   }
 
@@ -203,7 +204,7 @@ static void request_contents(CliprdrClientContext* clip, UINT32 stream, UINT32 i
   req.nPositionLow = (UINT32)(pos & 0xFFFFFFFFu);
   req.nPositionHigh = (UINT32)(pos >> 32);
   req.cbRequested = sizeOnly ? 8 : cb;
-  if (clip->ClientFileContentsRequest(clip, &req) != CHANNEL_RC_OK) send_error("Не удалось запросить файл у сервера");
+  if (clip->ClientFileContentsRequest(clip, &req) != CHANNEL_RC_OK) send_error("request-failed");
 }
 
 typedef struct {
@@ -229,7 +230,7 @@ static NextStep advance_locked(void) {
     g_dl_fp = fopen(path, "wb");
     if (!g_dl_fp) {
       abort_download_locked();
-      send_error("Не удалось создать файл во временной папке");
+      send_error("create-failed");
       return step;
     }
     g_dl_pos = 0;
@@ -301,7 +302,7 @@ UINT cf_on_file_contents_response(CliprdrClientContext* clip, const CLIPRDR_FILE
   if (resp->common.msgFlags != CB_RESPONSE_OK) {
     abort_download_locked();
     pthread_mutex_unlock(&g_lock);
-    send_error("Сервер не отдал файл");
+    send_error("server-refused");
     return CHANNEL_RC_OK;
   }
   RemoteEntry* e = &g_rem[g_dl_i];
@@ -332,7 +333,7 @@ UINT cf_on_file_contents_response(CliprdrClientContext* clip, const CLIPRDR_FILE
     if (n && resp->requestedData && fwrite(resp->requestedData, 1, n, g_dl_fp) != n) {
       abort_download_locked();
       pthread_mutex_unlock(&g_lock);
-      send_error("Не удалось записать файл (нет места?)");
+      send_error("write-failed");
       return CHANNEL_RC_OK;
     }
     g_dl_pos += n;

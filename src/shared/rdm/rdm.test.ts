@@ -50,14 +50,14 @@ const encodeRdm = (s: string) => `PLAIN:${s}`
 const encryptPlain = (s: string): Secret => ({ ct: s, iv: '', tag: '' })
 const decryptVault = (sec: Secret) => sec.ct
 
-describe('разбор .rdm', () => {
+describe('.rdm parsing', () => {
   const parsed = parseRdm(SAMPLE)
 
-  it('находит папки, RDP и SSH', () => {
+  it('finds folders, RDP and SSH', () => {
     expect(parsed.connections.map((c) => c.kind)).toEqual(['folder', 'rdp', 'ssh'])
   })
 
-  it('делит адрес и порт', () => {
+  it('splits address and port', () => {
     const rdp = parsed.connections.find((c) => c.kind === 'rdp')!
     expect(rdp.host).toBe('10.0.0.5')
     expect(rdp.port).toBe(3390)
@@ -65,7 +65,7 @@ describe('разбор .rdm', () => {
     expect(rdp.safePassword).toBe('PLAIN:secret-rdp')
   })
 
-  it('путь родителя у подключения и у папки', () => {
+  it('parent path for a connection and a folder', () => {
     const folder = parsed.connections.find((c) => c.kind === 'folder')!
     expect(folder.parentPath).toEqual(['Office']) // the Servers folder itself is inside Office
     const ssh = parsed.connections.find((c) => c.kind === 'ssh')!
@@ -73,8 +73,8 @@ describe('разбор .rdm', () => {
   })
 })
 
-describe('сборка дерева', () => {
-  it('создаёт папки из путей и переносит пароли', () => {
+describe('tree building', () => {
+  it('creates folders from paths and moves passwords', () => {
     const parsed = parseRdm(SAMPLE)
     const r = buildNodes(parsed, { decodeRdm, encryptPlain })
     expect(r.folders).toBe(2) // Office + Office\Servers
@@ -91,7 +91,7 @@ describe('сборка дерева', () => {
     expect(dc.password!.ct).toBe('secret-rdp') // decoded and "encrypted" into the vault
   })
 
-  it('нерасшифрованный пароль считается, но не роняет импорт', () => {
+  it('an undecodable password is counted and does not break the import', () => {
     const parsed = parseRdm(SAMPLE.replace('PLAIN:secret-rdp', 'GARBAGE'))
     const r = buildNodes(parsed, { decodeRdm, encryptPlain })
     expect(r.passwordsFailed).toBe(1)
@@ -101,8 +101,8 @@ describe('сборка дерева', () => {
   })
 })
 
-describe('обратный экспорт', () => {
-  it('структура и пароли переживают круг импорт → экспорт → импорт', () => {
+describe('export back', () => {
+  it('structure and passwords survive import → export → import', () => {
     const r = buildNodes(parseRdm(SAMPLE), { decodeRdm, encryptPlain })
     const xml = exportRdm(r.nodes, { decryptVault, encodeRdm, databaseId: 'db-123' })
     const again = buildNodes(parseRdm(xml), { decodeRdm, encryptPlain })
@@ -118,7 +118,7 @@ describe('обратный экспорт', () => {
     expect(gw.password!.ct).toBe('secret-ssh')
   })
 
-  it('сохраняет чужие поля (OptimizeForRetinaDisplays)', () => {
+  it('keeps foreign fields (OptimizeForRetinaDisplays)', () => {
     const r = buildNodes(parseRdm(SAMPLE), { decodeRdm, encryptPlain })
     const xml = exportRdm(r.nodes, { decryptVault, encodeRdm, databaseId: 'db-123' })
     expect(xml).toContain('OptimizeForRetinaDisplays')

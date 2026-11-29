@@ -5,6 +5,7 @@ import { useStore } from '../store'
 import { NodeIcon, ChevronIcon } from '../icons'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
 import { useIconColor } from '../theme'
+import { tr, useT } from '../i18n'
 
 interface Row {
   node: TreeNode
@@ -26,10 +27,11 @@ function flatten(nodes: TreeNode[], sort: 'az' | 'manual'): Row[] {
 }
 
 export function confirmDelete(node: TreeNode, nodes: TreeNode[]): boolean {
+  const L = tr()
   const inside = node.kind === 'folder' ? descendantIds(nodes, node.id).size : 0
-  const what = node.kind === 'folder' ? `папку «${node.name}»` : `подключение «${node.name || 'без имени'}»`
-  const extra = inside ? `\n\nВнутри ещё ${inside} элемент(ов) — они тоже удалятся.` : ''
-  return window.confirm(`Удалить ${what}?${extra}`)
+  const question =
+    node.kind === 'folder' ? L.tree.confirmDeleteFolder(node.name) : L.tree.confirmDeleteConnection(node.name || L.common.unnamed)
+  return window.confirm(question + (inside ? L.tree.deleteInside(inside) : ''))
 }
 
 export function Tree() {
@@ -40,6 +42,7 @@ export function Tree() {
   const { select, setRenaming, rename, toggleFolder, openEditor, move, remove, addFolder, addConnection, openOrFocusSsh, openAnotherSsh, openRdp } =
     useStore.getState()
   const iconColor = useIconColor()
+  const L = useT()
   const tabs = useStore((s) => s.tabs)
   const liveIds = useMemo(() => {
     const set = new Set<string>()
@@ -144,12 +147,12 @@ export function Tree() {
 
   function menuItems(node: TreeNode | null): MenuEntry[] {
     const create: MenuEntry[] = [
-      { label: 'New RDP Connection', shortcut: '⌘N', onClick: () => addConnection('rdp') },
-      { label: 'New SSH Connection', shortcut: '⌥⌘N', onClick: () => addConnection('ssh') },
-      { label: 'New Folder', shortcut: '⇧⌘N', onClick: () => addFolder() }
+      { label: L.menu.newRdp, shortcut: '⌘N', onClick: () => addConnection('rdp') },
+      { label: L.menu.newSsh, shortcut: '⌥⌘N', onClick: () => addConnection('ssh') },
+      { label: L.menu.newFolder, shortcut: '⇧⌘N', onClick: () => addFolder() }
     ]
     const del: MenuEntry = {
-      label: 'Delete',
+      label: L.tree.delete,
       shortcut: '⌘⌫',
       danger: true,
       onClick: () => confirmDelete(node!, nodes) && remove(node!.id)
@@ -159,9 +162,9 @@ export function Tree() {
     // Folder: properties, rename, create inside, delete.
     if (node.kind === 'folder') {
       return [
-        { label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) },
+        { label: L.tree.properties, shortcut: '⌘O', onClick: () => openEditor(node.id) },
         'separator',
-        { label: 'Rename', shortcut: '↩', onClick: () => setRenaming(node.id) },
+        { label: L.tree.rename, shortcut: '↩', onClick: () => setRenaming(node.id) },
         'separator',
         ...create,
         'separator',
@@ -173,17 +176,17 @@ export function Tree() {
     return [
       ...(node.kind === 'ssh'
         ? ([
-            { label: 'Open', onClick: () => openOrFocusSsh(node.id) },
-            { label: 'Open Another Session', onClick: () => openAnotherSsh(node.id) }
+            { label: L.tree.open, onClick: () => openOrFocusSsh(node.id) },
+            { label: L.tree.openAnother, onClick: () => openAnotherSsh(node.id) }
           ] as MenuEntry[])
-        : ([{ label: 'Open', onClick: () => openRdp(node.id) }] as MenuEntry[])),
-      { label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) },
+        : ([{ label: L.tree.open, onClick: () => openRdp(node.id) }] as MenuEntry[])),
+      { label: L.tree.properties, shortcut: '⌘O', onClick: () => openEditor(node.id) },
       'separator',
-      { label: 'Copy Username', onClick: () => st.copyUsername(node.id) },
-      { label: 'Copy Password', disabled: !node.password, onClick: () => void st.copyPassword(node.id) },
+      { label: L.tree.copyUsername, disabled: !node.username, onClick: () => st.copyUsername(node.id) },
+      { label: L.tree.copyPassword, disabled: !node.password, onClick: () => void st.copyPassword(node.id) },
       'separator',
-      { label: 'Rename', shortcut: '↩', onClick: () => setRenaming(node.id) },
-      { label: 'Duplicate', shortcut: '⌘D', onClick: () => st.duplicate(node.id) },
+      { label: L.tree.rename, shortcut: '↩', onClick: () => setRenaming(node.id) },
+      { label: L.tree.duplicate, shortcut: '⌘D', onClick: () => st.duplicate(node.id) },
       'separator',
       del
     ]
@@ -220,11 +223,9 @@ export function Tree() {
     >
       {rows.length === 0 && (
         <div className="px-2 pt-6 text-center" style={{ color: 'var(--text-2)' }}>
-          Пока пусто.
-          <br />
-          ⌘N — новое RDP-подключение,
-          <br />
-          ⇧⌘N — новая папка.
+          {L.tree.empty.map((line, i) => (
+            <div key={i}>{line}</div>
+          ))}
         </div>
       )}
       {rows.map(({ node, depth }) => {
@@ -326,14 +327,14 @@ export function Tree() {
                 className="min-w-0 flex-1 truncate"
                 style={{ fontWeight: liveIds.has(node.id) ? 600 : undefined }}
               >
-                {node.name || 'Без имени'}
+                {node.name || L.common.unnamed}
               </span>
             )}
             {liveIds.has(node.id) && (
               <span
                 className="ml-1 h-[7px] w-[7px] shrink-0 rounded-full"
                 style={{ background: 'var(--live)' }}
-                title="Подключено"
+                title={L.tree.connected}
               />
             )}
           </div>

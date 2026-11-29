@@ -1,6 +1,8 @@
 // Orkestro data model, shared by main and renderer.
 // Stored in ~/Documents/Orkestro/Connections.orkestro (JSON).
 
+import type { Lang } from './i18n'
+
 export type NodeKind = 'folder' | 'rdp' | 'ssh'
 
 /** Inheritable setting value: 'default' takes it from the parent (folder → global). */
@@ -125,6 +127,8 @@ export const SIDEBAR_MIN = 220
 export const SIDEBAR_MAX = 520
 
 export interface Settings {
+  /** Interface language. */
+  language: Lang
   theme: Theme
   /** Icon color in the list: palette index; -1 = macOS system accent. */
   iconColor: number
@@ -163,6 +167,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  language: 'en',
   theme: 'system',
   iconColor: -1,
   iconWeight: 'regular',

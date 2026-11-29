@@ -16,6 +16,7 @@ import {
   KEY_LEN
 } from './crypto'
 import { parseVaultFile, serializeVaultFile, type VaultFile } from './format'
+import { T } from '../i18n'
 
 export interface VaultPaths {
   /** ~/Documents/Orkestro/Connections.orkestro */
@@ -34,7 +35,7 @@ export const BACKUPS_KEPT = 5
 
 export class WrongPasswordError extends Error {
   constructor() {
-    super('неверный мастер-пароль')
+    super(T().vault.wrongMaster)
   }
 }
 
@@ -97,7 +98,7 @@ export class VaultStore {
       const key = await this.readKeyFile()
       if (!key || !checkKey(this.file.sentinel, key)) {
         throw new Error(
-          'не найден ключ шифрования для этого файла. Если файл перенесён с другого Mac, включите на старом Mac мастер-пароль и перенесите файл снова.'
+          T().vault.noKey
         )
       }
       this.key = key
@@ -106,7 +107,7 @@ export class VaultStore {
   }
 
   async unlock(password: string): Promise<void> {
-    if (!this.file?.kdf) throw new Error('мастер-пароль не включён')
+    if (!this.file?.kdf) throw new Error(T().vault.masterNotOn)
     const key = await deriveKey(password, this.file.kdf)
     if (!checkKey(this.file.sentinel, key)) throw new WrongPasswordError()
     this.key = key
@@ -132,7 +133,7 @@ export class VaultStore {
   }
 
   async saveSettings(settings: Settings): Promise<void> {
-    if (!this.file) throw new Error('хранилище не открыто')
+    if (!this.file) throw new Error(T().vault.notOpen)
     this.file = { ...this.file, settings }
     await this.write()
   }
@@ -247,6 +248,6 @@ export class VaultStore {
   }
 
   private requireUnlocked(): void {
-    if (!this.file || !this.key) throw new Error('хранилище заблокировано')
+    if (!this.file || !this.key) throw new Error(T().vault.locked)
   }
 }

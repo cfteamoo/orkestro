@@ -14,6 +14,7 @@ import { RdpManager } from './rdp/manager'
 import type { SshOpenRequest, RdpOpenRequest } from '@shared/ipc'
 import { resolveGfx, resolvePerf, resolveHighDpi, helperOptions } from '@shared/rdp'
 import { ClipboardSync } from './rdp/clipboard'
+import { loadLang, setLang, T } from './i18n'
 
 // macOS must not ask for the keychain password on launch: Chromium uses a mock keychain.
 app.commandLine.appendSwitch('use-mock-keychain')
@@ -52,6 +53,15 @@ function accentHex(): string {
   } catch {
     return '#007aff'
   }
+}
+
+function rebuildMenu(): void {
+  buildMenu((cmd) => win?.webContents.send(IPC.menu, cmd))
+}
+
+/** Interface language from the settings: menu and main-process messages follow it. */
+function applyLang(settings: Settings): void {
+  if (setLang(settings.language)) rebuildMenu()
 }
 
 function applyTheme(settings: Settings): void {
@@ -94,7 +104,8 @@ function createWindow(): void {
   }
   rdp = new RdpManager({
     size: (sessionId, w, h) => emit(IPC.rdpFrame, { sessionId, kind: 'size', w, h }),
-    tile: (sessionId, x, y, w, h, bgra) => emit(IPC.rdpFrame, { sessionId, kind: 'tile', x, y, w, h, data: bgra }),
+    frame: (sessionId, tiles) =>
+      emit(IPC.rdpFrame, { sessionId, kind: 'frame', tiles: tiles.map((t) => ({ x: t.x, y: t.y, w: t.w, h: t.h, data: t.bgra })) }),
     status: (sessionId, status, message) => {
       emit(IPC.rdpStatus, { sessionId, status, message })
       if (status === 'ready') clipSync?.sessionReady(sessionId)
@@ -180,6 +191,7 @@ function registerIpc(): void {
     try {
       const status = await vault.open()
       applyTheme(vault.getSettings())
+      if (status !== 'locked') applyLang(vault.getSettings())
       return { status, hasMasterPassword: vault.hasMasterPassword, path: vault.path }
     } catch (e) {
       return { status: 'locked', hasMasterPassword: false, path: vault.path, error: (e as Error).message }
@@ -188,9 +200,10 @@ function registerIpc(): void {
   ipcMain.handle(IPC.vaultUnlock, async (_e, password: string) => {
     try {
       await vault.unlock(password)
+      applyLang(vault.getSettings())
       return { ok: true }
     } catch (e) {
-      return { ok: false, error: e instanceof WrongPasswordError ? 'Неверный пароль' : (e as Error).message }
+      return { ok: false, error: e instanceof WrongPasswordError ? T().main.wrongPassword : (e as Error).message }
     }
   })
   ipcMain.handle(IPC.vaultState, () => ({ nodes: vault.getNodes(), settings: vault.getSettings() }))
@@ -198,6 +211,7 @@ function registerIpc(): void {
   ipcMain.handle(IPC.vaultSaveSettings, async (_e, settings: Settings) => {
     await vault.saveSettings(settings)
     applyTheme(settings)
+    applyLang(settings)
   })
   ipcMain.handle(IPC.vaultEncrypt, (_e, plaintext: string) => vault.encrypt(plaintext))
   ipcMain.handle(IPC.vaultEnableMaster, (_e, password: string) => vault.enableMasterPassword(password))
@@ -207,23 +221,23 @@ function registerIpc(): void {
   ipcMain.handle(IPC.rdmExport, () => exportRdmFile(vault, win))
 
   ipcMain.handle(IPC.sshOpen, async (_e, req: SshOpenRequest) => {
-    if (!ssh) return { ok: false, error: 'окно закрыто' }
+    if (!ssh) return { ok: false, error: T().main.windowClosed }
     const node = vault.getNodes().find((n) => n.id === req.nodeId)
-    if (!node || node.kind !== 'ssh') return { ok: false, error: 'подключение не найдено' }
+    if (!node || node.kind !== 'ssh') return { ok: false, error: T().main.connectionNotFound }
     const vpnName = resolveVpn(vault.getNodes(), node.id)
     if (vpnName && vpnCtl) {
       const err = await vpnCtl.ensure(vpnName, req.sessionId)
       if (err) return { ok: false, error: err }
     }
-    if (!ssh) return { ok: false, error: 'окно закрыто' }
+    if (!ssh) return { ok: false, error: T().main.windowClosed }
     const username = req.username || node.username
-    if (!username) return { ok: false, error: 'нужен пользователь' }
+    if (!username) return { ok: false, error: T().main.needUser }
     let password = req.password
     if (password === undefined && node.password) {
       try {
         password = vault.decrypt(node.password)
       } catch {
-        return { ok: false, error: 'не удалось расшифровать пароль' }
+        return { ok: false, error: T().main.decryptFailed }
       }
     }
     ssh.open({
@@ -245,17 +259,17 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.rdpOpen, async (_e, req: RdpOpenRequest) => {
-    if (!rdp) return { ok: false, error: 'окно закрыто' }
+    if (!rdp) return { ok: false, error: T().main.windowClosed }
     const node = vault.getNodes().find((n) => n.id === req.nodeId)
-    if (!node || node.kind !== 'rdp') return { ok: false, error: 'подключение не найдено' }
+    if (!node || node.kind !== 'rdp') return { ok: false, error: T().main.connectionNotFound }
     const vpnName = resolveVpn(vault.getNodes(), node.id)
     if (vpnName && vpnCtl) {
       const err = await vpnCtl.ensure(vpnName, req.sessionId)
       if (err) return { ok: false, error: err }
     }
-    if (!rdp) return { ok: false, error: 'окно закрыто' }
+    if (!rdp) return { ok: false, error: T().main.windowClosed }
     let username = req.username || node.username
-    if (!username) return { ok: false, error: 'нужен пользователь' }
+    if (!username) return { ok: false, error: T().main.needUser }
     // DOMAIN\user: if the Domain field is empty, split it into domain and user.
     let domain = node.domain || ''
     if (!domain && username.includes('\\')) {
@@ -268,7 +282,7 @@ function registerIpc(): void {
       try {
         password = vault.decrypt(node.password)
       } catch {
-        return { ok: false, error: 'не удалось расшифровать пароль' }
+        return { ok: false, error: T().main.decryptFailed }
       }
     }
     const settings = vault.getSettings()
@@ -325,7 +339,8 @@ app.whenReady().then(async () => {
     () => win
   )
   registerIpc()
-  buildMenu((cmd) => win?.webContents.send(IPC.menu, cmd))
+  loadLang(app.getPath('userData'))
+  rebuildMenu()
   createWindow()
 
   systemPreferences.subscribeNotification('AppleColorPreferencesChangedNotification', () => {

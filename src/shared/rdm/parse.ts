@@ -33,7 +33,8 @@ export interface ParsedRdm {
   connections: ImportedConnection[]
   /** Parsed root — useful on export to keep DatabaseID and the like. */
   root: Record<string, unknown>
-  warnings: string[]
+  /** Entries of types Orkestro does not support yet (shown after the import). */
+  skipped: { name: string; type: string }[]
 }
 
 const parser = new XMLParser({
@@ -87,14 +88,14 @@ export function parseRdm(xml: string): ParsedRdm {
   const rawList = (connectionsNode.Connection ?? []) as Record<string, unknown>[]
 
   const connections: ImportedConnection[] = []
-  const warnings: string[] = []
+  const skipped: { name: string; type: string }[] = []
 
   for (const c of rawList) {
     const type = str(c.ConnectionType)
     const kind = mapKind(type)
     const name = str(c.Name) ?? ''
     if (!kind) {
-      warnings.push(`Пропущено подключение «${name}»: тип ${type ?? '—'} пока не поддерживается`)
+      skipped.push({ name, type: type ?? '—' })
       continue
     }
 
@@ -137,5 +138,5 @@ export function parseRdm(xml: string): ParsedRdm {
     })
   }
 
-  return { connections, root, warnings }
+  return { connections, root, skipped }
 }

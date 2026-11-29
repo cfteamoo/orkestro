@@ -8,8 +8,8 @@ import { newId } from '../tree'
 import type { ImportedConnection, ParsedRdm } from './parse'
 
 export interface BuildOptions {
-  /** Decode an RDM password to plain text. null if not possible. */
-  decodeRdm: (safePassword: string) => string | null
+  /** Decode an RDM password to plain text (the key depends on the entry type). null if not possible. */
+  decodeRdm: (safePassword: string, kind: 'rdp' | 'ssh') => string | null
   /** Encrypt plain text into the Orkestro vault format. */
   encryptPlain: (plaintext: string) => Secret
   /** Put imported nodes into this folder (id) or at the root (null). */
@@ -71,8 +71,8 @@ export function buildNodes(parsed: ParsedRdm, opts: BuildOptions): BuildResult {
   }
 
   const makePassword = (c: ImportedConnection): Secret | null => {
-    if (!c.safePassword) return null
-    const plain = decodeRdm(c.safePassword)
+    if (!c.safePassword || c.kind === 'folder') return null
+    const plain = decodeRdm(c.safePassword, c.kind)
     if (plain === null) {
       res.passwordsFailed++
       return null

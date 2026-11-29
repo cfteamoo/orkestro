@@ -1,12 +1,13 @@
 // Clipboard sync between the Mac and RDP sessions: text and files.
 //
 // macOS has no clipboard change notification for apps, so while RDP sessions exist the
-// clipboard is polled once a second. Whatever came from the server (text, or downloaded
-// files) is remembered, so the poll does not send it straight back (no ping-pong).
+// clipboard is polled once a second. What one server copies goes to the Mac and on to every
+// other open session (server A → server B), but never back to the server it came from: the
+// poll remembers it and does not send it again (no ping-pong).
 //
 // Files, server → Mac: the helper announces the files copied on the server. Sets up to
 // AUTO_DOWNLOAD_LIMIT are downloaded right away into a temporary folder; larger ones wait
-// for "Скачать" in the UI. When the download finishes, the files are put on the Mac
+// for Download in the UI. When the download finishes, the files are put on the Mac
 // clipboard (NSFilenamesPboardType), ready to paste in Finder.
 // Files, Mac → server: paths copied in Finder are sent to the helper, which offers them to
 // the server; the server pulls the contents while pasting.
@@ -21,12 +22,12 @@ import {
   fileUrlToPath,
   parseFileList,
   parseFilenamesPlist,
-  plural,
   summarize,
   type FileSetSummary
 } from '@shared/clipfiles'
 import type { RdpFileEvent } from '@shared/ipc'
 import type { RdpFileProgress, RdpManager } from './manager'
+import { T } from '../i18n'
 
 const POLL_MS = 1000
 const PROGRESS_MS = 150
@@ -92,8 +93,13 @@ export class ClipboardSync {
   /** A session finished connecting: give it the current Mac clipboard. */
   sessionReady(sessionId: string): void {
     const c = readMac()
-    if (c.kind === 'files' && signature(c) !== this.lastRemote) this.sendFiles([sessionId], c.paths)
+    if (c.kind === 'files') this.sendFiles([sessionId], c.paths)
     else if (c.kind === 'text') this.rdp.clipboard(sessionId, c.text)
+  }
+
+  /** Ready sessions other than the one the content came from. */
+  private others(origin: string): string[] {
+    return this.rdp.sessionIds.filter((id) => id !== origin && this.rdp.isReady(id))
   }
 
   sessionClosed(sessionId: string): void {
@@ -101,13 +107,14 @@ export class ClipboardSync {
     this.lastProgress.delete(sessionId)
   }
 
-  /** Text copied on the server. */
+  /** Text copied on a server: to the Mac clipboard and to the other sessions. */
   fromRemote(sessionId: string, text: string): void {
     // The server clipboard now holds text: an earlier file offer is gone.
     if (this.offers.has(sessionId) && !this.offers.get(sessionId)!.dir) this.sessionClosed(sessionId)
     this.lastRemote = 't:' + text
     this.lastSeen = this.lastRemote
     clipboard.writeText(text)
+    for (const id of this.others(sessionId)) this.rdp.clipboard(id, text)
   }
 
   // ---- server → Mac ----
@@ -116,13 +123,13 @@ export class ClipboardSync {
     const list = parseFileList(listText)
     if (!list.length) return
     const summary = summarize(list)
-    const offer: Offer = { summary, label: describeSet(summary) }
+    const offer: Offer = { summary, label: describeSet(summary, T()) }
     this.offers.set(sessionId, offer)
     if (summary.bytes <= AUTO_DOWNLOAD_LIMIT) this.download(sessionId)
     else this.emit({ sessionId, kind: 'offer', label: offer.label, files: summary.files, bytes: summary.bytes })
   }
 
-  /** "Скачать" in the UI (or automatic for small sets). */
+  /** Download in the UI (or automatic for small sets). */
   download(sessionId: string): void {
     const offer = this.offers.get(sessionId)
     if (!offer || offer.dir) return
@@ -130,8 +137,8 @@ export class ClipboardSync {
     const dir = join(this.tempRoot, `${Date.now()}-${++this.seq}`)
     try {
       mkdirSync(dir, { recursive: true })
-    } catch (e) {
-      this.emit({ sessionId, kind: 'error', message: `Не удалось создать временную папку: ${(e as Error).message}` })
+    } catch {
+      this.emit({ sessionId, kind: 'error', message: 'temp-folder' })
       return
     }
     offer.dir = dir
@@ -171,18 +178,21 @@ export class ClipboardSync {
       names = []
     }
     if (!names.length) {
-      this.emit({ sessionId, kind: 'error', message: 'Файлы не скачались' })
+      this.emit({ sessionId, kind: 'error', message: 'not-downloaded' })
       return
     }
     const paths = names.map((n) => join(dir, n))
     try {
       clipboard.writeBuffer(FILENAMES, Buffer.from(buildFilenamesPlist(paths), 'utf8'))
-    } catch (e) {
-      this.emit({ sessionId, kind: 'error', message: `Не удалось положить файлы в буфер: ${(e as Error).message}` })
+    } catch {
+      this.emit({ sessionId, kind: 'error', message: 'clipboard-failed' })
       return
     }
     this.lastRemote = 'f:' + paths.join('\n')
     this.lastSeen = signature(readMac())
+    // On to the other servers (they pull the files from the Mac when pasting).
+    const others = this.others(sessionId)
+    if (others.length) this.sendFiles(others, paths)
     const total = offer?.summary.bytes ?? 0
     this.emit({ sessionId, kind: 'done', direction: 'download', label: offer?.label ?? names[0]!, done: total, total })
   }
@@ -196,7 +206,7 @@ export class ClipboardSync {
 
   private sendFiles(ids: string[], paths: string[]): void {
     const n = paths.length
-    this.localLabel = n === 1 ? basename(paths[0]!) : `${n} ${plural(n, 'элемент', 'элемента', 'элементов')}`
+    this.localLabel = n === 1 ? basename(paths[0]!) : T().files.items(n)
     for (const id of ids) if (this.rdp.isReady(id)) this.rdp.filesLocal(id, paths)
   }
 

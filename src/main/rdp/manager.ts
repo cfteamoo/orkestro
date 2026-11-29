@@ -6,6 +6,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { join } from 'node:path'
 import { app } from 'electron'
+import { T } from '../i18n'
 
 export interface RdpConnectInfo {
   sessionId: string
@@ -30,7 +31,8 @@ export type RdpCursor =
 
 export interface RdpOut {
   size: (sessionId: string, w: number, h: number) => void
-  tile: (sessionId: string, x: number, y: number, w: number, h: number, bgra: Buffer) => void
+  /** One whole frame: every tile the server sent until the helper's frame-end mark. */
+  frame: (sessionId: string, tiles: RdpTile[]) => void
   status: (sessionId: string, status: RdpStatus, message?: string) => void
   info: (sessionId: string, text: string) => void
   clipboard: (sessionId: string, text: string) => void
@@ -42,6 +44,17 @@ export interface RdpOut {
   filesDone: (sessionId: string, dir: string) => void
   filesError: (sessionId: string, message: string) => void
 }
+
+export interface RdpTile {
+  x: number
+  y: number
+  w: number
+  h: number
+  bgra: Buffer
+}
+
+/** A frame is passed on at its end mark, or earlier if it grows this large (safety). */
+const MAX_FRAME_TILES = 256
 
 export interface RdpFileProgress {
   direction: 'download' | 'upload'
@@ -58,6 +71,8 @@ interface Session {
   log: string[]
   error?: string
   ready: boolean
+  /** Tiles of the frame being received. */
+  tiles: RdpTile[]
 }
 
 const LOG_LINES = 30
@@ -109,7 +124,7 @@ export class RdpManager {
       return
     }
 
-    const sess: Session = { proc, buf: Buffer.alloc(0), log: [], ready: false }
+    const sess: Session = { proc, buf: Buffer.alloc(0), log: [], ready: false, tiles: [] }
     this.sessions.set(info.sessionId, sess)
 
     proc.stdout!.on('data', (chunk: Buffer) => {
@@ -124,7 +139,7 @@ export class RdpManager {
       if (sess.log.length > LOG_LINES) sess.log.splice(0, sess.log.length - LOG_LINES)
     })
     proc.on('error', (e) => {
-      sess.error = `Не удалось запустить RDP-модуль: ${e.message}`
+      sess.error = T().main.helperStartFailed(e.message)
       this.out.status(info.sessionId, 'error', sess.error)
     })
     proc.on('exit', (code, signal) => {
@@ -132,7 +147,7 @@ export class RdpManager {
       if (this.sessions.get(info.sessionId) === sess) this.sessions.delete(info.sessionId)
       else return
       if (sess.error || (!sess.ready && code !== 0)) {
-        const head = sess.error ?? `RDP-модуль завершился (код ${code ?? signal})`
+        const head = sess.error ?? T().main.helperExited(String(code ?? signal))
         this.out.status(info.sessionId, 'error', [head, '', ...sess.log.slice(-12)].join('\n'))
       } else {
         this.out.status(info.sessionId, 'closed')
@@ -155,8 +170,12 @@ export class RdpManager {
         case 2:
           if (len >= 8) {
             const x = p.readUInt16BE(0), y = p.readUInt16BE(2), w = p.readUInt16BE(4), h = p.readUInt16BE(6)
-            this.out.tile(sessionId, x, y, w, h, Buffer.from(p.subarray(8)))
+            sess.tiles.push({ x, y, w, h, bgra: Buffer.from(p.subarray(8)) })
+            if (sess.tiles.length >= MAX_FRAME_TILES) this.flushFrame(sessionId, sess)
           }
+          break
+        case 14:
+          this.flushFrame(sessionId, sess)
           break
         case 3:
           this.out.info(sessionId, p.toString('utf8'))
@@ -220,6 +239,13 @@ export class RdpManager {
       off += 5 + len
     }
     sess.buf = off > 0 ? b.subarray(off) : b
+  }
+
+  private flushFrame(sessionId: string, sess: Session): void {
+    if (!sess.tiles.length) return
+    const tiles = sess.tiles
+    sess.tiles = []
+    this.out.frame(sessionId, tiles)
   }
 
   private send(sessionId: string, m: Buffer): void {

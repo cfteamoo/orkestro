@@ -1,3 +1,28 @@
+## Orkestro 1.9 — languages, .rdm passwords, smoother RDP
+
+### Interface
+- **Language: English or Russian** (Settings → General → Language). English by default. The menu,
+  dialogs, notices and error messages follow the setting; it switches at once.
+- **Active tab** is clearly highlighted (accent tint with a line at the bottom).
+- **Tab menu** (right-click): Copy Username, Copy Password, Reconnect, Connection Info, Close Tab.
+- **Close** button next to Reconnect when a session ended or failed (RDP and SSH).
+- The connecting screen is opaque: no grey patches from the session underneath.
+
+### Remote Desktop Manager
+- **.rdm import with passwords** (files exported from RDM without a password — RDM's own
+  built-in key). **Export to .rdm with passwords** in the same format, readable by RDM on Windows.
+  The domain is written to its own field.
+- A file exported from RDM *with* a password is recognised and explained instead of being imported
+  without passwords.
+
+### RDP
+- **Clipboard between servers**: text and files copied on one server can be pasted on another
+  open session (never sent back to the server they came from).
+- **Whole frames**: the picture is drawn frame by frame, without visible seams while the server
+  repaints.
+- No empty 1-pixel strip at the right edge (the remote size is rounded up and anchored top-left).
+- **High DPI cursor** has its normal size (shown as a Retina image).
+
 ## Orkestro 1.8 — fix for RDP white screen
 
 - **Fixed**: opening an RDP connection turned the whole window white (1.7). The High DPI

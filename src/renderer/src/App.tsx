@@ -10,6 +10,7 @@ import { confirmDelete } from './components/Tree'
 import { ConnectionInfoDialog } from './components/ConnectionInfo'
 import { FolderDialog } from './components/FolderDialog'
 import type { ConnectionNode, FolderNode } from '@shared/model'
+import { tr, useT } from './i18n'
 
 export function App() {
   useThemeEffect()
@@ -19,6 +20,7 @@ export function App() {
   const editing = useStore((s) => s.nodes.find((n) => n.id === s.editingId))
   const settingsOpen = useStore((s) => s.settingsOpen)
   const aboutOpen = useStore((s) => s.aboutOpen)
+  const L = useT()
 
   useEffect(() => {
     const st = useStore.getState()
@@ -47,10 +49,11 @@ export function App() {
         case 'export-rdm': return void s.exportRdm()
         case 'check-updates':
           void window.orkestro.updates.check().then((info) => {
-            if (info.newer && info.url && window.confirm(`${describeUpdate(info)}. Открыть страницу загрузки?`)) {
+            const L = tr()
+            if (info.newer && info.url && window.confirm(`${describeUpdate(info, L)}. ${L.app.openDownloadPage}`)) {
               void window.orkestro.app.openExternal(info.url)
             } else if (!info.newer) {
-              window.alert(describeUpdate(info))
+              window.alert(describeUpdate(info, L))
             }
           })
       }
@@ -83,7 +86,7 @@ export function App() {
     return (
       <div className="drag flex h-full items-center justify-center p-10">
         <div className="no-drag max-w-[460px] text-center">
-          <div className="mb-2 text-[15px] font-semibold">Не удалось открыть файл подключений</div>
+          <div className="mb-2 text-[15px] font-semibold">{L.app.openFailed}</div>
           <div className="mb-4" style={{ color: 'var(--text-2)' }}>{vault?.error}</div>
           <div className="text-[11px]" style={{ color: 'var(--text-3)' }}>{vault?.path}</div>
         </div>
@@ -96,10 +99,10 @@ export function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         {updateNote && (
           <div className="flex items-center justify-between gap-3 px-4 py-2 text-[12px]" style={{ background: 'var(--sel-unfocused)' }}>
-            <span>Доступна версия {updateNote.latest}</span>
+            <span>{L.app.updateAvailable(updateNote.latest)}</span>
             <span className="flex gap-2">
-              <button className="mac-button primary" onClick={() => window.orkestro.app.openExternal(updateNote.url)}>Скачать</button>
-              <button className="mac-button" onClick={() => setUpdateNote(null)}>Позже</button>
+              <button className="mac-button primary" onClick={() => window.orkestro.app.openExternal(updateNote.url)}>{L.common.download}</button>
+              <button className="mac-button" onClick={() => setUpdateNote(null)}>{L.common.later}</button>
             </span>
           </div>
         )}
@@ -119,6 +122,7 @@ export function App() {
 
 function ConnectPrompt() {
   const pc = useStore((s) => s.pendingConnect)
+  const L = useT()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   useEffect(() => {
@@ -137,13 +141,13 @@ function ConnectPrompt() {
       >
         <div className="mb-3 text-[15px] font-semibold">{pc.name}</div>
         <p className="mb-3 text-[12px]" style={{ color: 'var(--text-2)' }}>
-          Данные нужны для входа и не сохраняются.
+          {L.prompt.note}
         </p>
         {pc.needUsername && (
           <input
             autoFocus
             className="mac-field mb-2 w-full"
-            placeholder="Пользователь"
+            placeholder={L.prompt.username}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
           />
@@ -153,17 +157,17 @@ function ConnectPrompt() {
             autoFocus={!pc.needUsername}
             type="password"
             className="mac-field mb-2 w-full"
-            placeholder="Пароль"
+            placeholder={L.prompt.password}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         )}
         <div className="mt-3 flex justify-end gap-2">
           <button type="button" className="mac-button" onClick={() => useStore.getState().cancelConnect()}>
-            Отмена
+            {L.common.cancel}
           </button>
           <button type="submit" className="mac-button primary">
-            Подключиться
+            {L.prompt.connect}
           </button>
         </div>
       </form>
@@ -200,6 +204,7 @@ function UnlockScreen() {
   const [pw, setPw] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const L = useT()
   return (
     <div className="drag flex h-full items-center justify-center" style={{ background: 'var(--sidebar)' }}>
       <form
@@ -216,7 +221,7 @@ function UnlockScreen() {
         <input
           autoFocus
           type="password"
-          placeholder="Мастер-пароль"
+          placeholder={L.app.masterPassword}
           className="mac-field w-full"
           value={pw}
           onChange={(e) => {
@@ -226,7 +231,7 @@ function UnlockScreen() {
         />
         {err && <div className="text-[12px]" style={{ color: '#ff3b30' }}>{err}</div>}
         <button className="mac-button primary w-full" disabled={busy || !pw}>
-          Открыть
+          {L.app.unlock}
         </button>
       </form>
     </div>
@@ -236,12 +241,13 @@ function UnlockScreen() {
 function AboutDialog() {
   const info = useStore((s) => s.appInfo)
   const close = () => useStore.getState().setAboutOpen(false)
+  const L = useT()
   return (
     <Modal width={320} onClose={close}>
       <div className="flex flex-col items-center gap-1 px-6 pb-5 pt-6 text-center">
         <img src="./icon.png" alt="" className="mb-2 h-[80px] w-[80px]" onError={(e) => (e.currentTarget.style.display = 'none')} />
         <div className="text-[15px] font-semibold">Orkestro</div>
-        <div style={{ color: 'var(--text-2)' }}>Версия {info?.version}</div>
+        <div style={{ color: 'var(--text-2)' }}>{L.app.version(info?.version ?? '')}</div>
         <button
           className="mt-2 text-[12px] underline"
           style={{ color: 'var(--accent)' }}
@@ -250,7 +256,7 @@ function AboutDialog() {
           {info?.repoUrl.replace('https://', '')}
         </button>
         <button className="mac-button mt-4" onClick={close}>
-          Закрыть
+          {L.common.close}
         </button>
       </div>
     </Modal>

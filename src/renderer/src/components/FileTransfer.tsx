@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { AUTO_DOWNLOAD_LIMIT, formatBytes, SpeedMeter } from '@shared/clipfiles'
+import { AUTO_DOWNLOAD_LIMIT, SpeedMeter } from '@shared/clipfiles'
+import { formatBytes } from '@shared/i18n'
 import { useStore } from '../store'
+import { useT } from '../i18n'
 import { CloseIcon } from '../icons'
 
 const DONE_HIDE_MS = 6000
@@ -9,6 +11,8 @@ const ERROR_HIDE_MS = 10000
 /** Clipboard file transfer card in the corner of an RDP view. */
 export function FileTransfer({ sessionId }: { sessionId: string }) {
   const t = useStore((s) => s.fileTransfers[sessionId])
+  const L = useT()
+  const fb = (n: number) => formatBytes(n, L)
   const meter = useRef<{ key: string; m: SpeedMeter } | null>(null)
   const [, tick] = useState(0)
 
@@ -54,36 +58,36 @@ export function FileTransfer({ sessionId }: { sessionId: string }) {
   let closable = true
 
   if (t.kind === 'offer') {
-    title = `На сервере скопировано: ${t.label}`
-    detail = `${formatBytes(t.bytes)} — больше ${formatBytes(AUTO_DOWNLOAD_LIMIT)}, скачать?`
+    title = L.files.copiedOnServer(t.label)
+    detail = L.files.bigSet(fb(t.bytes), fb(AUTO_DOWNLOAD_LIMIT))
     actions = (
       <>
-        <Btn onClick={() => rdp.filesDismiss(sessionId)}>Не нужно</Btn>
+        <Btn onClick={() => rdp.filesDismiss(sessionId)}>{L.files.notNeeded}</Btn>
         <Btn primary onClick={() => rdp.filesDownload(sessionId)}>
-          Скачать
+          {L.common.download}
         </Btn>
       </>
     )
     closable = false
   } else if (t.kind === 'progress') {
     const down = t.direction === 'download'
-    title = down ? `Загрузка с сервера: ${t.label}` : `Отправка на сервер: ${t.label}`
+    title = down ? L.files.downloading(t.label) : L.files.uploading(t.label)
     bar = t.total > 0 ? Math.min(1, t.done / t.total) : 0
-    const rate = speed > 0 ? ` · ${formatBytes(Math.round(speed))}/с` : ''
-    detail = `${formatBytes(t.done)} из ${formatBytes(t.total)}${rate}`
-    if (down) actions = <Btn onClick={() => rdp.filesDismiss(sessionId)}>Отмена</Btn>
+    const rate = speed > 0 ? ` · ${L.files.perSecond(fb(Math.round(speed)))}` : ''
+    detail = L.files.progress(fb(t.done), fb(t.total)) + rate
+    if (down) actions = <Btn onClick={() => rdp.filesDismiss(sessionId)}>{L.common.cancel}</Btn>
     closable = !down
   } else if (t.kind === 'done') {
     if (t.direction === 'download') {
-      title = `Скачано: ${t.label}`
-      detail = 'Файлы в буфере обмена — вставьте в Finder (⌘V)'
+      title = L.files.downloaded(t.label)
+      detail = L.files.pasteInFinder
     } else {
-      title = `Отправлено на сервер: ${t.label}`
-      detail = formatBytes(t.total)
+      title = L.files.sent(t.label)
+      detail = fb(t.total)
     }
   } else {
-    title = 'Передача файлов не удалась'
-    detail = t.message
+    title = L.files.failed
+    detail = L.files.errors[t.message] ?? t.message
   }
 
   return (
@@ -109,7 +113,7 @@ export function FileTransfer({ sessionId }: { sessionId: string }) {
           )}
         </div>
         {closable && (
-          <button className="shrink-0 rounded p-0.5 opacity-50 hover:opacity-100" onClick={close} title="Закрыть">
+          <button className="shrink-0 rounded p-0.5 opacity-50 hover:opacity-100" onClick={close} title={L.common.close}>
             <CloseIcon size={12} />
           </button>
         )}

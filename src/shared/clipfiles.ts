@@ -1,5 +1,7 @@
 // Clipboard file transfer: pure helpers shared by the main process and the UI.
 
+import type { Strings } from './i18n'
+
 /** Server file sets up to this size are downloaded without asking. */
 export const AUTO_DOWNLOAD_LIMIT = 10 * 1024 * 1024
 
@@ -45,30 +47,10 @@ export function summarize(list: RemoteFile[]): FileSetSummary {
   return { files, bytes, roots }
 }
 
-/** Short label for a file set: "report.pdf", "Папка", "3 файла". */
-export function describeSet(s: Pick<FileSetSummary, 'files' | 'roots'>): string {
+/** Short label for a file set: "report.pdf", "Folder", "3 files". */
+export function describeSet(s: Pick<FileSetSummary, 'files' | 'roots'>, L: Strings): string {
   if (s.roots.length === 1) return s.roots[0]!
-  return `${s.files} ${plural(s.files, 'файл', 'файла', 'файлов')}`
-}
-
-export function plural(n: number, one: string, few: string, many: string): string {
-  const m10 = n % 10
-  const m100 = n % 100
-  if (m10 === 1 && m100 !== 11) return one
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few
-  return many
-}
-
-export function formatBytes(n: number): string {
-  if (n < 1024) return `${n} Б`
-  const units = ['КБ', 'МБ', 'ГБ', 'ТБ']
-  let v = n / 1024
-  let i = 0
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024
-    i++
-  }
-  return `${v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)} ${units[i]}`
+  return L.files.filesCount(s.files)
 }
 
 // ---- macOS pasteboard: NSFilenamesPboardType is an XML plist with an array of paths ----

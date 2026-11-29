@@ -6,7 +6,8 @@ import { useStore } from '../store'
 import { Modal, Card, Row, InheritedSelect } from './ui'
 import { FolderIcon } from '../icons'
 import { useIconColor } from '../theme'
-import { GFX_OPTIONS } from './SettingsDialog'
+import { gfxOptions } from './SettingsDialog'
+import { useT } from '../i18n'
 import { VpnSelect } from './ConnectionDialog'
 
 /** Folder properties: graphics mode for RDP connections below it, and the folder's VPN. */
@@ -14,6 +15,7 @@ export function FolderDialog({ node }: { node: FolderNode }) {
   const nodes = useStore((s) => s.nodes)
   const settings = useStore((s) => s.settings)
   const iconColor = useIconColor()
+  const L = useT()
   const [draft, setDraft] = useState<FolderNode>(node)
   const [vpns, setVpns] = useState<VpnService[] | null>(null)
 
@@ -28,7 +30,7 @@ export function FolderDialog({ node }: { node: FolderNode }) {
   }
 
   const inheritedGfx = draft.parentId ? resolveGfx(nodes, draft.parentId, settings).value : settings.rdpGfx
-  const gfxLabel = GFX_OPTIONS.find((o) => o.value === inheritedGfx)?.label ?? inheritedGfx
+  const gfxLabel = L.settings.gfx[inheritedGfx]
 
   return (
     <Modal width={560} height={420} onClose={close}>
@@ -38,32 +40,32 @@ export function FolderDialog({ node }: { node: FolderNode }) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1">
         <Card>
-          <Row label="Имя">
+          <Row label={L.conn.name}>
             <input autoFocus className="mac-field w-[280px]" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           </Row>
         </Card>
-        <Card title="RDP" hint="Для подключений внутри папки и во вложенных папках, если у них не задано своё.">
-          <Row label="Режим графики">
+        <Card title="RDP" hint={L.folder.rdpHint}>
+          <Row label={L.settings.graphicsMode}>
             <InheritedSelect<GfxMode>
               value={draft.gfx ?? 'default'}
               inheritedLabel={gfxLabel}
               onChange={(gfx) => setDraft({ ...draft, gfx })}
-              options={GFX_OPTIONS}
+              options={gfxOptions(L)}
             />
           </Row>
         </Card>
-        <Card title="VPN" hint="Подключения в этой папке сначала поднимают этот VPN и ждут соединения. Подключение может обойтись без VPN или выбрать другой.">
-          <Row label="Служба VPN" hint={vpns && vpns.length === 0 ? 'В Системных настройках нет VPN' : undefined}>
-            <VpnSelect services={vpns} value={draft.vpn ?? ''} emptyLabel="Без VPN" onChange={(v) => setDraft({ ...draft, vpn: v || undefined })} />
+        <Card title="VPN" hint={L.folder.vpnHint}>
+          <Row label={L.conn.vpnService} hint={vpns && vpns.length === 0 ? L.conn.noVpns : undefined}>
+            <VpnSelect services={vpns} value={draft.vpn ?? ''} emptyLabel={L.conn.vpnNone} onChange={(v) => setDraft({ ...draft, vpn: v || undefined })} />
           </Row>
         </Card>
       </div>
       <div className="flex justify-end gap-2 px-5 py-4">
         <button className="mac-button" onClick={close}>
-          Отмена
+          {L.common.cancel}
         </button>
         <button className="mac-button primary" onClick={save}>
-          Сохранить
+          {L.common.save}
         </button>
       </div>
     </Modal>

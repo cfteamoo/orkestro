@@ -47,13 +47,14 @@ export interface ImportSummary {
   ok: boolean
   canceled?: boolean
   error?: string
+  /** The file was exported from RDM with a password (not supported). */
+  protectedFile?: boolean
   folders?: number
   rdp?: number
   ssh?: number
   passwordsImported?: number
   passwordsFailed?: number
-  passwordsUnavailable?: boolean
-  warnings?: string[]
+  skipped?: { name: string; type: string }[]
 }
 
 export interface ExportSummary {
@@ -61,7 +62,7 @@ export interface ExportSummary {
   canceled?: boolean
   error?: string
   path?: string
-  passwordsOmitted?: number
+  passwordsWritten?: number
 }
 
 export interface OrkestroApi {
@@ -175,7 +176,7 @@ export type RdpCursorEvent =
 
 export type RdpFrameEvent =
   | { sessionId: string; kind: 'size'; w: number; h: number }
-  | { sessionId: string; kind: 'tile'; x: number; y: number; w: number; h: number; data: Uint8Array }
+  | { sessionId: string; kind: 'frame'; tiles: { x: number; y: number; w: number; h: number; data: Uint8Array }[] }
 
 export interface SshOpenRequest {
   sessionId: string

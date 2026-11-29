@@ -11,6 +11,7 @@ import {
 } from '@shared/model'
 import type { KdfParams } from './crypto'
 import type { Secret } from '@shared/model'
+import { T } from '../i18n'
 
 /** What is actually stored in the file. */
 export interface VaultFile {
@@ -32,17 +33,17 @@ export function parseVaultFile(text: string): VaultFile {
   try {
     raw = JSON.parse(text)
   } catch {
-    throw new VaultFormatError('файл повреждён: не читается как JSON')
+    throw new VaultFormatError(T().vault.damagedJson)
   }
   if (typeof raw !== 'object' || raw === null) {
-    throw new VaultFormatError('файл повреждён: не объект')
+    throw new VaultFormatError(T().vault.damagedObject)
   }
   const obj = raw as Record<string, unknown>
   if (obj.app !== 'orkestro') {
-    throw new VaultFormatError('это не файл Orkestro')
+    throw new VaultFormatError(T().vault.notOrkestro)
   }
   if (typeof obj.schema !== 'number') {
-    throw new VaultFormatError('нет версии схемы')
+    throw new VaultFormatError(T().vault.noSchema)
   }
   return migrate(obj)
 }
@@ -58,9 +59,7 @@ export function migrate(obj: Record<string, unknown>): VaultFile {
   // if (schema < 2) { ...transform...; schema = 2 }
 
   if (schema > SCHEMA_VERSION) {
-    throw new VaultFormatError(
-      `файл сделан более новой версией Orkestro (схема ${schema}), обновите программу`
-    )
+    throw new VaultFormatError(T().vault.newerSchema(schema))
   }
 
   const savedSettings = (obj.settings as Partial<Settings> | undefined) ?? {}

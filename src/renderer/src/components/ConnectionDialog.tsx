@@ -7,16 +7,10 @@ import { useStore } from '../store'
 import { Modal, Card, Row, SegTabs, InheritedSelect, Select } from './ui'
 import { NodeIcon, EyeIcon, EyeOffIcon, CopyIcon } from '../icons'
 import { useIconColor } from '../theme'
-import { GFX_OPTIONS, PERF_LABEL, MOD_LABEL, MOD_OPTIONS, SCALE_OPTIONS } from './SettingsDialog'
+import { gfxOptions, perfLabel, MOD_LABEL, modOptions, SCALE_OPTIONS } from './SettingsDialog'
+import { useT } from '../i18n'
 
 type TabId = 'general' | 'login' | 'display' | 'keyboard' | 'vpn'
-
-function termThemeLabel(t: TermTheme): string {
-  return t === 'dark' ? 'Всегда тёмная' : t === 'light' ? 'Всегда светлая' : 'Как тема программы'
-}
-
-const gfxLabel = (g: GfxMode) => GFX_OPTIONS.find((o) => o.value === g)?.label ?? g
-const modLabel = (m: ModTarget) => MOD_OPTIONS.find((o) => o.value === m)?.label ?? m
 
 /** Connection properties. Same height on every tab. */
 export function ConnectionDialog({ node }: { node: ConnectionNode }) {
@@ -25,6 +19,12 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
   const nodes = useStore((s) => s.nodes)
   const settings = useStore((s) => s.settings)
   const iconColor = useIconColor()
+  const L = useT()
+  const onOff = [
+    { value: 'on' as const, label: L.common.on },
+    { value: 'off' as const, label: L.common.off }
+  ]
+  const modLabel = (m: ModTarget) => modOptions(L).find((o) => o.value === m)?.label ?? m
   const [tab, setTab] = useState<TabId>('general')
   const [draft, setDraft] = useState<ConnectionNode>(node)
   const [newPassword, setNewPassword] = useState('')
@@ -55,8 +55,8 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
   const portDefault = draft.kind === 'rdp' ? 3389 : 22
 
   const copy = (text: string, what: string) => {
-    if (!text) return useStore.getState().showToast(`${what}: пусто`)
-    void window.orkestro.app.copyText(text).then(() => useStore.getState().showToast(`${what} скопирован`))
+    if (!text) return useStore.getState().showToast(L.toast.empty(what))
+    void window.orkestro.app.copyText(text).then(() => useStore.getState().showToast(L.toast.copiedWhat(what)))
   }
 
   const currentPassword = async (): Promise<string> => {
@@ -87,15 +87,15 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
   })()
 
   const tabs: { value: TabId; label: string }[] = [
-    { value: 'general', label: 'Общие' },
-    { value: 'login', label: 'Вход' },
+    { value: 'general', label: L.conn.tabs.general },
+    { value: 'login', label: L.conn.tabs.login },
     ...(draft.kind === 'rdp'
       ? ([
-          { value: 'display', label: 'Дисплей' },
-          { value: 'keyboard', label: 'Клавиатура' }
+          { value: 'display', label: L.conn.tabs.display },
+          { value: 'keyboard', label: L.conn.tabs.keyboard }
         ] as const)
       : []),
-    { value: 'vpn', label: 'VPN' }
+    { value: 'vpn', label: L.conn.tabs.vpn }
   ]
 
   return (
@@ -104,7 +104,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
         <NodeIcon kind={draft.kind} size={28} color={iconColor} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold">
-            {isDraft ? (draft.kind === 'rdp' ? 'Новое RDP-подключение' : 'Новое SSH-подключение') : draft.name}
+            {isDraft ? (draft.kind === 'rdp' ? L.conn.newRdp : L.conn.newSsh) : draft.name}
           </div>
           <div className="text-[11px]" style={{ color: 'var(--text-2)' }}>
             {draft.kind === 'rdp' ? 'Remote Desktop' : 'SSH'}
@@ -118,16 +118,16 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1">
         {tab === 'general' && (
           <Card>
-            <Row label="Имя">
-              <input autoFocus className="mac-field w-[280px]" value={draft.name} placeholder="По адресу" onChange={(e) => set('name', e.target.value)} />
+            <Row label={L.conn.name}>
+              <input autoFocus className="mac-field w-[280px]" value={draft.name} placeholder={L.conn.namePlaceholder} onChange={(e) => set('name', e.target.value)} />
             </Row>
-            <Row label="Адрес" hint="Имя компьютера или IP">
+            <Row label={L.conn.address} hint={L.conn.addressHint}>
               <input className="mac-field w-[252px]" value={draft.host} placeholder="server.local" onChange={(e) => set('host', e.target.value.trim())} />
-              <IconButton title="Скопировать адрес" onClick={() => copy(draft.host, 'Адрес')}>
+              <IconButton title={L.conn.copyAddress} onClick={() => copy(draft.host, L.conn.addressWhat)}>
                 <CopyIcon size={14} />
               </IconButton>
             </Row>
-            <Row label="Порт">
+            <Row label={L.conn.port}>
               <input
                 className="mac-field w-[90px] text-right"
                 inputMode="numeric"
@@ -139,15 +139,15 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
               />
             </Row>
             {draft.kind === 'ssh' && (
-              <Row label="Тема терминала">
+              <Row label={L.conn.termTheme}>
                 <InheritedSelect<TermTheme>
                   value={draft.termTheme ?? 'default'}
-                  inheritedLabel={termThemeLabel(settings.terminalTheme)}
+                  inheritedLabel={L.settings.termThemes[settings.terminalTheme]}
                   onChange={(v) => set('termTheme', v)}
                   options={[
-                    { value: 'app', label: 'Как тема программы' },
-                    { value: 'dark', label: 'Всегда тёмная' },
-                    { value: 'light', label: 'Всегда светлая' }
+                    { value: 'app', label: L.settings.termThemes.app },
+                    { value: 'dark', label: L.settings.termThemes.dark },
+                    { value: 'light', label: L.settings.termThemes.light }
                   ]}
                 />
               </Row>
@@ -156,24 +156,24 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
         )}
 
         {tab === 'login' && (
-          <Card hint="Если логин или пароль не заданы, Orkestro спросит их при подключении.">
-            <Row label="Пользователь">
+          <Card hint={L.conn.loginHint}>
+            <Row label={L.conn.user}>
               <input
                 className="mac-field w-[252px]"
                 value={draft.username}
-                placeholder={draft.kind === 'rdp' ? 'DOMAIN\\user или user' : 'root'}
+                placeholder={draft.kind === 'rdp' ? L.conn.userPlaceholderRdp : 'root'}
                 onChange={(e) => set('username', e.target.value)}
               />
-              <IconButton title="Скопировать пользователя" onClick={() => copy(draft.username, 'Пользователь')}>
+              <IconButton title={L.conn.copyUser} onClick={() => copy(draft.username, L.conn.userWhat)}>
                 <CopyIcon size={14} />
               </IconButton>
             </Row>
             {draft.kind === 'rdp' && (
-              <Row label="Домен" hint="Можно оставить пустым и писать DOMAIN\user">
+              <Row label={L.conn.domain} hint={L.conn.domainHint}>
                 <input className="mac-field w-[280px]" value={draft.domain} onChange={(e) => set('domain', e.target.value)} />
               </Row>
             )}
-            <Row label="Пароль" hint={pwTouched ? (newPassword ? undefined : 'Будет удалён при сохранении') : draft.password ? 'Сохранён (зашифрован)' : 'Не сохранён'}>
+            <Row label={L.conn.password} hint={pwTouched ? (newPassword ? undefined : L.conn.pwWillDelete) : draft.password ? L.conn.pwSaved : L.conn.pwNotSaved}>
               <input
                 type={pwVisible ? 'text' : 'password'}
                 className="mac-field w-[224px]"
@@ -184,10 +184,10 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                   setPwTouched(true)
                 }}
               />
-              <IconButton title={pwVisible ? 'Скрыть пароль' : 'Показать пароль'} onClick={() => void toggleReveal()}>
+              <IconButton title={pwVisible ? L.conn.hidePw : L.conn.showPw} onClick={() => void toggleReveal()}>
                 {pwVisible ? <EyeOffIcon size={14} /> : <EyeIcon size={14} />}
               </IconButton>
-              <IconButton title="Скопировать пароль" onClick={() => void currentPassword().then((p) => copy(p, 'Пароль'))}>
+              <IconButton title={L.conn.copyPw} onClick={() => void currentPassword().then((p) => copy(p, L.conn.pwWhat))}>
                 <CopyIcon size={14} />
               </IconButton>
             </Row>
@@ -196,13 +196,13 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
 
         {tab === 'display' && draft.kind === 'rdp' && (
           <>
-            <Card title="Графика">
-              <Row label="Режим графики">
+            <Card title={L.settings.graphics}>
+              <Row label={L.settings.graphicsMode}>
                 <InheritedSelect<GfxMode>
                   value={draft.gfx ?? 'default'}
-                  inheritedLabel={gfxLabel(inheritedGfx)}
+                  inheritedLabel={L.settings.gfx[inheritedGfx]}
                   onChange={(v) => set('gfx', v)}
-                  options={GFX_OPTIONS}
+                  options={gfxOptions(L)}
                 />
               </Row>
             </Card>
@@ -210,15 +210,12 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
               <Row label="High DPI (Retina)">
                 <InheritedSelect<'on' | 'off'>
                   value={draft.highDpi ?? 'default'}
-                  inheritedLabel={settings.rdpHighDpi ? 'On' : 'Off'}
+                  inheritedLabel={settings.rdpHighDpi ? L.common.on : L.common.off}
                   onChange={(v) => set('highDpi', v === 'default' ? undefined : v)}
-                  options={[
-                    { value: 'on', label: 'On' },
-                    { value: 'off', label: 'Off' }
-                  ]}
+                  options={onOff}
                 />
               </Row>
-              <Row label="Масштаб Windows" hint="Для режима High DPI">
+              <Row label={L.settings.windowsScale} hint={L.settings.windowsScaleHint}>
                 <InheritedSelect<string>
                   value={draft.scale ? String(draft.scale) : 'default'}
                   inheritedLabel={`${settings.rdpScale}%`}
@@ -227,22 +224,19 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                 />
               </Row>
             </Card>
-            <Card title="Производительность">
+            <Card title={L.settings.performance}>
               {PERF_KEYS.map((k: PerfKey) => (
-                <Row key={k} label={PERF_LABEL[k]}>
+                <Row key={k} label={perfLabel(L, k)}>
                   <InheritedSelect<'on' | 'off'>
                     value={draft.perf?.[k] ?? 'default'}
-                    inheritedLabel={settings.rdpPerf[k] ? 'On' : 'Off'}
+                    inheritedLabel={settings.rdpPerf[k] ? L.common.on : L.common.off}
                     onChange={(v) => {
                       const perf = { ...(draft.perf ?? {}) }
                       if (v === 'default') delete perf[k]
                       else perf[k] = v
                       set('perf', perf)
                     }}
-                    options={[
-                      { value: 'on', label: 'On' },
-                      { value: 'off', label: 'Off' }
-                    ]}
+                    options={onOff}
                   />
                 </Row>
               ))}
@@ -251,7 +245,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
         )}
 
         {tab === 'keyboard' && draft.kind === 'rdp' && (
-          <Card hint="Что отправляется на сервер при нажатии клавиш-модификаторов Mac.">
+          <Card hint={L.conn.keyboardHint}>
             {MOD_KEYS.map((k: ModKey) => (
               <Row key={k} label={MOD_LABEL[k]}>
                 <InheritedSelect<ModTarget>
@@ -263,7 +257,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                     else mods[k] = v
                     set('mods', mods)
                   }}
-                  options={MOD_OPTIONS}
+                  options={modOptions(L)}
                 />
               </Row>
             ))}
@@ -271,20 +265,20 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
         )}
 
         {tab === 'vpn' && (
-          <Card hint="Перед подключением Orkestro поднимет этот VPN и дождётся соединения. VPN задаётся у папки; здесь можно отказаться от него или выбрать другой.">
+          <Card hint={L.conn.vpnHint}>
             <Row label="VPN">
               <Select<VpnMode>
                 value={draft.vpnMode ?? 'folder'}
                 onChange={(v) => set('vpnMode', v)}
                 options={[
-                  { value: 'folder', label: `Как у папки${folderVpn ? ` (${folderVpn})` : ' (нет)'}` },
-                  { value: 'none', label: 'Без VPN' },
-                  { value: 'custom', label: 'Другой VPN' }
+                  { value: 'folder', label: L.conn.vpnFolder(folderVpn) },
+                  { value: 'none', label: L.conn.vpnNone },
+                  { value: 'custom', label: L.conn.vpnCustom }
                 ]}
               />
             </Row>
             {draft.vpnMode === 'custom' && (
-              <Row label="Служба VPN" hint={vpns && vpns.length === 0 ? 'В Системных настройках нет VPN' : undefined}>
+              <Row label={L.conn.vpnService} hint={vpns && vpns.length === 0 ? L.conn.noVpns : undefined}>
                 <VpnSelect services={vpns} value={draft.vpn ?? ''} onChange={(v) => set('vpn', v || undefined)} />
               </Row>
             )}
@@ -294,10 +288,10 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
 
       <div className="flex justify-end gap-2 px-5 py-4">
         <button className="mac-button" onClick={close}>
-          Отмена
+          {L.common.cancel}
         </button>
         <button className="mac-button primary" disabled={saving || !draft.host.trim()} onClick={save}>
-          Сохранить
+          {L.common.save}
         </button>
       </div>
     </Modal>
@@ -308,19 +302,20 @@ export function VpnSelect({
   services,
   value,
   onChange,
-  emptyLabel = 'Выберите…'
+  emptyLabel
 }: {
   services: VpnService[] | null
   value: string
   onChange: (v: string) => void
   emptyLabel?: string
 }) {
+  const L = useT()
   const names = services?.map((s) => s.name) ?? []
   const missing = value && !names.includes(value)
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)} className="mac-field !pr-6" style={{ minWidth: 220 }}>
-      <option value="">{services === null ? 'Загрузка…' : emptyLabel}</option>
-      {missing && <option value={value}>{value} (не найден)</option>}
+      <option value="">{services === null ? L.common.loading : (emptyLabel ?? L.conn.choose)}</option>
+      {missing && <option value={value}>{L.conn.notFound(value)}</option>}
       {names.map((n) => (
         <option key={n} value={n}>
           {n}

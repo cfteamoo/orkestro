@@ -7,6 +7,7 @@ import { TerminalView } from './Terminal'
 import { RdpView } from './RdpView'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
 import type { Tab } from '../store'
+import { useT } from '../i18n'
 
 /** Workspace: tab bar + content. Home is always there; SSH and RDP sessions get their own tabs. */
 export function Main() {
@@ -14,18 +15,24 @@ export function Main() {
   const activeTab = useStore((s) => s.activeTab)
   const activeVpns = useStore((s) => s.activeVpns)
   const { setActiveTab, closeTab } = useStore.getState()
+  const L = useT()
   const [tabMenu, setTabMenu] = useState<{ x: number; y: number; tab: Tab } | null>(null)
 
-  const tabMenuItems = (t: Tab): MenuEntry[] => [
-    ...(t.kind === 'rdp'
-      ? ([
-          { label: 'Connection Info', onClick: () => useStore.getState().setInfoTab(t.id) },
-          { label: 'Reconnect', onClick: () => useStore.getState().reconnectTab(t.id) },
-          'separator'
-        ] as MenuEntry[])
-      : []),
-    { label: 'Close Tab', onClick: () => closeTab(t.id) }
-  ]
+  // Copy username / password first, then Reconnect and Connection Info, then Close.
+  const tabMenuItems = (t: Tab): MenuEntry[] => {
+    const st = useStore.getState()
+    const node = st.nodes.find((n) => n.id === t.nodeId)
+    const conn = node && node.kind !== 'folder' ? node : null
+    return [
+      { label: L.tabs.copyUsername, disabled: !conn?.username, onClick: () => conn && st.copyUsername(conn.id) },
+      { label: L.tabs.copyPassword, disabled: !conn?.password, onClick: () => conn && void st.copyPassword(conn.id) },
+      'separator',
+      { label: L.tabs.reconnect, onClick: () => st.reconnectTab(t.id) },
+      ...(t.kind === 'rdp' ? ([{ label: L.tabs.info, onClick: () => st.setInfoTab(t.id) }] as MenuEntry[]) : []),
+      'separator',
+      { label: L.tabs.close, onClick: () => closeTab(t.id) }
+    ]
+  }
 
   return (
     <main className="flex h-full min-w-0 flex-1 flex-col" style={{ background: 'var(--content)' }}>
@@ -35,7 +42,7 @@ export function Main() {
       >
         {tabs.map((t) => {
           const act = t.id === activeTab
-          const err = t.status === 'error' ? t.statusMessage || 'Ошибка подключения' : undefined
+          const err = t.status === 'error' ? t.statusMessage || L.tabs.connectionError : undefined
           return (
             <div
               key={t.id}
@@ -45,8 +52,14 @@ export function Main() {
                 e.preventDefault()
                 if (t.kind !== 'home') setTabMenu({ x: e.clientX, y: e.clientY, tab: t })
               }}
-              className="no-drag group flex h-[26px] max-w-[200px] items-center gap-[6px] rounded-[6px] px-[9px] text-[12px]"
-              style={{ background: act ? 'var(--hover)' : undefined, opacity: t.status === 'closed' ? 0.5 : 1 }}
+              className="no-drag group relative flex h-[26px] max-w-[200px] items-center gap-[6px] rounded-[6px] px-[9px] text-[12px]"
+              style={{
+                // Active tab: accent tint with a 2 px accent line at the bottom.
+                background: act ? 'color-mix(in srgb, var(--accent) 15%, transparent)' : undefined,
+                boxShadow: act ? 'inset 0 -2px 0 var(--accent)' : undefined,
+                fontWeight: act ? 500 : undefined,
+                opacity: t.status === 'closed' ? 0.5 : 1
+              }}
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
                 <span className={t.kind === 'home' ? '' : 'group-hover:invisible'}>
@@ -72,9 +85,9 @@ export function Main() {
         {activeVpns.map((name) => (
           <button
             key={name}
-            title={`VPN «${name}» подключён Orkestro — нажмите, чтобы отключить`}
+            title={L.tabs.vpnTitle(name)}
             onClick={() => {
-              if (window.confirm(`Отключить VPN «${name}»?`)) void window.orkestro.vpn.disconnect(name)
+              if (window.confirm(L.tabs.vpnConfirm(name))) void window.orkestro.vpn.disconnect(name)
             }}
             className="no-drag flex h-[24px] items-center gap-[6px] rounded-[6px] px-2 text-[11px] hover:bg-[var(--hover)]"
             style={{ color: 'var(--text-2)' }}
@@ -113,6 +126,7 @@ function HomeView() {
   const query = useStore((s) => s.query)
   const { setQuery, select, openEditor, openOrFocusSsh, openRdp } = useStore.getState()
   const iconColor = useIconColor()
+  const L = useT()
   const results = useMemo(() => searchNodes(nodes, query), [nodes, query])
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -152,7 +166,7 @@ function HomeView() {
               if (e.key === 'Escape') setQuery('')
               if (e.key === 'Enter' && results[0]) openResult(results[0].id)
             }}
-            placeholder="Поиск по имени, адресу или логину"
+            placeholder={L.home.search}
             className="mac-field w-full !h-[30px] !pl-[30px] !text-[14px]"
           />
         </div>
@@ -161,7 +175,7 @@ function HomeView() {
           <div className="mt-4">
             {results.length === 0 && (
               <div className="py-6 text-center" style={{ color: 'var(--text-2)' }}>
-                Ничего не найдено
+                {L.home.nothingFound}
               </div>
             )}
             {results.map((n) => {
@@ -176,7 +190,7 @@ function HomeView() {
                 >
                   <NodeIcon kind={n.kind} size={18} color={iconColor} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate">{n.name || 'Без имени'}</div>
+                    <div className="truncate">{n.name || L.common.unnamed}</div>
                     <div className="truncate text-[11px]" style={{ color: 'var(--text-2)' }}>
                       {sub}
                     </div>
@@ -187,7 +201,7 @@ function HomeView() {
           </div>
         ) : (
           <div className="mt-10 text-center" style={{ color: 'var(--text-2)' }}>
-            {total === 0 ? 'Подключений пока нет. ⌘N — создать.' : `Подключений: ${total}`}
+            {total === 0 ? L.home.noConnections : L.home.total(total)}
           </div>
         )}
       </div>

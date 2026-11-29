@@ -5,51 +5,27 @@ import { promises as fs } from 'node:fs'
 import { parseRdm } from '@shared/rdm/parse'
 import { buildNodes } from '@shared/rdm/build'
 import { exportRdm } from '@shared/rdm/export'
-import { codecFor } from './codec'
+import { decodeSafePassword, encodeSafePassword, isProtectedRdm } from './codec'
 import type { VaultStore } from '../vault/store'
 import { nextOrder } from '@shared/tree'
+import { T } from '../i18n'
+import type { ImportSummary, ExportSummary } from '@shared/ipc'
 
-export interface ImportSummary {
-  ok: boolean
-  canceled?: boolean
-  error?: string
-  folders?: number
-  rdp?: number
-  ssh?: number
-  passwordsImported?: number
-  passwordsFailed?: number
-  /** true if the password codec is unavailable (a master key passphrase is needed). */
-  passwordsUnavailable?: boolean
-  warnings?: string[]
-}
-
-export interface ExportSummary {
-  ok: boolean
-  canceled?: boolean
-  error?: string
-  path?: string
-  passwordsOmitted?: number
-}
-
-export async function importRdm(
-  vault: VaultStore,
-  win: BrowserWindow | null,
-  passphrase?: string
-): Promise<ImportSummary> {
+export async function importRdm(vault: VaultStore, win: BrowserWindow | null): Promise<ImportSummary> {
   const pick = await dialog.showOpenDialog(win!, {
-    title: 'Импорт из Remote Desktop Manager',
+    title: T().main.importTitle,
     filters: [{ name: 'Remote Desktop Manager', extensions: ['rdm', 'xml'] }],
     properties: ['openFile']
   })
   if (pick.canceled || !pick.filePaths[0]) return { ok: false, canceled: true }
 
   try {
-    const xml = await fs.readFile(pick.filePaths[0], 'utf8')
-    const parsed = parseRdm(xml)
-    const codec = codecFor(passphrase)
+    const text = await fs.readFile(pick.filePaths[0], 'utf8')
+    if (isProtectedRdm(text)) return { ok: false, protectedFile: true }
+    const parsed = parseRdm(text)
     const existing = vault.getNodes()
     const built = buildNodes(parsed, {
-      decodeRdm: (s) => codec.decode(s),
+      decodeRdm: decodeSafePassword,
       encryptPlain: (p) => vault.encrypt(p),
       targetParentId: null,
       startOrder: nextOrder(existing, null)
@@ -62,40 +38,33 @@ export async function importRdm(
       ssh: built.ssh,
       passwordsImported: built.passwordsImported,
       passwordsFailed: built.passwordsFailed,
-      passwordsUnavailable: !codec.available,
-      warnings: parsed.warnings
+      skipped: parsed.skipped
     }
   } catch (e) {
     return { ok: false, error: (e as Error).message }
   }
 }
 
-export async function exportRdmFile(
-  vault: VaultStore,
-  win: BrowserWindow | null,
-  passphrase?: string
-): Promise<ExportSummary> {
+/** Export in the format RDM opens without a password (passwords with RDM's built-in key). */
+export async function exportRdmFile(vault: VaultStore, win: BrowserWindow | null): Promise<ExportSummary> {
   const save = await dialog.showSaveDialog(win!, {
-    title: 'Экспорт в Remote Desktop Manager',
+    title: T().main.exportTitle,
     defaultPath: 'Orkestro.rdm',
     filters: [{ name: 'Remote Desktop Manager', extensions: ['rdm'] }]
   })
   if (save.canceled || !save.filePath) return { ok: false, canceled: true }
 
   try {
-    const codec = codecFor(passphrase)
-    const nodes = vault.getNodes()
-    let omitted = 0
-    const xml = exportRdm(nodes, {
+    let written = 0
+    const xml = exportRdm(vault.getNodes(), {
       decryptVault: (s) => vault.decrypt(s),
-      encodeRdm: (p) => {
-        const out = codec.encode(p)
-        if (out === null) omitted++
-        return out
+      encodeRdm: (p, kind) => {
+        written++
+        return encodeSafePassword(p, kind)
       }
     })
     await fs.writeFile(save.filePath, xml, 'utf8')
-    return { ok: true, path: save.filePath, passwordsOmitted: omitted }
+    return { ok: true, path: save.filePath, passwordsWritten: written }
   } catch (e) {
     return { ok: false, error: (e as Error).message }
   }
