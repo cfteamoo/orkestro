@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import type { TreeNode, Settings, NodeKind, FolderNode, RdpNode, SshNode } from '@shared/model'
 import { DEFAULT_SETTINGS } from '@shared/model'
-import type { VaultInfo, AppInfo, SshStatusEvent, RdpFileEvent } from '@shared/ipc'
-import { removeNode, moveNode, nextOrder, newId } from '@shared/tree'
+import type { VaultInfo, AppInfo, SshStatusEvent, RdpFileEvent, RdmPicked } from '@shared/ipc'
+import { removeNode, moveNode, nextOrder, newId, descendantIds } from '@shared/tree'
 import { strings } from '@shared/i18n'
 
 export type SessionStatus = 'connecting' | 'ready' | 'closed' | 'error'
@@ -64,8 +64,15 @@ interface State {
   setFileTransfer(e: RdpFileEvent): void
 
   init(): Promise<void>
-  importRdm(): Promise<void>
-  exportRdm(): Promise<void>
+  /** Import dialog for an .rdm file (target folder preset, null = root). */
+  importFlow: { picked: RdmPicked; target: string | null } | null
+  exportOpen: boolean
+  importRdm(target?: string | null): Promise<void>
+  runImport(target: string | null, checked: string[] | null): Promise<void>
+  exportRdm(): void
+  runExport(folderIds: string[] | null, name?: string): Promise<void>
+  /** Export one folder with everything in it. */
+  exportFolder(folderId: string): void
   dismissNotice(): void
   showToast(text: string): void
   reconnectTab(id: string): void
@@ -167,6 +174,8 @@ export const useStore = create<State>((set, get) => ({
   vpnSteps: {},
   activeVpns: [],
   fileTransfers: {},
+  importFlow: null,
+  exportOpen: false,
 
   setFileTransfer(e) {
     set((s) => {
@@ -299,16 +308,27 @@ export const useStore = create<State>((set, get) => ({
     }))
   },
 
-  async importRdm() {
-    const r = await api().rdm.import()
+  async importRdm(target = null) {
+    const r = await api().rdm.pick()
     if (r.canceled) return
     const L = strings(get().settings.language).rdm
     if (r.protectedFile) return set({ notice: { title: L.importFailed, lines: [L.protectedFile], tone: 'error' } })
+    if (!r.ok) return set({ notice: { title: L.importFailed, lines: [r.error ?? L.importFailed], tone: 'error' } })
+    set({ importFlow: { picked: r, target } })
+  },
+
+  async runImport(target, checked) {
+    const flow = get().importFlow
+    if (!flow?.picked.token) return
+    set({ importFlow: null })
+    const r = await api().rdm.import(flow.picked.token, target, checked)
+    const L = strings(get().settings.language).rdm
     if (!r.ok) return set({ notice: { title: L.importFailed, lines: [r.error ?? L.importFailed], tone: 'error' } })
     const st = await api().vault.state()
     set({ nodes: st.nodes })
     const lines = [
       L.counts(r.folders ?? 0, r.rdp ?? 0, r.ssh ?? 0),
+      ...(r.updated ? [L.updated(r.updated)] : []),
       L.passwordsImported(r.passwordsImported ?? 0),
       ...(r.passwordsFailed ? [L.passwordsFailed(r.passwordsFailed)] : []),
       ...(r.skipped ?? []).map((x) => L.skipped(x.name, x.type))
@@ -317,12 +337,25 @@ export const useStore = create<State>((set, get) => ({
     set({ notice: { title: L.importDone, lines, tone: warn ? 'warn' : 'ok' } })
   },
 
-  async exportRdm() {
-    const r = await api().rdm.export()
+  exportRdm() {
+    set({ exportOpen: true })
+  },
+
+  async runExport(folderIds, name) {
+    set({ exportOpen: false })
+    const r = await api().rdm.export(folderIds, name)
     if (r.canceled) return
     const L = strings(get().settings.language).rdm
     if (!r.ok) return set({ notice: { title: L.exportFailed, lines: [r.error ?? L.exportFailed], tone: 'error' } })
     set({ notice: { title: L.exportDone, lines: [L.saved(r.passwordsWritten ?? 0)], tone: 'ok' } })
+  },
+
+  exportFolder(folderId) {
+    const { nodes } = get()
+    const folder = nodes.find((n) => n.id === folderId)
+    if (!folder || folder.kind !== 'folder') return
+    const ids = [folderId, ...[...descendantIds(nodes, folderId)].filter((id) => nodes.find((n) => n.id === id)?.kind === 'folder')]
+    void get().runExport(ids, folder.name)
   },
 
   async init() {
@@ -360,7 +393,7 @@ export const useStore = create<State>((set, get) => ({
     const folder: FolderNode = {
       id: newId(),
       kind: 'folder',
-      name: 'New Folder',
+      name: strings(get().settings.language).tree.newFolderName,
       parentId,
       order: nextOrder(nodes, parentId)
     }

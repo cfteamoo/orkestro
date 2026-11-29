@@ -1,12 +1,13 @@
 import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard } from 'electron'
 import { join } from 'node:path'
+import { mkdir } from 'node:fs/promises'
 import { IPC, REPO_URL, type VaultInfo } from '@shared/ipc'
 import type { Settings, TreeNode, Secret } from '@shared/model'
 import { VaultStore, WrongPasswordError } from './vault/store'
 import { checkForUpdates, displayVersion } from './updates'
 import { buildMenu } from './menu'
 import { loadWindowState, initialSize, trackWindowState } from './windowState'
-import { importRdm, exportRdmFile } from './rdm/service'
+import { pickRdm, importPicked, exportRdmFile } from './rdm/service'
 import { SshManager } from './ssh/manager'
 import { VpnController, listVpns } from './vpn'
 import { resolveVpn } from '@shared/vpn'
@@ -53,6 +54,28 @@ function accentHex(): string {
   } catch {
     return '#007aff'
   }
+}
+
+let backupTimer: NodeJS.Timeout | null = null
+let launchBackupDone = false
+
+/** Automatic backups (Settings → Security → Backup): checked now and every hour. */
+function startAutoBackup(): void {
+  const run = async () => {
+    const s = vault.getSettings()
+    if (!s.backupEnabled) return
+    if (s.backupFrequency === 'launch') {
+      if (launchBackupDone) return
+      launchBackupDone = true
+    }
+    try {
+      await vault.autoBackupIfDue(s.backupFrequency, s.backupKeep)
+    } catch (e) {
+      console.error('auto backup failed', e)
+    }
+  }
+  void run()
+  if (!backupTimer) backupTimer = setInterval(() => void run(), 60 * 60 * 1000)
 }
 
 function rebuildMenu(): void {
@@ -167,6 +190,23 @@ function registerIpc(): void {
     if (typeof url === 'string' && url.startsWith('https://')) return shell.openExternal(url)
   })
   ipcMain.handle(IPC.showVault, () => shell.showItemInFolder(vault.path))
+  ipcMain.handle(IPC.backupsList, async () => ({ dir: vaultPaths().backupDir, items: await vault.listBackups() }))
+  ipcMain.handle(IPC.backupsNow, async () => {
+    await vault.backup('manual', vault.getSettings().backupKeep)
+  })
+  ipcMain.handle(IPC.backupsRestore, async (_e, name: string) => {
+    try {
+      await vault.restoreBackup(name)
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, error: (e as Error).message }
+    }
+  })
+  ipcMain.handle(IPC.backupsShow, async () => {
+    const dir = vaultPaths().backupDir
+    await mkdir(dir, { recursive: true })
+    await shell.openPath(dir)
+  })
   ipcMain.handle(IPC.copyText, (_e, text: string) => clipboard.writeText(String(text ?? '')))
   ipcMain.handle(IPC.vaultReveal, (_e, secret: Secret) => {
     try {
@@ -192,6 +232,7 @@ function registerIpc(): void {
       const status = await vault.open()
       applyTheme(vault.getSettings())
       if (status !== 'locked') applyLang(vault.getSettings())
+      startAutoBackup()
       return { status, hasMasterPassword: vault.hasMasterPassword, path: vault.path }
     } catch (e) {
       return { status: 'locked', hasMasterPassword: false, path: vault.path, error: (e as Error).message }
@@ -217,8 +258,11 @@ function registerIpc(): void {
   ipcMain.handle(IPC.vaultEnableMaster, (_e, password: string) => vault.enableMasterPassword(password))
   ipcMain.handle(IPC.vaultDisableMaster, () => vault.disableMasterPassword())
   ipcMain.handle(IPC.updatesCheck, () => checkForUpdates(app.getVersion()))
-  ipcMain.handle(IPC.rdmImport, () => importRdm(vault, win))
-  ipcMain.handle(IPC.rdmExport, () => exportRdmFile(vault, win))
+  ipcMain.handle(IPC.rdmPick, () => pickRdm(win))
+  ipcMain.handle(IPC.rdmImport, (_e, token: string, target: string | null, checked: string[] | null) =>
+    importPicked(vault, token, target, checked)
+  )
+  ipcMain.handle(IPC.rdmExport, (_e, folderIds: string[] | null, name?: string) => exportRdmFile(vault, win, folderIds, name))
 
   ipcMain.handle(IPC.sshOpen, async (_e, req: SshOpenRequest) => {
     if (!ssh) return { ok: false, error: T().main.windowClosed }

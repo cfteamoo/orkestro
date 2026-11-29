@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Secret, RdpNode, SshNode, FolderNode } from '../model'
 import { parseRdm } from './parse'
-import { buildNodes } from './build'
+import { buildNodes, fileFolders, selectFolders } from './build'
 import { exportRdm } from './export'
 import { childrenOf } from '../tree'
 
@@ -124,3 +124,59 @@ describe('export back', () => {
     expect(xml).toContain('OptimizeForRetinaDisplays')
   })
 })
+
+describe('importing again and into a folder', () => {
+  it('reuses folders and updates matching connections instead of duplicating', () => {
+    const first = buildNodes(parseRdm(SAMPLE), { decodeRdm, encryptPlain })
+    const changed = SAMPLE.replace('PLAIN:secret-rdp', 'PLAIN:new-pass').replace('CORP\\admin', 'CORP\\boss')
+    const again = buildNodes(parseRdm(changed), { decodeRdm, encryptPlain, existing: first.nodes })
+    expect([again.folders, again.rdp, again.ssh, again.updated]).toEqual([0, 0, 0, 2])
+    expect(again.nodes).toHaveLength(first.nodes.length)
+    const dc = again.nodes.find((n) => n.name === 'DC01') as RdpNode
+    expect(dc.id).toBe((first.nodes.find((n) => n.name === 'DC01') as RdpNode).id)
+    expect(dc.password!.ct).toBe('new-pass')
+    expect(dc.username).toBe('CORP\\boss')
+  })
+
+  it('a different address in the same folder is a new connection', () => {
+    const first = buildNodes(parseRdm(SAMPLE), { decodeRdm, encryptPlain })
+    const again = buildNodes(parseRdm(SAMPLE.replace('10.0.0.5:3390', '10.0.0.6')), {
+      decodeRdm,
+      encryptPlain,
+      existing: first.nodes
+    })
+    expect([again.rdp, again.updated]).toEqual([1, 1])
+  })
+
+  it('imports into a chosen folder', () => {
+    const target: FolderNode = { id: 'T', kind: 'folder', name: 'Clients', parentId: null, order: 0 }
+    const r = buildNodes(parseRdm(SAMPLE), { decodeRdm, encryptPlain, existing: [target], targetParentId: 'T' })
+    const office = r.nodes.find((n) => n.name === 'Office')!
+    expect(office.parentId).toBe('T')
+  })
+
+  it('only checked folders of the file, cut at the first unchecked one', () => {
+    const parsed = parseRdm(SAMPLE)
+    expect(fileFolders(parsed)).toEqual([['Office'], ['Office', 'Servers']])
+    const onlyServers = selectFolders(parsed, new Set(['Office\u0000Servers']))
+    const r = buildNodes(onlyServers, { decodeRdm, encryptPlain })
+    const servers = r.nodes.find((n) => n.name === 'Servers')!
+    expect(servers.parentId).toBeNull() // Office was not checked: Servers is top level
+    expect(r.nodes.map((n) => n.name).sort()).toEqual(['DC01', 'Servers'])
+  })
+})
+
+describe('exporting part of the tree', () => {
+  it('writes only the chosen folders, paths starting at them', () => {
+    const r = buildNodes(parseRdm(SAMPLE), { decodeRdm, encryptPlain })
+    const servers = r.nodes.find((n) => n.name === 'Servers')!
+    const xml = exportRdm(r.nodes, { decryptVault, encodeRdm, folders: new Set([servers.id]) })
+    expect(xml).toContain('<Name>DC01</Name>')
+    expect(xml).not.toContain('gateway')
+    expect(xml).not.toContain('<Name>Office</Name>')
+    expect(xml).toContain('<Group>Servers</Group>')
+    const back = buildNodes(parseRdm(xml), { decodeRdm, encryptPlain })
+    expect([back.folders, back.rdp, back.ssh]).toEqual([1, 1, 0])
+  })
+})
+

@@ -1,9 +1,30 @@
-import { useState } from 'react'
-import type { ToolbarButton, Theme, IconWeight, Density, Contrast, SortMode, TermTheme, GfxMode, ModTarget, ScrollSpeed, PerfKey, ModKey, RdpScale } from '@shared/model'
+import { useEffect, useState } from 'react'
+import type {
+  ToolbarButton,
+  Theme,
+  IconWeight,
+  Contrast,
+  SortMode,
+  TermTheme,
+  GfxMode,
+  ModTarget,
+  ScrollSpeed,
+  PerfKey,
+  ModKey,
+  RdpScale,
+  ListFontWeight,
+  ListLetterSpacing,
+  ListRowHeight,
+  ListTextRendering,
+  ListIconSize,
+  IconColorMode,
+  ToolbarSize,
+  BackupFrequency
+} from '@shared/model'
 import { PERF_KEYS, MOD_KEYS } from '@shared/model'
 import { ALL_TOOLBAR_BUTTONS } from '@shared/model'
-import type { UpdateInfo } from '@shared/ipc'
-import { LANGUAGES, type Lang, type Strings } from '@shared/i18n'
+import type { UpdateInfo, BackupInfo } from '@shared/ipc'
+import { LANGUAGES, formatBytes, type Lang, type Strings } from '@shared/i18n'
 import { useStore } from '../store'
 import { useT } from '../i18n'
 import { Modal, Card, Row, Toggle, Select } from './ui'
@@ -74,46 +95,99 @@ function General() {
 function Appearance() {
   const L = useT()
   const s = useStore((st) => st.settings)
+  const update = useStore.getState().updateSettings
+  return (
+    <Card>
+      <Row label={L.settings.theme}>
+        <Select<Theme>
+          value={s.theme}
+          onChange={(theme) => update({ theme })}
+          options={[
+            { value: 'system', label: L.settings.themes.system },
+            { value: 'light', label: L.settings.themes.light },
+            { value: 'dark', label: L.settings.themes.dark }
+          ]}
+        />
+      </Row>
+    </Card>
+  )
+}
+
+/** Everything about how the connection list looks. Defaults = the original look. */
+function ListSettings() {
+  const L = useT()
+  const s = useStore((st) => st.settings)
   const accent = useStore((st) => st.accent)
   const update = useStore.getState().updateSettings
+  const num = <T extends number>(v: T[]) => v.map((n) => ({ value: String(n), label: `${n} px` }))
   return (
     <>
       <Card>
-        <Row label={L.settings.theme}>
-          <Select<Theme>
-            value={s.theme}
-            onChange={(theme) => update({ theme })}
+        <Row label={L.settings.order} hint={L.settings.orderHint}>
+          <Select<SortMode>
+            value={s.sort}
+            onChange={(sort) => update({ sort })}
             options={[
-              { value: 'system', label: L.settings.themes.system },
-              { value: 'light', label: L.settings.themes.light },
-              { value: 'dark', label: L.settings.themes.dark }
+              { value: 'az', label: L.settings.sortAz },
+              { value: 'manual', label: L.settings.sortManual }
             ]}
           />
         </Row>
       </Card>
+      <Card title={L.settings.text}>
+        <Row label={L.settings.textSize}>
+          <Select<string>
+            value={String(s.listFontSize)}
+            onChange={(v) => update({ listFontSize: Number(v) })}
+            options={num([11, 12, 13, 14, 15])}
+          />
+        </Row>
+        <Row label={L.settings.fontWeight}>
+          <Select<ListFontWeight>
+            value={s.listFontWeight}
+            onChange={(listFontWeight) => update({ listFontWeight })}
+            options={(['regular', 'medium', 'semibold'] as const).map((value) => ({ value, label: L.settings.weights[value] }))}
+          />
+        </Row>
+        <Row label={L.settings.letterSpacing}>
+          <Select<ListLetterSpacing>
+            value={s.listLetterSpacing}
+            onChange={(listLetterSpacing) => update({ listLetterSpacing })}
+            options={(['normal', 'tight', 'tighter'] as const).map((value) => ({ value, label: L.settings.spacings[value] }))}
+          />
+        </Row>
+        <Row label={L.settings.contrast}>
+          <Select<Contrast>
+            value={s.contrast}
+            onChange={(contrast) => update({ contrast })}
+            options={[
+              { value: 'high', label: L.settings.high },
+              { value: 'normal', label: L.settings.normal }
+            ]}
+          />
+        </Row>
+        <Row label={L.settings.textRendering}>
+          <Select<ListTextRendering>
+            value={s.listTextRendering}
+            onChange={(listTextRendering) => update({ listTextRendering })}
+            options={(['macos', 'thin'] as const).map((value) => ({ value, label: L.settings.renderings[value] }))}
+          />
+        </Row>
+        <Row label={L.settings.rowHeight}>
+          <Select<string>
+            value={String(s.listRowHeight)}
+            onChange={(v) => update({ listRowHeight: Number(v) as ListRowHeight })}
+            options={num([22, 24, 28])}
+          />
+        </Row>
+      </Card>
       <Card title={L.settings.icons} hint={L.settings.iconsHint}>
-        <Row label={L.settings.color}>
-          <div className="flex gap-[7px]">
-            {[{ name: L.settings.systemColor, color: accent }, ...ICON_PALETTE].map((c, i) => {
-              const idx = i - 1
-              const on = s.iconColor === idx
-              return (
-                <button
-                  key={c.name}
-                  title={c.name}
-                  onClick={() => update({ iconColor: idx })}
-                  className="h-[18px] w-[18px] rounded-full"
-                  style={{
-                    background:
-                      idx === -1
-                        ? 'conic-gradient(#ff5257,#f7821b,#ffc600,#62ba46,#007aff,#a550a7,#ff5257)'
-                        : c.color,
-                    boxShadow: on ? '0 0 0 2px var(--card), 0 0 0 4px rgba(128,128,128,0.6)' : undefined
-                  }}
-                />
-              )
-            })}
-          </div>
+        <Row label={L.settings.iconSize}>
+          <Select<string>
+            value={String(s.listIconSize)}
+            onChange={(v) => update({ listIconSize: Number(v) as ListIconSize })}
+            options={num([16, 18, 20])}
+          />
         </Row>
         <Row label={L.settings.weight}>
           <Select<IconWeight>
@@ -126,48 +200,38 @@ function Appearance() {
             ]}
           />
         </Row>
+        <Row label={L.settings.iconColorMode}>
+          <Select<IconColorMode>
+            value={s.iconColorMode}
+            onChange={(iconColorMode) => update({ iconColorMode })}
+            options={(['single', 'type'] as const).map((value) => ({ value, label: L.settings.iconModes[value] }))}
+          />
+        </Row>
+        {s.iconColorMode === 'single' && (
+          <Row label={L.settings.color}>
+            <div className="flex gap-[7px]">
+              {[{ name: L.settings.systemColor, color: accent }, ...ICON_PALETTE].map((c, i) => {
+                const idx = i - 1
+                const on = s.iconColor === idx
+                return (
+                  <button
+                    key={c.name}
+                    title={c.name}
+                    onClick={() => update({ iconColor: idx })}
+                    className="h-[18px] w-[18px] rounded-full"
+                    style={{
+                      background:
+                        idx === -1 ? 'conic-gradient(#ff5257,#f7821b,#ffc600,#62ba46,#007aff,#a550a7,#ff5257)' : c.color,
+                      boxShadow: on ? '0 0 0 2px var(--card), 0 0 0 4px rgba(128,128,128,0.6)' : undefined
+                    }}
+                  />
+                )
+              })}
+            </div>
+          </Row>
+        )}
       </Card>
     </>
-  )
-}
-
-function ListSettings() {
-  const L = useT()
-  const s = useStore((st) => st.settings)
-  const update = useStore.getState().updateSettings
-  return (
-    <Card>
-      <Row label={L.settings.order} hint={L.settings.orderHint}>
-        <Select<SortMode>
-          value={s.sort}
-          onChange={(sort) => update({ sort })}
-          options={[
-            { value: 'az', label: L.settings.sortAz },
-            { value: 'manual', label: L.settings.sortManual }
-          ]}
-        />
-      </Row>
-      <Row label={L.settings.density}>
-        <Select<Density>
-          value={s.density}
-          onChange={(density) => update({ density })}
-          options={[
-            { value: 'compact', label: L.settings.compact },
-            { value: 'regular', label: L.settings.regular }
-          ]}
-        />
-      </Row>
-      <Row label={L.settings.contrast}>
-        <Select<Contrast>
-          value={s.contrast}
-          onChange={(contrast) => update({ contrast })}
-          options={[
-            { value: 'high', label: L.settings.high },
-            { value: 'normal', label: L.settings.normal }
-          ]}
-        />
-      </Row>
-    </Card>
   )
 }
 
@@ -204,7 +268,7 @@ function RdpSettings() {
         </Row>
       </Card>
       <Card title="Retina" hint={L.settings.retinaHint}>
-        <Row label="High DPI (Retina)">
+        <Row label="High DPI (Retina)" end>
           <Toggle value={s.rdpHighDpi} onChange={(rdpHighDpi) => update({ rdpHighDpi })} />
         </Row>
         {/* Always shown (also when High DPI is off, then dimmed): connections inherit it. */}
@@ -220,7 +284,7 @@ function RdpSettings() {
       </Card>
       <Card title={L.settings.performance} hint={L.settings.performanceHint}>
         {PERF_KEYS.map((k) => (
-          <Row key={k} label={perfLabel(L, k)}>
+          <Row key={k} label={perfLabel(L, k)} end>
             <Toggle value={s.rdpPerf[k]} onChange={(v) => update({ rdpPerf: { ...s.rdpPerf, [k]: v } })} />
           </Row>
         ))}
@@ -228,7 +292,11 @@ function RdpSettings() {
       <Card title={L.settings.modifiers} hint={L.settings.modifiersHint}>
         {MOD_KEYS.map((k) => (
           <Row key={k} label={MOD_LABEL[k]}>
-            <Select<ModTarget> value={s.rdpMods[k]} onChange={(v) => update({ rdpMods: { ...s.rdpMods, [k]: v } })} options={modOptions(L)} />
+            <Select<ModTarget>
+              value={s.rdpMods[k]}
+              onChange={(v) => update({ rdpMods: { ...s.rdpMods, [k]: v } })}
+              options={modOptions(L)}
+            />
           </Row>
         ))}
       </Card>
@@ -255,10 +323,10 @@ function VpnSettings() {
   const update = useStore.getState().updateSettings
   return (
     <Card hint={L.settings.vpnHint}>
-      <Row label={L.settings.vpnAfterLast}>
+      <Row label={L.settings.vpnAfterLast} end>
         <Toggle value={s.vpnDisconnectAfterLast} onChange={(vpnDisconnectAfterLast) => update({ vpnDisconnectAfterLast })} />
       </Row>
-      <Row label={L.settings.vpnOnQuit}>
+      <Row label={L.settings.vpnOnQuit} end>
         <Toggle value={s.vpnDisconnectOnQuit} onChange={(vpnDisconnectOnQuit) => update({ vpnDisconnectOnQuit })} />
       </Row>
     </Card>
@@ -300,31 +368,44 @@ function ToolbarSettings() {
     update({ toolbar: next })
   }
   const all = [...toolbar, ...hidden]
+  const size = useStore((st) => st.settings.toolbarSize)
+  const labels = useStore((st) => st.settings.toolbarLabels)
   return (
-    <Card hint={L.settings.toolbarHint}>
-      {all.map((b) => {
-        const shown = toolbar.includes(b)
-        const i = toolbar.indexOf(b)
-        return (
-          <Row key={b} label={L.toolbar[b]}>
-            {shown && (
-              <>
-                <button className="mac-button !px-2" disabled={i === 0} onClick={() => moveBtn(b, -1)}>
-                  ↑
-                </button>
-                <button className="mac-button !px-2" disabled={i === toolbar.length - 1} onClick={() => moveBtn(b, 1)}>
-                  ↓
-                </button>
-              </>
-            )}
-            <Toggle
-              value={shown}
-              onChange={(v) => update({ toolbar: v ? [...toolbar, b] : toolbar.filter((x) => x !== b) })}
-            />
-          </Row>
-        )
-      })}
-    </Card>
+    <>
+      <Card>
+        <Row label={L.settings.toolbarSize}>
+          <Select<ToolbarSize>
+            value={size}
+            onChange={(toolbarSize) => update({ toolbarSize })}
+            options={(['small', 'medium', 'large'] as const).map((value) => ({ value, label: L.settings.toolbarSizes[value] }))}
+          />
+        </Row>
+        <Row label={L.settings.toolbarLabels} end>
+          <Toggle value={labels} onChange={(toolbarLabels) => update({ toolbarLabels })} />
+        </Row>
+      </Card>
+      <Card title={L.settings.toolbarButtons} hint={L.settings.toolbarHint}>
+        {all.map((b) => {
+          const shown = toolbar.includes(b)
+          const i = toolbar.indexOf(b)
+          return (
+            <Row key={b} label={L.toolbar[b]} end>
+              {shown && (
+                <>
+                  <button className="mac-button !px-2" disabled={i === 0} onClick={() => moveBtn(b, -1)}>
+                    ↑
+                  </button>
+                  <button className="mac-button !px-2" disabled={i === toolbar.length - 1} onClick={() => moveBtn(b, 1)}>
+                    ↓
+                  </button>
+                </>
+              )}
+              <Toggle value={shown} onChange={(v) => update({ toolbar: v ? [...toolbar, b] : toolbar.filter((x) => x !== b) })} />
+            </Row>
+          )
+        })}
+      </Card>
+    </>
   )
 }
 
@@ -362,7 +443,7 @@ function Security() {
     <>
       <Card title={L.app.masterPassword} hint={L.settings.masterHint}>
         {enabled ? (
-          <Row label={L.settings.enabled}>
+          <Row label={L.settings.enabled} end>
             <button className="mac-button" disabled={busy} onClick={disable}>
               {L.settings.turnOff}
             </button>
@@ -370,12 +451,12 @@ function Security() {
         ) : (
           <>
             <Row label={L.settings.password}>
-              <input type="password" className="mac-field w-[200px]" value={pw} onChange={(e) => setPw(e.target.value)} />
+              <input type="password" className="mac-field w-full" value={pw} onChange={(e) => setPw(e.target.value)} />
             </Row>
             <Row label={L.settings.again}>
-              <input type="password" className="mac-field w-[200px]" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+              <input type="password" className="mac-field w-full" value={pw2} onChange={(e) => setPw2(e.target.value)} />
             </Row>
-            <Row label="">
+            <Row label="" end>
               <button className="mac-button primary" disabled={busy || !pw} onClick={enable}>
                 {L.settings.turnOn}
               </button>
@@ -389,11 +470,98 @@ function Security() {
         </p>
       )}
       <Card title={L.settings.vaultFile}>
-        <Row label={L.settings.location} hint={vaultPath}>
+        <Row label={L.settings.location} hint={vaultPath} end>
           <button className="mac-button" onClick={() => window.orkestro.app.showVaultInFinder()}>
             {L.settings.showInFinder}
           </button>
         </Row>
+      </Card>
+      <Backups />
+    </>
+  )
+}
+
+/** Settings → Security → Backup: automatic copies of the connections file, restore. */
+function Backups() {
+  const L = useT()
+  const B = L.backup
+  const s = useStore((st) => st.settings)
+  const lang = s.language
+  const update = useStore.getState().updateSettings
+  const [data, setData] = useState<{ dir: string; items: BackupInfo[] } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const reload = () => void window.orkestro.backups.list().then(setData)
+  useEffect(reload, [])
+
+  const fmtDate = (t: number) =>
+    new Date(t).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })
+  const kindLabel = (b: BackupInfo) => (b.kind === 'update' ? B.beforeVersion(b.version ?? '') : B.kinds[b.kind])
+
+  const restore = async (b: BackupInfo) => {
+    if (!window.confirm(B.restoreConfirm(fmtDate(b.time)))) return
+    setBusy(true)
+    const r = await window.orkestro.backups.restore(b.name)
+    setBusy(false)
+    if (!r.ok) return window.alert(`${B.restoreFailed}: ${r.error ?? ''}`)
+    useStore.getState().setSettingsOpen(false)
+    await useStore.getState().init()
+    useStore.getState().showToast(B.restored)
+  }
+
+  return (
+    <>
+      <Card title={B.title} hint={B.hint}>
+        <Row label={B.enabled} end>
+          <Toggle value={s.backupEnabled} onChange={(backupEnabled) => update({ backupEnabled })} />
+        </Row>
+        <Row label={B.frequency}>
+          <Select<BackupFrequency>
+            value={s.backupFrequency}
+            onChange={(backupFrequency) => update({ backupFrequency })}
+            options={(['daily', 'weekly', 'launch'] as const).map((value) => ({ value, label: B.frequencies[value] }))}
+          />
+        </Row>
+        <Row label={B.keep}>
+          <Select<string>
+            value={String(s.backupKeep)}
+            onChange={(v) => update({ backupKeep: Number(v) })}
+            options={[7, 14, 30].map((n) => ({ value: String(n), label: B.keepN(n) }))}
+          />
+        </Row>
+        <Row label={B.folder} hint={data?.dir} end>
+          <button className="mac-button" onClick={() => void window.orkestro.backups.showInFinder()}>
+            {L.settings.showInFinder}
+          </button>
+        </Row>
+        <Row label="" end>
+          <button
+            className="mac-button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              await window.orkestro.backups.now()
+              setBusy(false)
+              reload()
+              useStore.getState().showToast(B.made)
+            }}
+          >
+            {B.now}
+          </button>
+        </Row>
+      </Card>
+      <Card title={B.list}>
+        {data && data.items.length === 0 && (
+          <div className="px-3 py-3 text-[12px]" style={{ color: 'var(--text-2)' }}>
+            {B.empty}
+          </div>
+        )}
+        {data?.items.map((b) => (
+          <Row key={b.name} label={fmtDate(b.time)} hint={`${kindLabel(b)} · ${formatBytes(b.size, L)}`} end>
+            <button className="mac-button" disabled={busy} onClick={() => void restore(b)}>
+              {B.restore}
+            </button>
+          </Row>
+        ))}
       </Card>
     </>
   )
@@ -407,10 +575,10 @@ function Updates() {
   const [busy, setBusy] = useState(false)
   return (
     <Card hint={L.settings.updatesHint}>
-      <Row label={L.settings.checkOnLaunch}>
+      <Row label={L.settings.checkOnLaunch} end>
         <Toggle value={s.checkUpdates} onChange={(checkUpdates) => update({ checkUpdates })} />
       </Row>
-      <Row label={L.settings.checkNow} hint={info ? describeUpdate(info, L) : undefined}>
+      <Row label={L.settings.checkNow} hint={info ? describeUpdate(info, L) : undefined} end>
         {info?.newer && info.url && (
           <button className="mac-button primary" onClick={() => window.orkestro.app.openExternal(info.url!)}>
             {L.common.download}

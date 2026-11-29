@@ -1,5 +1,10 @@
 // System Settings-style elements: grouped cards, rows with controls on the right, hints.
-import { useEffect } from 'react'
+//
+// Row layout (the same in every dialog): label and hint on the left; on the right a control
+// column of one fixed width, so every field starts and ends on the same line. Small icon buttons
+// (copy, show password) go into a reserved slot after the column — reserved in every row of the
+// dialog, so a row with icons is no narrower than one without.
+import { createContext, useContext, useEffect } from 'react'
 import { ResetIcon } from '../icons'
 import { useT } from '../i18n'
 
@@ -58,21 +63,60 @@ export function Card({ title, hint, children }: { title?: string; hint?: string;
   )
 }
 
-export function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+export interface RowLayout {
+  /** Width of the control column in px. */
+  control: number
+  /** Width reserved for icon buttons after the column (0 = none in this dialog). */
+  actions: number
+}
+
+const RowLayoutContext = createContext<RowLayout>({ control: 240, actions: 0 })
+
+/** Sets the row layout for a dialog (control column width, icon slot). */
+export function RowLayoutProvider({ layout, children }: { layout: RowLayout; children: React.ReactNode }) {
+  return <RowLayoutContext.Provider value={layout}>{children}</RowLayoutContext.Provider>
+}
+
+export function Row({
+  label,
+  hint,
+  actions,
+  end,
+  children
+}: {
+  label: string
+  hint?: string
+  /** Icon buttons shown in the reserved slot after the control column. */
+  actions?: React.ReactNode
+  /** Put the controls at the right end of the column (buttons, toggles). */
+  end?: boolean
+  children: React.ReactNode
+}) {
+  const layout = useContext(RowLayoutContext)
   return (
     <div
-      className="flex min-h-[38px] items-center justify-between gap-4 px-3 py-[6px] [&+&]:border-t"
+      className="flex min-h-[38px] items-center gap-4 px-3 py-[6px] [&+&]:border-t"
       style={{ borderColor: 'var(--separator)' }}
     >
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <div>{label}</div>
         {hint && (
-          <div className="text-[11px]" style={{ color: 'var(--text-2)' }}>
+          <div className="truncate text-[11px]" style={{ color: 'var(--text-2)' }} title={hint}>
             {hint}
           </div>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-2">{children}</div>
+      <div
+        className={`relative flex shrink-0 items-center gap-2 ${end ? 'justify-end' : 'justify-start'}`}
+        style={{ width: layout.control }}
+      >
+        {children}
+      </div>
+      {layout.actions > 0 && (
+        <div className="-ml-2 flex shrink-0 items-center justify-end gap-1" style={{ width: layout.actions }}>
+          {actions}
+        </div>
+      )}
     </div>
   )
 }
@@ -83,7 +127,7 @@ export function Toggle({ value, onChange }: { value: boolean; onChange: (v: bool
       role="switch"
       aria-checked={value}
       onClick={() => onChange(!value)}
-      className="relative h-[22px] w-[38px] rounded-full transition-colors"
+      className="relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors"
       style={{ background: value ? 'var(--accent)' : 'rgba(120,120,128,0.32)' }}
     >
       <span
@@ -107,8 +151,7 @@ export function Select<T extends string>({
     <select
       value={value}
       onChange={(e) => onChange(e.target.value as T)}
-      className="mac-field !pr-6"
-      style={{ minWidth: 140 }}
+      className="mac-field w-full !pr-6"
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -138,16 +181,22 @@ export function InheritedSelect<T extends string>({
   const L = useT()
   return (
     <>
+      {/* The reset button sits just left of the column, so the field keeps its width. */}
       {!isDefault && (
-        <button title={L.common.resetToDefault} onClick={() => onChange('default')} style={{ color: 'var(--text-2)' }}>
+        <button
+          title={L.common.resetToDefault}
+          onClick={() => onChange('default')}
+          className="absolute -left-[22px] top-1/2 -translate-y-1/2"
+          style={{ color: 'var(--text-2)' }}
+        >
           <ResetIcon size={14} />
         </button>
       )}
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as T | 'default')}
-        className="mac-field !pr-6"
-        style={{ minWidth: 160, color: isDefault ? 'var(--text-2)' : undefined }}
+        className="mac-field w-full !pr-6"
+        style={{ color: isDefault ? 'var(--text-2)' : undefined }}
       >
         <option value="default">{L.common.default(inheritedLabel)}</option>
         {options.map((o) => (

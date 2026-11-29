@@ -8,6 +8,8 @@ import { SettingsDialog, describeUpdate } from './components/SettingsDialog'
 import { Modal } from './components/ui'
 import { confirmDelete } from './components/Tree'
 import { ConnectionInfoDialog } from './components/ConnectionInfo'
+import { sendCtrlAltDel } from './components/RdpView'
+import { RdmImportDialog, RdmExportDialog } from './components/RdmDialogs'
 import { FolderDialog } from './components/FolderDialog'
 import type { ConnectionNode, FolderNode } from '@shared/model'
 import { tr, useT } from './i18n'
@@ -20,6 +22,8 @@ export function App() {
   const editing = useStore((s) => s.nodes.find((n) => n.id === s.editingId))
   const settingsOpen = useStore((s) => s.settingsOpen)
   const aboutOpen = useStore((s) => s.aboutOpen)
+  const importFlow = useStore((s) => s.importFlow)
+  const exportOpen = useStore((s) => s.exportOpen)
   const L = useT()
 
   useEffect(() => {
@@ -46,7 +50,13 @@ export function App() {
         case 'rename': return sel && s.setRenaming(sel.id)
         case 'delete': return sel && confirmDelete(sel, s.nodes) && s.remove(sel.id)
         case 'import-rdm': return void s.importRdm()
-        case 'export-rdm': return void s.exportRdm()
+        case 'export-rdm': return s.exportRdm()
+        case 'send-cad': {
+          const t = s.tabs.find((x) => x.id === s.activeTab)
+          if (t?.kind !== 'rdp' || t.status !== 'ready') return s.showToast(tr().tools.notRdp)
+          sendCtrlAltDel(t.id)
+          return s.showToast(tr().tools.cadSent)
+        }
         case 'check-updates':
           void window.orkestro.updates.check().then((info) => {
             const L = tr()
@@ -116,6 +126,8 @@ export function App() {
       <ConnectPrompt />
       <Toast />
       <ConnectionInfoDialog />
+      {importFlow && <RdmImportDialog key={importFlow.picked.token} />}
+      {exportOpen && <RdmExportDialog />}
     </div>
   )
 }

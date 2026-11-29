@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Terminal as Xterm } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
@@ -34,12 +34,15 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Xterm | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
+  // The padding around the terminal takes the terminal's own background (no frame in the app color).
+  const [bg, setBg] = useState<string | undefined>(undefined)
 
   useEffect(() => {
     const node = useStore.getState().nodes.find((n) => n.id === tab.nodeId)
     const s = useStore.getState().settings
     const appIsDark = document.documentElement.classList.contains('dark')
     const theme = resolveTheme(node?.kind === 'ssh' ? node.termTheme : undefined, s.terminalTheme, appIsDark)
+    setBg(theme.background)
 
     const term = new Xterm({
       fontFamily: 'ui-monospace, SF Mono, Menlo, monospace',
@@ -99,9 +102,9 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
   }, [active, tab.id])
 
   return (
-    <div className="relative h-full w-full" style={{ background: 'var(--content)' }}>
+    <div className="relative h-full w-full" style={{ background: bg ?? 'var(--content)' }}>
       <SessionOverlay tab={tab} />
-      <div ref={boxRef} className="h-full w-full" style={{ padding: '6px 8px' }} />
+      <div ref={boxRef} className="h-full w-full" style={{ padding: '6px 10px' }} />
     </div>
   )
 }

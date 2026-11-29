@@ -1,8 +1,12 @@
 import { useEffect } from 'react'
 import { useStore } from './store'
 import { ICON_PALETTE } from './icons'
+import type { NodeKind } from '@shared/model'
 
-/** Applies theme, density, contrast and accent to <html>. */
+const WEIGHT = { regular: 400, medium: 500, semibold: 600 } as const
+const SPACING = { normal: '0', tight: '-0.01em', tighter: '-0.02em' } as const
+
+/** Applies theme, connection list look (text, rows, icons), contrast and accent to <html>. */
 export function useThemeEffect(): void {
   const settings = useStore((s) => s.settings)
   const accent = useStore((s) => s.accent)
@@ -10,7 +14,12 @@ export function useThemeEffect(): void {
   useEffect(() => {
     const root = document.documentElement
     root.style.setProperty('--accent', accent)
-    root.classList.toggle('density-regular', settings.density === 'regular')
+    root.style.setProperty('--row-h', `${settings.listRowHeight}px`)
+    root.style.setProperty('--icon', `${settings.listIconSize}px`)
+    root.style.setProperty('--list-font-size', `${settings.listFontSize}px`)
+    root.style.setProperty('--list-weight', String(WEIGHT[settings.listFontWeight]))
+    root.style.setProperty('--list-spacing', SPACING[settings.listLetterSpacing])
+    root.classList.toggle('list-thin', settings.listTextRendering === 'thin')
     root.classList.toggle('contrast-normal', settings.contrast === 'normal')
 
     const media = window.matchMedia('(prefers-color-scheme: dark)')
@@ -21,11 +30,17 @@ export function useThemeEffect(): void {
     apply()
     media.addEventListener('change', apply)
     return () => media.removeEventListener('change', apply)
-  }, [settings.theme, settings.density, settings.contrast, accent])
+  }, [settings, accent])
 }
 
-export function useIconColor(): string {
+/** Icon colors when each kind has its own (Settings → Connection List → Icon color: by type). */
+export const TYPE_COLORS: Record<NodeKind, string> = { folder: '#4a9ff5', rdp: '#f7821b', ssh: '#62ba46' }
+
+/** Icon color for a node kind: one chosen color, or per kind. */
+export function useIconColor(): (kind: NodeKind) => string {
   const idx = useStore((s) => s.settings.iconColor)
+  const mode = useStore((s) => s.settings.iconColorMode)
   const accent = useStore((s) => s.accent)
-  return idx >= 0 ? (ICON_PALETTE[idx]?.color ?? accent) : accent
+  const single = idx >= 0 ? (ICON_PALETTE[idx]?.color ?? accent) : accent
+  return (kind) => (mode === 'type' ? TYPE_COLORS[kind] : single)
 }

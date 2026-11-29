@@ -13,6 +13,11 @@ export interface ExportOptions {
   encodeRdm: (plaintext: string, kind: 'rdp' | 'ssh') => string | null
   /** DatabaseID to write — from the original file when it was imported. */
   databaseId?: string
+  /**
+   * Only these folders (ids) with the connections directly in them; undefined = the whole tree.
+   * A folder whose parent is not exported becomes a top-level folder in the file.
+   */
+  folders?: Set<string>
 }
 
 const builder = new XMLBuilder({
@@ -22,10 +27,16 @@ const builder = new XMLBuilder({
   processEntities: true
 })
 
-function groupPath(nodes: TreeNode[], node: TreeNode): string {
+function groupPath(nodes: TreeNode[], node: TreeNode, included?: Set<string>): string {
   // For a connection: the parent folders' path; for a folder: including itself.
   const chain = ancestry(nodes, node.id)
-  const folders = node.kind === 'folder' ? chain : chain.slice(0, -1)
+  let folders = node.kind === 'folder' ? chain : chain.slice(0, -1)
+  // Exporting part of the tree: the path starts at the nearest folder that is not exported.
+  if (included) {
+    let start = folders.length
+    while (start > 0 && included.has(folders[start - 1]!.id)) start--
+    folders = folders.slice(start)
+  }
   return folders.map((n) => n.name).join('\\')
 }
 
@@ -36,7 +47,7 @@ function connectionObject(nodes: TreeNode[], node: TreeNode, opts: ExportOptions
   delete base.MetaInformation
 
   base.Name = node.name
-  base.Group = node.kind === 'folder' ? groupPath(nodes, node) : groupPath(nodes, node)
+  base.Group = groupPath(nodes, node, opts.folders)
 
   if (node.kind === 'folder') {
     base.ConnectionType = 'Group'
@@ -86,7 +97,11 @@ function ordered(nodes: TreeNode[]): TreeNode[] {
 }
 
 export function exportRdm(nodes: TreeNode[], opts: ExportOptions): string {
-  const list = ordered(nodes).map((n) => connectionObject(nodes, n, opts))
+  const sel = opts.folders
+  const picked = ordered(nodes).filter((n) =>
+    !sel ? true : n.kind === 'folder' ? sel.has(n.id) : n.parentId !== null && sel.has(n.parentId)
+  )
+  const list = picked.map((n) => connectionObject(nodes, n, opts))
   const doc = {
     '?xml': { '@_version': '1.0', '@_encoding': 'utf-8' },
     RDMExport: {

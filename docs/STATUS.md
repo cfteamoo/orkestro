@@ -39,11 +39,20 @@ Kept up to date for the owner and for future sessions.
   drawing (helper FRAME mark), no right-edge strip, High DPI cursor size, tab highlight and menu,
   Close on the ended/error screen, opaque connecting screen.
 
+- **1.10 — import/export by folder, backups, tidy dialogs.** Two-step .rdm import (pick → dialog
+  with destination and checked file folders), export of the whole tree or checked folders (paths
+  start at the first exported folder), merge on re-import (folders by name, connections by name +
+  address → updated). Daily backups with list/restore (`VaultStore.autoBackupIfDue`,
+  `restoreBackup`). Folder menu Add ▸ submenu, Tools → Send Ctrl+Alt+Del, tab chips, list look and
+  toolbar size settings, one row layout for all dialogs (`RowLayoutProvider`), SSH padding color.
+
 ## Waiting for the owner
+
+- **Share with another Orkestro** (password-protected export file): proposed, not confirmed yet.
 
 - **.rdm files exported with a password** (Devolutions Crypto container): detected and explained,
   not imported. Exports without a password work with passwords.
-- **Testing 1.9 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
+- **Testing 1.10 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
   could only be compiled and unit-tested here, not run against a server.
 - **Local terminal** (node-pty, native; builds on macOS).
 - **Certificate checks** in the RDP helper (currently the server certificate is accepted).

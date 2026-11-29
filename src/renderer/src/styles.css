@@ -27,8 +27,14 @@
   --list-text: #3a3a3c;
 }
 
-:root.density-regular {
-  --row-h: 28px;
+/* Connection list look (values set from Settings by theme.ts). */
+.conn-list {
+  font-size: var(--list-font-size, 13px);
+  font-weight: var(--list-weight, 400);
+  letter-spacing: var(--list-spacing, 0);
+}
+:root.list-thin .conn-list {
+  -webkit-font-smoothing: antialiased;
 }
 
 :root.dark {
@@ -145,4 +151,19 @@ select {
 }
 .spinner {
   animation: ork-spin 0.9s linear infinite;
+}
+
+/* Tab bar: inactive tabs are grey chips (darker on hover), the active one is accent-tinted
+   with a 2 px accent line at the bottom. */
+.tab-chip {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  box-shadow: inset 0 0 0 0.5px var(--separator);
+}
+.tab-chip:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.tab-chip.active {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 500;
 }

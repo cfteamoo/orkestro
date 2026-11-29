@@ -3,7 +3,7 @@ import type { FolderNode, GfxMode } from '@shared/model'
 import type { VpnService } from '@shared/vpn'
 import { resolveGfx } from '@shared/rdp'
 import { useStore } from '../store'
-import { Modal, Card, Row, InheritedSelect } from './ui'
+import { Modal, Card, Row, InheritedSelect, RowLayoutProvider } from './ui'
 import { FolderIcon } from '../icons'
 import { useIconColor } from '../theme'
 import { gfxOptions } from './SettingsDialog'
@@ -20,7 +20,10 @@ export function FolderDialog({ node }: { node: FolderNode }) {
   const [vpns, setVpns] = useState<VpnService[] | null>(null)
 
   useEffect(() => {
-    void window.orkestro.vpn.list().then(setVpns).catch(() => setVpns([]))
+    void window.orkestro.vpn
+      .list()
+      .then(setVpns)
+      .catch(() => setVpns([]))
   }, [])
 
   const close = () => useStore.getState().openEditor(null)
@@ -35,31 +38,43 @@ export function FolderDialog({ node }: { node: FolderNode }) {
   return (
     <Modal width={560} height={420} onClose={close}>
       <div className="flex items-center gap-3 px-5 pb-3 pt-4">
-        <FolderIcon size={28} color={iconColor} />
+        <FolderIcon size={28} color={iconColor('folder')} />
         <div className="truncate text-[15px] font-semibold">{draft.name}</div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1">
-        <Card>
-          <Row label={L.conn.name}>
-            <input autoFocus className="mac-field w-[280px]" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-          </Row>
-        </Card>
-        <Card title="RDP" hint={L.folder.rdpHint}>
-          <Row label={L.settings.graphicsMode}>
-            <InheritedSelect<GfxMode>
-              value={draft.gfx ?? 'default'}
-              inheritedLabel={gfxLabel}
-              onChange={(gfx) => setDraft({ ...draft, gfx })}
-              options={gfxOptions(L)}
-            />
-          </Row>
-        </Card>
-        <Card title="VPN" hint={L.folder.vpnHint}>
-          <Row label={L.conn.vpnService} hint={vpns && vpns.length === 0 ? L.conn.noVpns : undefined}>
-            <VpnSelect services={vpns} value={draft.vpn ?? ''} emptyLabel={L.conn.vpnNone} onChange={(v) => setDraft({ ...draft, vpn: v || undefined })} />
-          </Row>
-        </Card>
-      </div>
+      <RowLayoutProvider layout={{ control: 280, actions: 0 }}>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1">
+          <Card>
+            <Row label={L.conn.name}>
+              <input
+                autoFocus
+                className="mac-field w-full"
+                value={draft.name}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              />
+            </Row>
+          </Card>
+          <Card title="RDP" hint={L.folder.rdpHint}>
+            <Row label={L.settings.graphicsMode}>
+              <InheritedSelect<GfxMode>
+                value={draft.gfx ?? 'default'}
+                inheritedLabel={gfxLabel}
+                onChange={(gfx) => setDraft({ ...draft, gfx })}
+                options={gfxOptions(L)}
+              />
+            </Row>
+          </Card>
+          <Card title="VPN" hint={L.folder.vpnHint}>
+            <Row label={L.conn.vpnService} hint={vpns && vpns.length === 0 ? L.conn.noVpns : undefined}>
+              <VpnSelect
+                services={vpns}
+                value={draft.vpn ?? ''}
+                emptyLabel={L.conn.vpnNone}
+                onChange={(v) => setDraft({ ...draft, vpn: v || undefined })}
+              />
+            </Row>
+          </Card>
+        </div>
+      </RowLayoutProvider>
       <div className="flex justify-end gap-2 px-5 py-4">
         <button className="mac-button" onClick={close}>
           {L.common.cancel}

@@ -52,14 +52,9 @@ export function Main() {
                 e.preventDefault()
                 if (t.kind !== 'home') setTabMenu({ x: e.clientX, y: e.clientY, tab: t })
               }}
-              className="no-drag group relative flex h-[26px] max-w-[200px] items-center gap-[6px] rounded-[6px] px-[9px] text-[12px]"
-              style={{
-                // Active tab: accent tint with a 2 px accent line at the bottom.
-                background: act ? 'color-mix(in srgb, var(--accent) 15%, transparent)' : undefined,
-                boxShadow: act ? 'inset 0 -2px 0 var(--accent)' : undefined,
-                fontWeight: act ? 500 : undefined,
-                opacity: t.status === 'closed' ? 0.5 : 1
-              }}
+              // Every tab is a chip (see .tab-chip in styles.css); the active one is accent-tinted.
+              className={`tab-chip no-drag group relative flex h-[26px] max-w-[200px] items-center gap-[6px] rounded-[6px] px-[9px] text-[12px]${act ? ' active' : ''}`}
+              style={{ opacity: t.status === 'closed' ? 0.5 : 1 }}
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
                 <span className={t.kind === 'home' ? '' : 'group-hover:invisible'}>
@@ -188,7 +183,7 @@ function HomeView() {
                   onDoubleClick={() => openResult(n.id)}
                   className="flex items-center gap-3 rounded-[6px] px-3 py-[6px] hover:bg-[var(--hover)]"
                 >
-                  <NodeIcon kind={n.kind} size={18} color={iconColor} />
+                  <NodeIcon kind={n.kind} size={18} color={iconColor(n.kind)} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate">{n.name || L.common.unnamed}</div>
                     <div className="truncate text-[11px]" style={{ color: 'var(--text-2)' }}>
