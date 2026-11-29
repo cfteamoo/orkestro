@@ -27,7 +27,7 @@ const locked = new Map<string, { text: string; fileName: string }>()
 
 function describe(token: string, fileName: string, parsed: ParsedRdm): RdmPicked {
   const count = (k: string) => parsed.connections.filter((c) => c.kind === k).length
-  return { ok: true, token, fileName, folders: fileFolders(parsed), rdp: count('rdp'), ssh: count('ssh') }
+  return { ok: true, token, fileName, folders: fileFolders(parsed), rdp: count('rdp'), ssh: count('ssh'), ftp: count('ftp') }
 }
 
 export async function pickRdm(win: BrowserWindow | null): Promise<RdmPicked> {
@@ -121,6 +121,7 @@ export async function importPicked(
       folders: built.folders,
       rdp: built.rdp,
       ssh: built.ssh,
+      ftp: built.ftp,
       updated: built.updated,
       passwordsImported: built.passwordsImported,
       passwordsFailed: built.passwordsFailed,

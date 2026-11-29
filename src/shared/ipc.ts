@@ -1,5 +1,6 @@
 // Contract between main and renderer. The renderer only sees this API (via preload), no Node.
 
+import type { FilesProto, RemoteEntry } from './files'
 import type { TreeNode, Settings } from './model'
 
 export interface VaultInfo {
@@ -44,6 +45,7 @@ export type MenuCommand =
   | 'new-folder'
   | 'new-rdp'
   | 'new-ssh'
+  | 'new-ftp'
   | 'settings'
   | 'about'
   | 'check-updates'
@@ -65,6 +67,7 @@ export interface ImportSummary {
   folders?: number
   rdp?: number
   ssh?: number
+  ftp?: number
   /** Existing connections updated (same name and address in the same folder). */
   updated?: number
   passwordsImported?: number
@@ -86,6 +89,7 @@ export interface RdmPicked {
   folders?: string[][]
   rdp?: number
   ssh?: number
+  ftp?: number
 }
 
 export interface ExportSummary {
@@ -158,6 +162,29 @@ export interface OrkestroApi {
     resize(sessionId: string, cols: number, rows: number): void
     close(sessionId: string): void
     onData(cb: (e: { sessionId: string; data: string }) => void): () => void
+    onStatus(cb: (e: SshStatusEvent) => void): () => void
+  }
+  files: {
+    /** Connect; returns the folder to show first. */
+    open(req: FilesOpenRequest): Promise<FilesResult<string>>
+    list(sessionId: string, path: string): Promise<FilesResult<RemoteEntry[]>>
+    mkdir(sessionId: string, path: string): Promise<FilesResult<void>>
+    rename(sessionId: string, from: string, to: string): Promise<FilesResult<void>>
+    remove(sessionId: string, items: { path: string; dir: boolean }[]): Promise<FilesResult<void>>
+    chmod(sessionId: string, path: string, mode: number): Promise<FilesResult<void>>
+    /** Download into ~/Downloads; returns that folder. */
+    download(sessionId: string, items: { path: string; entry: RemoteEntry }[]): Promise<FilesResult<string>>
+    upload(sessionId: string, localPaths: string[], remoteDir: string): Promise<FilesResult<void>>
+    /** "Upload…": pick files and folders in a dialog, then upload them. */
+    pickUpload(sessionId: string, remoteDir: string): Promise<FilesResult<number>>
+    /** Open in the default app (edit = default text editor, saved changes go back to the server). */
+    openFile(sessionId: string, path: string, entry: RemoteEntry, edit: boolean): Promise<FilesResult<void>>
+    cancel(sessionId: string, transferId: string): void
+    close(sessionId: string): void
+    showInFinder(path: string): void
+    /** Local path of a file dropped from Finder. */
+    pathForFile(file: File): string
+    onTransfer(cb: (e: FilesTransferEvent) => void): () => void
     onStatus(cb: (e: SshStatusEvent) => void): () => void
   }
   vpn: {
@@ -253,6 +280,38 @@ export interface SshOpenRequest {
   rows: number
   username?: string
   password?: string
+  /** Folder to cd into once the shell is up ("Open in Terminal" from the file tab). */
+  cwd?: string
+}
+
+/** File tab (SFTP on an SSH connection, or an FTP connection). */
+export interface FilesOpenRequest {
+  sessionId: string
+  nodeId: string
+  proto: FilesProto
+  username?: string
+  password?: string
+}
+
+export type FilesResult<T> = { ok: true; value: T } | { ok: false; error: string }
+
+/** One row in the transfers panel: a file or a whole folder. */
+export interface FilesTransferEvent {
+  sessionId: string
+  id: string
+  dir: 'up' | 'down'
+  name: string
+  /** Remote folder (uploads) or local folder (downloads). */
+  target: string
+  done: number
+  total: number
+  state: 'queued' | 'running' | 'done' | 'error' | 'canceled'
+  error?: string
+  startedAt?: number
+  /** Download to open in an app, or upload of a file edited locally. */
+  purpose?: 'open' | 'edit'
+  /** Downloads: the local file or folder (for "Show in Finder"). */
+  local?: string
 }
 
 export interface SshStatusEvent {
@@ -292,6 +351,21 @@ export const IPC = {
   sshClose: 'ssh:close',
   sshData: 'ssh:data',
   sshStatus: 'ssh:status',
+  filesOpen: 'files:open',
+  filesList: 'files:list',
+  filesMkdir: 'files:mkdir',
+  filesRename: 'files:rename',
+  filesRemove: 'files:remove',
+  filesChmod: 'files:chmod',
+  filesDownload: 'files:download',
+  filesUpload: 'files:upload',
+  filesPickUpload: 'files:pick-upload',
+  filesOpenFile: 'files:open-file',
+  filesCancel: 'files:cancel',
+  filesClose: 'files:close',
+  filesShow: 'files:show',
+  filesTransfer: 'files:transfer',
+  filesStatus: 'files:status',
   backupsList: 'backups:list',
   backupsNow: 'backups:now',
   backupsRestore: 'backups:restore',

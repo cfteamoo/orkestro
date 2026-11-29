@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC, type OrkestroApi, type MenuCommand } from '@shared/ipc'
 
 function on<T>(channel: string, cb: (v: T) => void): () => void {
@@ -47,6 +47,24 @@ const api: OrkestroApi = {
     close: (sessionId) => ipcRenderer.send(IPC.sshClose, sessionId),
     onData: (cb) => on(IPC.sshData, cb),
     onStatus: (cb) => on(IPC.sshStatus, cb)
+  },
+  files: {
+    open: (req) => ipcRenderer.invoke(IPC.filesOpen, req),
+    list: (id, path) => ipcRenderer.invoke(IPC.filesList, id, path),
+    mkdir: (id, path) => ipcRenderer.invoke(IPC.filesMkdir, id, path),
+    rename: (id, from, to) => ipcRenderer.invoke(IPC.filesRename, id, from, to),
+    remove: (id, items) => ipcRenderer.invoke(IPC.filesRemove, id, items),
+    chmod: (id, path, mode) => ipcRenderer.invoke(IPC.filesChmod, id, path, mode),
+    download: (id, items) => ipcRenderer.invoke(IPC.filesDownload, id, items),
+    upload: (id, paths, dir) => ipcRenderer.invoke(IPC.filesUpload, id, paths, dir),
+    pickUpload: (id, dir) => ipcRenderer.invoke(IPC.filesPickUpload, id, dir),
+    openFile: (id, path, entry, edit) => ipcRenderer.invoke(IPC.filesOpenFile, id, path, entry, edit),
+    cancel: (id, transferId) => ipcRenderer.send(IPC.filesCancel, id, transferId),
+    close: (id) => ipcRenderer.send(IPC.filesClose, id),
+    showInFinder: (path) => ipcRenderer.send(IPC.filesShow, path),
+    pathForFile: (file) => webUtils.getPathForFile(file),
+    onTransfer: (cb) => on(IPC.filesTransfer, cb),
+    onStatus: (cb) => on(IPC.filesStatus, cb)
   },
   vpn: {
     list: () => ipcRenderer.invoke(IPC.vpnList),

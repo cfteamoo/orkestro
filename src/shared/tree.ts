@@ -2,7 +2,7 @@
 
 import type { TreeNode, NodeKind, SortMode } from './model'
 
-const KIND_RANK: Record<NodeKind, number> = { folder: 0, rdp: 1, ssh: 2 }
+const KIND_RANK: Record<NodeKind, number> = { folder: 0, rdp: 1, ssh: 2, ftp: 3 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 

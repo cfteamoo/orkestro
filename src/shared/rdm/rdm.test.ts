@@ -118,6 +118,15 @@ describe('export back', () => {
     expect(gw.password!.ct).toBe('secret-ssh')
   })
 
+  it('leaves FTP connections out of .rdm (RDM has its own FTP format)', () => {
+    const r = buildNodes(parseRdm(SAMPLE), { decodeRdm, encryptPlain })
+    const ftp = { id: 'ftp1', kind: 'ftp', name: 'Hosting', parentId: null, order: 9, host: 'ftp.test', port: 21, username: '', password: null, encryption: 'explicit' } as const
+    const xml = exportRdm([...r.nodes, ftp], { decryptVault, encodeRdm, databaseId: 'db-123' })
+    expect(xml).not.toContain('Hosting')
+    const again = buildNodes(parseRdm(xml), { decodeRdm, encryptPlain })
+    expect([again.folders, again.rdp, again.ssh, again.ftp]).toEqual([2, 1, 1, 0])
+  })
+
   it('keeps foreign fields (OptimizeForRetinaDisplays)', () => {
     const r = buildNodes(parseRdm(SAMPLE), { decodeRdm, encryptPlain })
     const xml = exportRdm(r.nodes, { decryptVault, encodeRdm, databaseId: 'db-123' })

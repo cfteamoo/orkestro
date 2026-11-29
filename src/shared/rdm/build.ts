@@ -8,7 +8,8 @@
 //   - a connection of the same kind with the same name and address in the same folder is updated
 //     (username, domain, password, port), everything else of it is kept.
 
-import type { TreeNode, FolderNode, RdpNode, SshNode, Secret, ConnectionNode } from '../model'
+import type { TreeNode, FolderNode, RdpNode, SshNode, FtpNode, Secret, ConnectionNode } from '../model'
+import { FTP_PORT } from '../model'
 import { newId } from '../tree'
 import type { ImportedConnection, ParsedRdm } from './parse'
 
@@ -31,6 +32,7 @@ export interface BuildResult {
   /** Connections added. */
   rdp: number
   ssh: number
+  ftp: number
   /** Existing connections updated. */
   updated: number
   /** Passwords that could not be decoded. */
@@ -43,7 +45,7 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 export function buildNodes(parsed: ParsedRdm, opts: BuildOptions): BuildResult {
   const { decodeRdm, encryptPlain, targetParentId = null } = opts
   const nodes: TreeNode[] = [...(opts.existing ?? [])]
-  const res: BuildResult = { nodes, folders: 0, rdp: 0, ssh: 0, updated: 0, passwordsFailed: 0, passwordsImported: 0 }
+  const res: BuildResult = { nodes, folders: 0, rdp: 0, ssh: 0, ftp: 0, updated: 0, passwordsFailed: 0, passwordsImported: 0 }
 
   const nextOrder = (parentId: string | null): number => {
     let max = -1
@@ -75,6 +77,7 @@ export function buildNodes(parsed: ParsedRdm, opts: BuildOptions): BuildResult {
       return encryptPlain(c.plainPassword)
     }
     if (!c.safePassword) return null
+    if (c.kind === 'ftp') return null
     const plain = decodeRdm(c.safePassword, c.kind)
     if (plain === null) {
       res.passwordsFailed++
@@ -131,6 +134,9 @@ export function buildNodes(parsed: ParsedRdm, opts: BuildOptions): BuildResult {
     if (c.kind === 'rdp') {
       nodes.push({ ...base, kind: 'rdp', port: c.port ?? 3389, domain: c.domain ?? '' } as RdpNode)
       res.rdp++
+    } else if (c.kind === 'ftp') {
+      nodes.push({ encryption: 'explicit', ...base, kind: 'ftp', port: c.port ?? FTP_PORT } as FtpNode)
+      res.ftp++
     } else {
       nodes.push({ ...base, kind: 'ssh', port: c.port ?? 22 } as SshNode)
       res.ssh++

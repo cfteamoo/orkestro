@@ -1,7 +1,8 @@
 import { create } from 'zustand'
-import type { TreeNode, Settings, NodeKind, FolderNode, RdpNode, SshNode } from '@shared/model'
+import type { TreeNode, Settings, NodeKind, FolderNode, RdpNode, SshNode, FtpNode, ConnectionNode } from '@shared/model'
 import { DEFAULT_SETTINGS } from '@shared/model'
-import type { VaultInfo, AppInfo, SshStatusEvent, RdpFileEvent, RdmPicked, UpdateInfo } from '@shared/ipc'
+import type { VaultInfo, AppInfo, SshStatusEvent, RdpFileEvent, RdmPicked, UpdateInfo, FilesTransferEvent } from '@shared/ipc'
+import type { FilesProto } from '@shared/files'
 import { removeNode, moveNode, nextOrder, newId, descendantIds } from '@shared/tree'
 import { strings } from '@shared/i18n'
 
@@ -9,7 +10,9 @@ export type SessionStatus = 'connecting' | 'ready' | 'closed' | 'error'
 
 export interface Tab {
   id: string // also the session id
-  kind: 'home' | 'ssh' | 'rdp'
+  kind: 'home' | 'ssh' | 'rdp' | 'files'
+  /** File tabs: SFTP (on an SSH connection) or FTP. */
+  proto?: FilesProto
   nodeId?: string
   title: string
   status?: SessionStatus
@@ -22,12 +25,15 @@ export interface Tab {
 
 export interface PendingConnect {
   nodeId: string
-  kind: 'rdp' | 'ssh'
+  /** What opens after the prompt: a terminal, a remote desktop, or a file tab. */
+  kind: 'rdp' | 'ssh' | 'sftp' | 'ftp'
   name: string
   /** Saved values shown in the prompt (editable for this connection only). */
   username: string
   domain: string
   needPassword: boolean
+  /** SSH: folder to open the shell in. */
+  cwd?: string
 }
 
 const api = () => window.orkestro
@@ -69,6 +75,10 @@ interface State {
   activeVpns: string[]
   /** Clipboard file transfer per RDP session (offer, progress, result). */
   fileTransfers: Record<string, Exclude<RdpFileEvent, { kind: 'clear' }>>
+  /** File tab transfers per session, newest last. */
+  fileJobs: Record<string, FilesTransferEvent[]>
+  setFileJob(e: FilesTransferEvent): void
+  clearFileJobs(sessionId: string): void
 
   setFileTransfer(e: RdpFileEvent): void
 
@@ -97,8 +107,16 @@ interface State {
   copyPassword(nodeId: string): Promise<void>
 
   openOrFocusSsh(nodeId: string): void
-  openAnotherSsh(nodeId: string): void
+  openAnotherSsh(nodeId: string, cwd?: string): void
   openRdp(nodeId: string): void
+  /** File tab on an SSH connection (SFTP). */
+  openSftp(nodeId: string): void
+  /** FTP connection: switches to its tab if open. */
+  openFtp(nodeId: string): void
+  /** Double click / Connect on any connection. */
+  connectNode(nodeId: string): void
+  /** Switch to an open tab of this connection (terminal or desktop first); false if none. */
+  focusNode(nodeId: string): boolean
   connectWith(username: string, password: string, domain?: string): void
   cancelConnect(): void
   setActiveTab(id: string): void
@@ -138,7 +156,7 @@ function persist(nodes: TreeNode[]): void {
 }
 
 /** One-time username/password for a session (from the connect prompt). The view takes and removes them. */
-type Creds = { username?: string; password?: string; domain?: string }
+type Creds = { username?: string; password?: string; domain?: string; cwd?: string }
 const pendingCreds = new Map<string, Creds>()
 export function takeCreds(sessionId: string): Creds {
   const c = pendingCreds.get(sessionId) ?? {}
@@ -149,13 +167,45 @@ export function takeCreds(sessionId: string): Creds {
 function startSessionTab(
   set: (p: Partial<State>) => void,
   get: () => State,
-  node: SshNode | RdpNode,
-  creds: Creds
+  node: ConnectionNode,
+  creds: Creds,
+  what: PendingConnect['kind'] = node.kind
 ): void {
   const id = newId()
   pendingCreds.set(id, creds)
-  const tab: Tab = { id, kind: node.kind, nodeId: node.id, title: node.name || node.host, status: 'connecting' }
+  const name = node.name || node.host
+  const tab: Tab =
+    what === 'sftp' || what === 'ftp'
+      ? {
+          id,
+          kind: 'files',
+          proto: what,
+          nodeId: node.id,
+          title: what === 'sftp' ? strings(get().settings.language).fileTab.title(name) : name,
+          status: 'connecting'
+        }
+      : { id, kind: what, nodeId: node.id, title: name, status: 'connecting' }
   set({ tabs: [...get().tabs, tab], activeTab: id })
+}
+
+/** Ask for a missing username/password first, or open the tab right away. */
+function openWithPrompt(set: (p: Partial<State>) => void, get: () => State, node: ConnectionNode, what: PendingConnect['kind']): void {
+  const needPassword = !node.password
+  // FTP may log in anonymously (no username): then nothing is asked.
+  const ask = node.kind === 'ftp' ? !!node.username && needPassword : !node.username || needPassword
+  if (ask) {
+    return set({
+      pendingConnect: {
+        nodeId: node.id,
+        kind: what,
+        name: node.name || node.host,
+        username: node.username,
+        domain: node.kind === 'rdp' ? node.domain : '',
+        needPassword
+      }
+    })
+  }
+  startSessionTab(set, get, node, {}, what)
 }
 
 /** Where a new node goes: into the selected folder or next to the selected connection. */
@@ -197,6 +247,7 @@ export const useStore = create<State>((set, get) => ({
   vpnSteps: {},
   activeVpns: [],
   fileTransfers: {},
+  fileJobs: {},
   importFlow: null,
   exportFlow: null,
 
@@ -207,6 +258,22 @@ export const useStore = create<State>((set, get) => ({
       else fileTransfers[e.sessionId] = e
       return { fileTransfers }
     })
+  },
+
+  setFileJob(e) {
+    set((s) => {
+      const list = [...(s.fileJobs[e.sessionId] ?? [])]
+      const i = list.findIndex((x) => x.id === e.id)
+      if (i >= 0) list[i] = e
+      else list.push(e)
+      return { fileJobs: { ...s.fileJobs, [e.sessionId]: list } }
+    })
+  },
+
+  clearFileJobs(sessionId) {
+    set((s) => ({
+      fileJobs: { ...s.fileJobs, [sessionId]: (s.fileJobs[sessionId] ?? []).filter((x) => x.state === 'queued' || x.state === 'running') }
+    }))
   },
 
   setVpnStep(sessionId, step) {
@@ -280,12 +347,14 @@ export const useStore = create<State>((set, get) => ({
 
   openOrFocusSsh(nodeId) {
     // Clicking a live connection switches to its tab instead of reconnecting.
-    const existing = get().tabs.find((t) => t.nodeId === nodeId && t.status !== 'closed' && t.status !== 'error')
+    const existing = get().tabs.find(
+      (t) => t.kind === 'ssh' && t.nodeId === nodeId && t.status !== 'closed' && t.status !== 'error'
+    )
     if (existing) return set({ activeTab: existing.id })
     get().openAnotherSsh(nodeId)
   },
 
-  openAnotherSsh(nodeId) {
+  openAnotherSsh(nodeId, cwd) {
     const node = get().nodes.find((n) => n.id === nodeId)
     if (!node || node.kind !== 'ssh') return
     const needPassword = !node.password
@@ -297,11 +366,12 @@ export const useStore = create<State>((set, get) => ({
           name: node.name || node.host,
           username: node.username,
           domain: '',
-          needPassword
+          needPassword,
+          cwd
         }
       })
     }
-    startSessionTab(set, get, node, {})
+    startSessionTab(set, get, node, { cwd })
   },
 
   openRdp(nodeId) {
@@ -325,17 +395,52 @@ export const useStore = create<State>((set, get) => ({
     startSessionTab(set, get, node, {})
   },
 
+  openSftp(nodeId) {
+    const node = get().nodes.find((n) => n.id === nodeId)
+    if (!node || node.kind !== 'ssh') return
+    openWithPrompt(set, get, node, 'sftp')
+  },
+
+  openFtp(nodeId) {
+    const existing = get().tabs.find((t) => t.nodeId === nodeId && t.status !== 'closed' && t.status !== 'error')
+    if (existing) return set({ activeTab: existing.id })
+    const node = get().nodes.find((n) => n.id === nodeId)
+    if (!node || node.kind !== 'ftp') return
+    openWithPrompt(set, get, node, 'ftp')
+  },
+
+  focusNode(nodeId) {
+    const live = get().tabs.filter((t) => t.nodeId === nodeId && t.status !== 'closed' && t.status !== 'error')
+    const t = live.find((x) => x.kind !== 'files') ?? live[0]
+    if (t) set({ activeTab: t.id })
+    return !!t
+  },
+
+  connectNode(nodeId) {
+    const n = get().nodes.find((x) => x.id === nodeId)
+    if (n?.kind === 'ssh') get().openOrFocusSsh(nodeId)
+    else if (n?.kind === 'rdp') get().openRdp(nodeId)
+    else if (n?.kind === 'ftp') get().openFtp(nodeId)
+  },
+
   connectWith(username, password, domain) {
     const pc = get().pendingConnect
     if (!pc) return
     const node = get().nodes.find((n) => n.id === pc.nodeId)
     set({ pendingConnect: null })
-    if (!node || (node.kind !== 'ssh' && node.kind !== 'rdp')) return
-    startSessionTab(set, get, node, {
-      username: username || undefined,
-      password: password || undefined,
-      domain: node.kind === 'rdp' ? domain : undefined
-    })
+    if (!node || node.kind === 'folder') return
+    startSessionTab(
+      set,
+      get,
+      node,
+      {
+        username: username || undefined,
+        password: password || undefined,
+        domain: node.kind === 'rdp' ? domain : undefined,
+        cwd: pc.cwd
+      },
+      pc.kind
+    )
   },
 
   cancelConnect: () => set({ pendingConnect: null }),
@@ -344,6 +449,7 @@ export const useStore = create<State>((set, get) => ({
     if (id === 'home') return
     const tab = get().tabs.find((t) => t.id === id)
     if (tab?.kind === 'rdp') window.orkestro.rdp.close(id)
+    else if (tab?.kind === 'files') window.orkestro.files.close(id)
     else window.orkestro.ssh.close(id)
     set((s) => {
       const tabs = s.tabs.filter((t) => t.id !== id)
@@ -382,7 +488,7 @@ export const useStore = create<State>((set, get) => ({
     const st = await api().vault.state()
     set({ nodes: st.nodes })
     const lines = [
-      L.counts(r.folders ?? 0, r.rdp ?? 0, r.ssh ?? 0),
+      L.counts(r.folders ?? 0, r.rdp ?? 0, r.ssh ?? 0, r.ftp ?? 0),
       ...(r.updated ? [L.updated(r.updated)] : []),
       L.passwordsImported(r.passwordsImported ?? 0),
       ...(r.passwordsFailed ? [L.passwordsFailed(r.passwordsFailed)] : []),
@@ -490,10 +596,12 @@ export const useStore = create<State>((set, get) => ({
     const { nodes, selectedId } = get()
     const parentId = insertParent(nodes, selectedId)
     const base = { id: newId(), name: '', parentId, order: nextOrder(nodes, parentId) }
-    const node: RdpNode | SshNode =
+    const node: RdpNode | SshNode | FtpNode =
       kind === 'rdp'
         ? { ...base, kind: 'rdp', host: '', port: 3389, username: '', domain: '', password: null }
-        : { ...base, kind: 'ssh', host: '', port: 22, username: '', password: null }
+        : kind === 'ftp'
+          ? { ...base, kind: 'ftp', host: '', port: 21, username: '', password: null, encryption: 'explicit' }
+          : { ...base, kind: 'ssh', host: '', port: 22, username: '', password: null }
     // Draft: written to the file only after Save in the dialog.
     set({
       nodes: [...expandAncestors(nodes, parentId), node],

@@ -5,12 +5,13 @@ import { useStore } from '../store'
 import { useT } from '../i18n'
 import { Tree, confirmDelete } from './Tree'
 import { ContextMenu } from './ContextMenu'
-import { RdpIcon, SshIcon, FolderIcon, TrashIcon, SortIcon, GearIcon, EditIcon, UserIcon, KeyIcon, MoreIcon, CollapseIcon } from '../icons'
+import { RdpIcon, SshIcon, FolderIcon, TrashIcon, SortIcon, GearIcon, EditIcon, UserIcon, KeyIcon, MoreIcon, CollapseIcon, FtpIcon } from '../icons'
 
 /** Toolbar icons; labels come from the dictionary (L.toolbar). */
 export const TOOLBAR_ICON: Record<ToolbarButton, (p: { size: number }) => React.ReactNode> = {
   'new-rdp': (p) => <RdpIcon {...p} />,
   'new-ssh': (p) => <SshIcon {...p} />,
+  'new-ftp': (p) => <FtpIcon {...p} />,
   'new-folder': (p) => <FolderIcon {...p} />,
   properties: (p) => <EditIcon {...p} />,
   'copy-user': (p) => <UserIcon {...p} />,
@@ -32,6 +33,8 @@ export function runToolbar(btn: ToolbarButton): void {
       return s.addConnection('rdp')
     case 'new-ssh':
       return s.addConnection('ssh')
+    case 'new-ftp':
+      return s.addConnection('ftp')
     case 'new-folder':
       return s.addFolder()
     case 'properties':

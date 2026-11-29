@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FolderNode, RdpNode, Secret, SshNode, TreeNode } from '@shared/model'
+import type { FolderNode, FtpNode, RdpNode, Secret, SshNode, TreeNode } from '@shared/model'
 import { toShareEntries, shareToParsed } from '@shared/share'
 import { buildNodes, selectFolders } from '@shared/rdm/build'
 import { encodeShare, decodeShare, isShareFile, WrongSharePassword } from './share'
@@ -52,6 +52,18 @@ describe('share with another Orkestro', () => {
     })
     expect([again.folders, again.rdp, again.ssh, again.updated]).toEqual([0, 0, 0, 2])
     expect(plain((again.nodes.find((n) => n.name === 'DC') as RdpNode).password!)).toBe('new')
+  })
+
+  it('brings over FTP connections with their encryption and start folder', () => {
+    const ftp: FtpNode = {
+      id: 'f', kind: 'ftp', name: 'Hosting', parentId: 'B', order: 1, host: 'ftp.shop.test', port: 990, username: 'shop',
+      password: sec('ftp-pass'), encryption: 'implicit', startDir: '/www'
+    }
+    const r = buildNodes(shareToParsed(toShareEntries([...tree, ftp], null, plain)), { decodeRdm: () => null, encryptPlain: sec })
+    const got = r.nodes.find((n) => n.name === 'Hosting') as FtpNode
+    expect(got).toMatchObject({ kind: 'ftp', host: 'ftp.shop.test', port: 990, username: 'shop', encryption: 'implicit', startDir: '/www' })
+    expect(plain(got.password!)).toBe('ftp-pass')
+    expect(r.ftp).toBe(1)
   })
 
   it('exports chosen folders only, starting at them; import can pick folders too', () => {

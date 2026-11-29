@@ -65,17 +65,23 @@ Kept up to date for the owner and for future sessions.
   leaves room for the traffic lights when the sidebar is hidden (not in full screen, via
   `app:full-screen`); `backups:status` / `backups:changed` (main remembers the last backup error);
   update check result kept in the store.
+- **1.15 — SFTP, FTP and FTPS.** `src/main/files` (backends on ssh2 SFTP and basic-ftp behind one
+  interface; manager with a per-session transfer queue, folder-aware transfers, open/edit through a
+  temp folder with fs.watch upload-back), `FilesView` tab, FTP node type (`encryption`, `startDir`),
+  SSH `cwd` for Open in Terminal, VPN list sorted. In-process SFTP server test (`sftp.test.ts`).
 
 ## Waiting for the owner
 
 - **.rdm files exported with a password** (Devolutions Crypto container): detected and explained,
   not imported. Exports without a password work with passwords.
-- **Testing 1.14 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
+- **Testing 1.15 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
   could only be compiled and unit-tested here, not run against a server.
 - **RDP local devices (later)**: smart card / e-signature token redirection (default off, global and per
   connection); COM ports only if FreeRDP on macOS supports them.
 - **Local terminal** (node-pty, native; builds on macOS).
-- **Certificate checks** in the RDP helper (currently the server certificate is accepted).
+- **Certificate checks** in the RDP helper and for FTPS (currently the server certificate is accepted).
+- **File tab, later**: drag files out to Finder; Open SFTP from an SSH tab in the terminal's current
+  folder (opens in home now); FTP checked only through the library — not yet against a real server.
 - **Quick connect from the Home search (later)**: an address with no matches offers RDP (Enter) and
   SSH (Option-Enter); `user@host` or `:22` puts SSH first, `:3389` RDP. Opens a session tab without a
   tree entry, with a "Save as connection" button that opens the new-connection dialog prefilled.
@@ -85,3 +91,8 @@ Kept up to date for the owner and for future sessions.
   Daily counts per connection stored inside the encrypted vault (kept 7 days, part of backups, never
   exported). Counted: successful connects, including Open Another Session; not auto-reconnects or
   failed attempts. Sort order still to be decided.
+- **Windows version (later)**: for the owner's Windows laptop and maybe colleagues. Stages: (1) tree,
+  vault, backups, SSH, import/export, in-window menu, Windows title bar; (2) RDP helper on FreeRDP for
+  Windows (pipes instead of fds, CF_HDROP clipboard files); (3) VPN via rasdial / PowerShell. NSIS
+  installer from GitHub Actions; code signing certificate to avoid SmartScreen warnings for colleagues.
+  Open question: same connections on both laptops (shared vault file vs export/import).

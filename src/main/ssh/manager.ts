@@ -14,6 +14,12 @@ export interface SshConnectInfo {
   password?: string
   cols: number
   rows: number
+  cwd?: string
+}
+
+/** Single-quote for POSIX shells. */
+function shellQuote(s: string): string {
+  return `'${s.replace(/'/g, `'\\''`)}'`
 }
 
 export type SshStatus = 'connecting' | 'ready' | 'closed' | 'error'
@@ -56,6 +62,7 @@ export class SshManager {
         }
         s.stream = stream
         this.emitStatus(info.sessionId, 'ready')
+        if (info.cwd) stream.write(`cd ${shellQuote(info.cwd)}\n`)
         stream.on('data', (d: Buffer) => this.send(this.channels.data, { sessionId: info.sessionId, data: d.toString('base64') }))
         stream.stderr.on('data', (d: Buffer) => this.send(this.channels.data, { sessionId: info.sessionId, data: d.toString('base64') }))
         stream.on('close', () => this.close(info.sessionId))

@@ -37,7 +37,8 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
             { label: Tr.addFolder, accelerator: 'Shift+Cmd+N', click: () => send('new-folder') },
             { type: 'separator' },
             { label: Tr.addRdp, accelerator: 'Cmd+N', click: () => send('new-rdp') },
-            { label: Tr.addSsh, accelerator: 'Alt+Cmd+N', click: () => send('new-ssh') }
+            { label: Tr.addSsh, accelerator: 'Alt+Cmd+N', click: () => send('new-ssh') },
+            { label: Tr.addFtp, click: () => send('new-ftp') }
           ]
         },
         { type: 'separator' },

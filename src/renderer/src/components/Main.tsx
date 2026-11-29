@@ -1,7 +1,9 @@
 import { useMemo, useRef, useEffect, useState, Fragment, type ReactNode } from 'react'
 import { useStore } from '../store'
 import { searchNodes, ancestry } from '@shared/tree'
-import { HomeIcon, SearchIcon, NodeIcon, CloseIcon, SshIcon, RdpIcon } from '../icons'
+import { HomeIcon, SearchIcon, NodeIcon, CloseIcon, SshIcon, RdpIcon, FilesIcon } from '../icons'
+import { FilesView } from './FilesView'
+import { formatWhen } from '../format'
 import { useIconColor } from '../theme'
 import { TerminalView } from './Terminal'
 import { RdpView } from './RdpView'
@@ -53,6 +55,7 @@ export function Main() {
       'separator',
       { label: L.tabs.reconnect, onClick: () => st.reconnectTab(t.id) },
       ...(t.kind === 'rdp' ? ([{ label: L.tabs.info, onClick: () => st.setInfoTab(t.id) }] as MenuEntry[]) : []),
+      ...(t.kind === 'ssh' && conn ? ([{ label: L.tabs.openSftp, onClick: () => st.openSftp(conn.id) }] as MenuEntry[]) : []),
       'separator',
       { label: L.tabs.close, onClick: () => closeTab(t.id) }
     ]
@@ -109,7 +112,15 @@ export function Main() {
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
                 <span className={t.kind === 'home' ? '' : 'group-hover:invisible'}>
-                  {t.kind === 'home' ? <HomeIcon size={15} /> : t.kind === 'rdp' ? <RdpIcon size={15} /> : <SshIcon size={15} />}
+                  {t.kind === 'home' ? (
+                    <HomeIcon size={15} />
+                  ) : t.kind === 'rdp' ? (
+                    <RdpIcon size={15} />
+                  ) : t.kind === 'files' ? (
+                    <FilesIcon size={15} />
+                  ) : (
+                    <SshIcon size={15} />
+                  )}
                 </span>
                 {t.kind !== 'home' && (
                   <button
@@ -170,6 +181,8 @@ export function Main() {
             <div key={t.id} className="absolute inset-0" style={{ display: t.id === activeTab ? 'block' : 'none' }}>
               {t.kind === 'ssh' ? (
                 <TerminalView tab={t} active={t.id === activeTab} />
+              ) : t.kind === 'files' ? (
+                <FilesView tab={t} active={t.id === activeTab} />
               ) : (
                 <RdpView tab={t} active={t.id === activeTab} />
               )}
@@ -183,7 +196,7 @@ export function Main() {
 function HomeView() {
   const nodes = useStore((s) => s.nodes)
   const query = useStore((s) => s.query)
-  const { setQuery, select, openEditor, openOrFocusSsh, openRdp } = useStore.getState()
+  const { setQuery, select, openEditor, connectNode } = useStore.getState()
   const iconColor = useIconColor()
   const L = useT()
   const results = useMemo(() => searchNodes(nodes, query), [nodes, query])
@@ -203,14 +216,14 @@ function HomeView() {
   const count = (kind: TreeNode['kind']) => nodes.filter((n) => n.kind === kind).length
   const rdp = count('rdp')
   const ssh = count('ssh')
-  const total = rdp + ssh
+  const ftp = count('ftp')
+  const total = rdp + ssh + ftp
 
   const openResult = (id: string) => {
     const n = nodes.find((x) => x.id === id)
     if (!n) return
-    if (n.kind === 'ssh') openOrFocusSsh(n.id)
-    else if (n.kind === 'rdp') openRdp(n.id)
-    else select(n.id)
+    if (n.kind === 'folder') select(n.id)
+    else connectNode(n.id)
   }
 
   return (
@@ -272,7 +285,9 @@ function HomeView() {
             <div className="mt-10 text-center" style={{ color: 'var(--text-2)' }}>
               {total === 0
                 ? L.home.noConnections
-                : [L.home.total(total), `RDP ${rdp}`, `SSH ${ssh}`, L.home.folders(count('folder'))].join('  ·  ')}
+                : [L.home.total(total), `RDP ${rdp}`, `SSH ${ssh}`, ...(ftp ? [`FTP ${ftp}`] : []), L.home.folders(count('folder'))].join(
+                  '  ·  '
+                )}
             </div>
           )}
         </div>
@@ -282,16 +297,6 @@ function HomeView() {
   )
 }
 
-/** "today, 09:00" / "yesterday, 09:00" / "27 November, 09:00" in the interface language. */
-function formatWhen(time: number, lang: string, L: ReturnType<typeof useT>): string {
-  const d = new Date(time)
-  const hm = d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
-  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
-  const diff = Math.round((day(new Date()) - day(d)) / 86400000)
-  if (diff === 0) return L.home.today(hm)
-  if (diff === 1) return L.home.yesterday(hm)
-  return `${d.toLocaleDateString(lang, { day: 'numeric', month: 'long' })}, ${hm}`
-}
 
 /**
  * Small grey line at the bottom of Home: last backup, version, VPN. Nothing runs in the background:

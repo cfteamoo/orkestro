@@ -19,13 +19,24 @@ USB Modem`
 describe('VPN list parsing', () => {
   const list = mergeVpnList(NC, SERVICES)
   it('takes full names from networksetup and hides modems', () => {
-    expect(list.map((v) => v.name)).toEqual(['Office VPN L2TP very long name for the company', 'Corp', 'Home WG'])
+    expect(list.map((v) => v.name)).toEqual(['Corp', 'Home WG', 'Office VPN L2TP very long name for the company'])
   })
   it('keeps ids, types and states', () => {
-    expect(list[0]).toMatchObject({ id: '5D0B9A3C-1A2B-4C5D-8E9F-0123456789AB', type: 'PPP:L2TP', state: 'disconnected' })
-    expect(list[1]!.state).toBe('connected')
-    expect(isL2tp(list[0]!.type)).toBe(true)
-    expect(isL2tp(list[1]!.type)).toBe(false)
+    const office = list.find((v) => v.name.startsWith('Office'))!
+    const corp = list.find((v) => v.name === 'Corp')!
+    expect(office).toMatchObject({ id: '5D0B9A3C-1A2B-4C5D-8E9F-0123456789AB', type: 'PPP:L2TP', state: 'disconnected' })
+    expect(corp.state).toBe('connected')
+    expect(isL2tp(office.type)).toBe(true)
+    expect(isL2tp(corp.type)).toBe(false)
+  })
+  it('sorts A–Z, ignoring case, numbers as numbers', () => {
+    const line = (id: string, name: string) => `* (Disconnected)   ${id} IPSec   "${name}"   [IPSec]`
+    const nc = [
+      line('00000000-0000-0000-0000-000000000001', 'office 10'),
+      line('00000000-0000-0000-0000-000000000003', 'Office 2'),
+      line('00000000-0000-0000-0000-000000000004', 'acme')
+    ].join('\n')
+    expect(mergeVpnList(nc, '').map((v) => v.name)).toEqual(['acme', 'Office 2', 'office 10'])
   })
   it('status first line', () => {
     expect(parseStatus('Connected\nExtended Status <dictionary> {')).toBe('connected')

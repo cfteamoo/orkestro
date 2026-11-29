@@ -3,7 +3,7 @@
 
 import type { Lang } from './i18n'
 
-export type NodeKind = 'folder' | 'rdp' | 'ssh'
+export type NodeKind = 'folder' | 'rdp' | 'ssh' | 'ftp'
 
 /** Inheritable setting value: 'default' takes it from the parent (folder → global). */
 export type Inherited<T> = T | 'default'
@@ -105,7 +105,27 @@ export interface SshNode extends BaseNode {
   foreign?: Record<string, unknown>
 }
 
-export type ConnectionNode = RdpNode | SshNode
+/** FTP encryption: FTPS with explicit TLS (port 21), implicit TLS (port 990), or plain FTP. */
+export type FtpEncryption = 'explicit' | 'implicit' | 'none'
+export const FTP_ENCRYPTIONS: FtpEncryption[] = ['explicit', 'implicit', 'none']
+export const FTP_PORT = 21
+export const FTPS_IMPLICIT_PORT = 990
+
+export interface FtpNode extends BaseNode {
+  kind: 'ftp'
+  host: string
+  port: number
+  username: string
+  password: Secret | null
+  encryption: FtpEncryption
+  /** Folder opened first; empty = the server's default. */
+  startDir?: string
+  vpnMode?: VpnMode
+  vpn?: string
+  foreign?: Record<string, unknown>
+}
+
+export type ConnectionNode = RdpNode | SshNode | FtpNode
 export type TreeNode = FolderNode | ConnectionNode
 
 export type Theme = 'system' | 'light' | 'dark'
@@ -129,6 +149,7 @@ export type BackupFrequency = 'daily' | 'weekly' | 'launch'
 export type ToolbarButton =
   | 'new-rdp'
   | 'new-ssh'
+  | 'new-ftp'
   | 'new-folder'
   | 'properties'
   | 'copy-user'
@@ -138,7 +159,7 @@ export type ToolbarButton =
   | 'settings'
   | 'collapse'
 export const ALL_TOOLBAR_BUTTONS: ToolbarButton[] = [
-  'new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'delete', 'sort', 'settings', 'collapse'
+  'new-rdp', 'new-ssh', 'new-ftp', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'delete', 'sort', 'settings', 'collapse'
 ]
 /** Buttons added in each toolbar version; appended once to toolbars saved by older versions. */
 export const TOOLBAR_ADDED: Record<number, ToolbarButton[]> = {
@@ -232,7 +253,7 @@ export const DEFAULT_SETTINGS: Settings = {
   listTextRendering: 'macos',
   listIconSize: 18,
   iconColorMode: 'single',
-  typeColors: { folder: 0, rdp: 4, ssh: 6 },
+  typeColors: { folder: 0, rdp: 4, ssh: 6, ftp: 1 },
   toolbarSize: 'small',
   toolbarLabels: false,
   toolbar: ['new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'settings', 'collapse'],

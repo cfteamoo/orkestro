@@ -12,7 +12,8 @@
 
 import { XMLParser } from 'fast-xml-parser'
 
-export type ImportedKind = 'folder' | 'rdp' | 'ssh'
+/** 'ftp' comes only from .orkestro-share files (RDM's FTP entries are not imported). */
+export type ImportedKind = 'folder' | 'rdp' | 'ssh' | 'ftp'
 
 export interface ImportedConnection {
   kind: ImportedKind

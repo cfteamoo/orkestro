@@ -121,7 +121,7 @@ export function RdmImportDialog() {
         <div className="px-5 pb-1 pt-4">
           <div className="text-[15px] font-semibold">{L.rdm.importTitle}</div>
           <div className="text-[11px]" style={{ color: 'var(--text-2)' }}>
-            {L.rdm.fileInfo(p.fileName ?? '', p.rdp ?? 0, p.ssh ?? 0)}
+            {L.rdm.fileInfo(p.fileName ?? '', p.rdp ?? 0, p.ssh ?? 0, p.ftp ?? 0)}
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3">

@@ -62,9 +62,15 @@ export function fullName(shortName: string, services: string[]): string {
   return matches.length === 1 ? matches[0]! : shortName
 }
 
+// Same rules as the tree's A–Z order.
+const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
+/** VPN services sorted A–Z (case-insensitive, numbers as numbers: "Office 2" before "Office 10"). */
 export function mergeVpnList(ncOut: string, servicesOut: string): VpnService[] {
   const services = parseServices(servicesOut)
-  return parseNcList(ncOut).map((e) => ({ id: e.id, type: e.type, state: e.state, name: fullName(e.shortName, services) }))
+  return parseNcList(ncOut)
+    .map((e) => ({ id: e.id, type: e.type, state: e.state, name: fullName(e.shortName, services) }))
+    .sort((a, b) => byName.compare(a.name, b.name))
 }
 
 export function isL2tp(type: string): boolean {

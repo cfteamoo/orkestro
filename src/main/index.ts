@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard, dialog } from 'electron'
+import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 import { IPC, REPO_URL, type VaultInfo, type BackupError, type BackupStatus } from '@shared/ipc'
@@ -12,7 +13,10 @@ import { SshManager } from './ssh/manager'
 import { VpnController, listVpns } from './vpn'
 import { resolveVpn } from '@shared/vpn'
 import { RdpManager } from './rdp/manager'
-import type { SshOpenRequest, RdpOpenRequest } from '@shared/ipc'
+import type { SshOpenRequest, RdpOpenRequest, FilesOpenRequest } from '@shared/ipc'
+import { FilesManager } from './files/manager'
+import { connectSftp, connectFtp, type Backend } from './files/backends'
+import type { RemoteEntry } from '@shared/files'
 import { resolveGfx, resolvePerf, resolveRdp, helperOptions } from '@shared/rdp'
 import { ClipboardSync } from './rdp/clipboard'
 import { loadLang, setLang, T } from './i18n'
@@ -30,6 +34,7 @@ let ssh: SshManager | null = null
 let rdp: RdpManager | null = null
 let clipSync: ClipboardSync | null = null
 let vpnCtl: VpnController | null = null
+let files: FilesManager | null = null
 let quitting = false
 
 function sendToWindow(channel: string, payload: unknown): void {
@@ -176,6 +181,18 @@ function createWindow(): void {
     filesDone: (sessionId, dir) => clipSync?.downloaded(sessionId, dir),
     filesError: (sessionId, message) => clipSync?.failed(sessionId, message)
   })
+  files = new FilesManager(
+    {
+      transfer: (e) => emit(IPC.filesTransfer, e),
+      lost: (sessionId, message) => {
+        emit(IPC.filesStatus, { sessionId, status: 'closed', message })
+        files?.close(sessionId)
+        void vpnCtl?.release(sessionId)
+      },
+      openLocal
+    },
+    join(app.getPath('temp'), 'Orkestro-files')
+  )
   clipSync = new ClipboardSync(
     rdp,
     (e) => emit(IPC.rdpFiles, e),
@@ -203,9 +220,110 @@ function createWindow(): void {
     clipSync = null
     ssh?.closeAll()
     rdp?.closeAll()
+    files?.closeAll()
     ssh = null
     rdp = null
+    files = null
     win = null
+  })
+}
+
+/** Open a downloaded file: in its default app, or (edit) in the default text editor. */
+function openLocal(path: string, edit: boolean): Promise<string | null> {
+  if (edit && process.platform === 'darwin') {
+    return new Promise((resolve) => execFile('/usr/bin/open', ['-t', path], (err) => resolve(err ? err.message : null)))
+  }
+  return shell.openPath(path).then((err) => err || null)
+}
+
+function registerFilesIpc(): void {
+  ipcMain.handle(IPC.filesOpen, async (_e, req: FilesOpenRequest) => {
+    const send = (status: string, message?: string) => sendToWindow(IPC.filesStatus, { sessionId: req.sessionId, status, message })
+    const fail = (error: string) => {
+      send('error', error)
+      void vpnCtl?.release(req.sessionId)
+      return { ok: false as const, error }
+    }
+    if (!files) return { ok: false, error: T().main.windowClosed }
+    const node = vault.getNodes().find((n) => n.id === req.nodeId)
+    if (!node || (req.proto === 'sftp' ? node.kind !== 'ssh' : node.kind !== 'ftp')) return fail(T().main.connectionNotFound)
+    if (node.kind !== 'ssh' && node.kind !== 'ftp') return fail(T().main.connectionNotFound)
+    send('connecting')
+    const vpnName = resolveVpn(vault.getNodes(), node.id)
+    if (vpnName && vpnCtl) {
+      const err = await vpnCtl.ensure(vpnName, req.sessionId)
+      if (err) return fail(err)
+    }
+    const username = req.username || node.username
+    if (!username && node.kind === 'ssh') return fail(T().main.needUser)
+    let password = req.password
+    if (password === undefined && node.password) {
+      try {
+        password = vault.decrypt(node.password)
+      } catch {
+        return fail(T().main.decryptFailed)
+      }
+    }
+    let backend: Backend
+    try {
+      backend =
+        node.kind === 'ssh'
+          ? await connectSftp({ host: node.host, port: node.port || 22, username, password })
+          : await connectFtp({
+              host: node.host,
+              port: node.port || 21,
+              username,
+              password,
+              encryption: node.encryption ?? 'explicit',
+              startDir: node.startDir
+            })
+    } catch (e) {
+      return fail((e as Error).message)
+    }
+    if (!files) {
+      backend.close()
+      return fail(T().main.windowClosed)
+    }
+    files.add(req.sessionId, backend)
+    const home = await files.home(req.sessionId)
+    if (!home.ok) return fail(home.error)
+    send('ready')
+    return home
+  })
+  const no = { ok: false as const, error: 'session closed' }
+  ipcMain.handle(IPC.filesList, (_e, id: string, path: string) => files?.list(id, path) ?? no)
+  ipcMain.handle(IPC.filesMkdir, (_e, id: string, path: string) => files?.mkdir(id, path) ?? no)
+  ipcMain.handle(IPC.filesRename, (_e, id: string, from: string, to: string) => files?.rename(id, from, to) ?? no)
+  ipcMain.handle(IPC.filesRemove, (_e, id: string, items: { path: string; dir: boolean }[]) => files?.remove(id, items) ?? no)
+  ipcMain.handle(IPC.filesChmod, (_e, id: string, path: string, mode: number) => files?.chmod(id, path, mode) ?? no)
+  ipcMain.handle(IPC.filesDownload, async (_e, id: string, items: { path: string; entry: RemoteEntry }[]) => {
+    if (!files?.has(id)) return no
+    const dest = app.getPath('downloads')
+    files.download(id, items, dest)
+    return { ok: true, value: dest }
+  })
+  ipcMain.handle(IPC.filesUpload, async (_e, id: string, paths: string[], dir: string) => {
+    if (!files?.has(id)) return no
+    files.upload(id, paths, dir)
+    return { ok: true, value: undefined }
+  })
+  ipcMain.handle(IPC.filesPickUpload, async (_e, id: string, dir: string) => {
+    if (!files?.has(id) || !win) return no
+    const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'openDirectory', 'multiSelections'] })
+    if (r.canceled || !r.filePaths.length) return { ok: true, value: 0 }
+    files.upload(id, r.filePaths, dir)
+    return { ok: true, value: r.filePaths.length }
+  })
+  ipcMain.handle(IPC.filesOpenFile, (_e, id: string, path: string, entry: RemoteEntry, edit: boolean) =>
+    files ? files.openRemote(id, path, entry, edit) : no
+  )
+  ipcMain.on(IPC.filesCancel, (_e, id: string, transferId: string) => files?.cancel(id, transferId))
+  ipcMain.on(IPC.filesClose, (_e, id: string) => {
+    files?.close(id)
+    void vpnCtl?.release(id)
+  })
+  ipcMain.on(IPC.filesShow, (_e, path: string) => {
+    if (typeof path === 'string' && path) shell.showItemInFolder(path)
   })
 }
 
@@ -331,10 +449,12 @@ function registerIpc(): void {
       username,
       password,
       cols: req.cols,
-      rows: req.rows
+      rows: req.rows,
+      cwd: typeof req.cwd === 'string' ? req.cwd : undefined
     })
     return { ok: true }
   })
+  registerFilesIpc()
   ipcMain.on(IPC.sshInput, (_e, sessionId: string, data: string) => ssh?.write(sessionId, data))
   ipcMain.on(IPC.sshResize, (_e, sessionId: string, cols: number, rows: number) => ssh?.resize(sessionId, cols, rows))
   ipcMain.on(IPC.sshClose, (_e, sessionId: string) => {

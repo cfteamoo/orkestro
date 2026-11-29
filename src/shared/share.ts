@@ -7,7 +7,7 @@ import { ancestry } from './tree'
 import type { ParsedRdm, ImportedConnection } from './rdm/parse'
 
 export interface ShareEntry {
-  kind: 'folder' | 'rdp' | 'ssh'
+  kind: 'folder' | 'rdp' | 'ssh' | 'ftp'
   /** Folder path above the entry, starting at the first exported folder. */
   path: string[]
   name: string

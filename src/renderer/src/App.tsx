@@ -37,6 +37,8 @@ export function App() {
     const offVpnStep = window.orkestro.vpn.onStep((e) => useStore.getState().setVpnStep(e.sessionId, e.step))
     const offVpnActive = window.orkestro.vpn.onActive((activeVpns) => useStore.setState({ activeVpns }))
     const offFull = window.orkestro.app.onFullScreen((fullScreen) => useStore.setState({ fullScreen }))
+    const offFilesStatus = window.orkestro.files.onStatus((e) => useStore.getState().setTabStatus(e))
+    const offFilesJob = window.orkestro.files.onTransfer((e) => useStore.getState().setFileJob(e))
     const offMenu = window.orkestro.app.onMenu((cmd) => {
       const s = useStore.getState()
       if (s.phase !== 'ready') return
@@ -45,6 +47,7 @@ export function App() {
         case 'new-folder': return s.addFolder()
         case 'new-rdp': return s.addConnection('rdp')
         case 'new-ssh': return s.addConnection('ssh')
+        case 'new-ftp': return s.addConnection('ftp')
         case 'settings': return s.setSettingsOpen(true)
         case 'about': return s.setAboutOpen(true)
         case 'toggle-sidebar': return s.toggleSidebar()
@@ -82,6 +85,8 @@ export function App() {
       offVpnStep()
       offVpnActive()
       offFull()
+      offFilesStatus()
+      offFilesJob()
     }
   }, [])
 

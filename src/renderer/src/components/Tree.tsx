@@ -39,7 +39,7 @@ export function Tree() {
   const settings = useStore((s) => s.settings)
   const selectedId = useStore((s) => s.selectedId)
   const renamingId = useStore((s) => s.renamingId)
-  const { select, setRenaming, rename, toggleFolder, openEditor, move, remove, addFolder, addConnection, openOrFocusSsh, openAnotherSsh, openRdp } =
+  const { select, setRenaming, rename, toggleFolder, openEditor, move, remove, addFolder, addConnection, openOrFocusSsh, openAnotherSsh } =
     useStore.getState()
   const iconColor = useIconColor()
   const L = useT()
@@ -152,7 +152,8 @@ export function Tree() {
     const create: MenuEntry[] = [
       { label: L.menu.newFolder, shortcut: '⇧⌘N', onClick: () => addFolder() },
       { label: L.menu.newRdp, shortcut: '⌘N', onClick: () => addConnection('rdp') },
-      { label: L.menu.newSsh, shortcut: '⌥⌘N', onClick: () => addConnection('ssh') }
+      { label: L.menu.newSsh, shortcut: '⌥⌘N', onClick: () => addConnection('ssh') },
+      { label: L.menu.newFtp, onClick: () => addConnection('ftp') }
     ]
     const del: MenuEntry = {
       label: L.tree.delete,
@@ -173,7 +174,8 @@ export function Tree() {
           submenu: [
             { label: L.tree.addFolder, shortcut: '⇧⌘N', onClick: () => addFolder() },
             { label: L.tree.addRdp, shortcut: '⌘N', onClick: () => addConnection('rdp') },
-            { label: L.tree.addSsh, shortcut: '⌥⌘N', onClick: () => addConnection('ssh') }
+            { label: L.tree.addSsh, shortcut: '⌥⌘N', onClick: () => addConnection('ssh') },
+            { label: L.tree.addFtp, onClick: () => addConnection('ftp') }
           ]
         },
         { label: L.tree.rename, shortcut: '↩', onClick: () => setRenaming(node.id) },
@@ -198,9 +200,14 @@ export function Tree() {
       ...(node.kind === 'ssh'
         ? ([
             { label: L.tree.open, onClick: () => openOrFocusSsh(node.id) },
-            { label: L.tree.openAnother, disabled: !liveIds.has(node.id), onClick: () => openAnotherSsh(node.id) }
+            {
+              label: L.tree.openAnother,
+              disabled: !st.tabs.some((t) => t.kind === 'ssh' && t.nodeId === node.id && t.status !== 'closed' && t.status !== 'error'),
+              onClick: () => openAnotherSsh(node.id)
+            },
+            { label: L.tree.openSftp, onClick: () => st.openSftp(node.id) }
           ] as MenuEntry[])
-        : ([{ label: L.tree.open, onClick: () => openRdp(node.id) }] as MenuEntry[])),
+        : ([{ label: L.tree.open, onClick: () => st.connectNode(node.id) }] as MenuEntry[])),
       'separator',
       { label: L.tree.copyUsername, disabled: !node.username, onClick: () => st.copyUsername(node.id) },
       { label: L.tree.copyPassword, disabled: !node.password, onClick: () => void st.copyPassword(node.id) },
@@ -280,10 +287,7 @@ export function Tree() {
             onMouseDown={() => {
               select(node.id)
               // Clicking a live connection switches to its tab instead of reconnecting.
-              if (liveIds.has(node.id)) {
-                if (node.kind === 'ssh') openOrFocusSsh(node.id)
-                else if (node.kind === 'rdp') openRdp(node.id)
-              }
+              if (liveIds.has(node.id)) useStore.getState().focusNode(node.id)
             }}
             // Every second click in a row counts as a double click (2nd, 4th, 6th…): the browser's
             // dblclick fires only on the 2nd, so quick repeated double clicks would be lost.
@@ -291,8 +295,7 @@ export function Tree() {
               if (e.detail < 2 || e.detail % 2 !== 0) return
               if ((e.target as HTMLElement).closest('[data-chevron]')) return
               if (node.kind === 'folder') toggleFolder(node.id)
-              else if (node.kind === 'ssh') openOrFocusSsh(node.id)
-              else openRdp(node.id)
+              else useStore.getState().connectNode(node.id)
             }}
             onContextMenu={(e) => {
               e.preventDefault()

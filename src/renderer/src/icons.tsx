@@ -1,6 +1,6 @@
 // Icons: the Lucide set (lucide-react, ISC license). Line weight follows the setting:
 // Regular / Bold / Heavy.
-import type { IconWeight } from '@shared/model'
+import type { IconWeight, NodeKind } from '@shared/model'
 
 /** Palette like macOS Accent color. -1 = system accent. */
 export const ICON_PALETTE = [
@@ -17,6 +17,14 @@ export const ICON_PALETTE = [
 import type { LucideIcon } from 'lucide-react'
 import {
   ArrowDownAZ,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowUpFromLine,
+  FolderOpen,
+  FolderPlus,
+  HardDrive,
+  RefreshCw,
   ChevronRight,
   Copy,
   Ellipsis,
@@ -57,6 +65,15 @@ function make(Icon: LucideIcon) {
 export const FolderIcon = make(Folder)
 export const RdpIcon = make(Monitor)
 export const SshIcon = make(SquareTerminal)
+export const FtpIcon = make(HardDrive)
+/** File tab (SFTP / FTP). */
+export const FilesIcon = make(FolderOpen)
+export const BackIcon = make(ArrowLeft)
+export const ForwardIcon = make(ArrowRight)
+export const UpIcon = make(ArrowUp)
+export const RefreshIcon = make(RefreshCw)
+export const NewFolderIcon = make(FolderPlus)
+export const UploadIcon = make(ArrowUpFromLine)
 export const PlusIcon = make(Plus)
 export const TrashIcon = make(Trash2)
 export const GearIcon = make(Settings)
@@ -119,9 +136,14 @@ function LiveIcon({ kind, size = 18, weight = 'regular' }: P & { kind: 'rdp' | '
   )
 }
 
-export function NodeIcon({ kind, live, ...p }: P & { kind: 'folder' | 'rdp' | 'ssh'; live?: boolean }) {
-  if (live && kind !== 'folder') return <LiveIcon kind={kind} {...p} />
+export function NodeIcon({ kind, live, ...p }: P & { kind: NodeKind; live?: boolean }) {
+  if (live && kind === 'ftp') {
+    const { size = 18, weight = 'regular', className } = p
+    return <HardDrive size={size} color={LIVE_STROKE} fill={LIVE_TINT} strokeWidth={STROKE[weight]} className={className} aria-hidden />
+  }
+  if (live && (kind === 'rdp' || kind === 'ssh')) return <LiveIcon kind={kind} {...p} />
   if (kind === 'folder') return <FolderIcon {...p} />
   if (kind === 'rdp') return <RdpIcon {...p} />
+  if (kind === 'ftp') return <FtpIcon {...p} />
   return <SshIcon {...p} />
 }

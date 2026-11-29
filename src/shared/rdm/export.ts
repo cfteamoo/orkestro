@@ -4,7 +4,7 @@
 // Password: Secret (Orkestro) → decryptVault → plain text → encodeRdm → SafePassword.
 
 import { XMLBuilder } from 'fast-xml-parser'
-import type { TreeNode, Secret } from '../model'
+import type { TreeNode, Secret, FtpNode } from '../model'
 import { ancestry, childrenOf } from '../tree'
 
 export interface ExportOptions {
@@ -40,7 +40,7 @@ function groupPath(nodes: TreeNode[], node: TreeNode, included?: Set<string>): s
   return folders.map((n) => n.name).join('\\')
 }
 
-function connectionObject(nodes: TreeNode[], node: TreeNode, opts: ExportOptions): Record<string, unknown> {
+function connectionObject(nodes: TreeNode[], node: Exclude<TreeNode, FtpNode>, opts: ExportOptions): Record<string, unknown> {
   const raw = (node.kind !== 'folder' && node.foreign?.rdm) as Record<string, unknown> | undefined
   const base: Record<string, unknown> = raw ? { ...raw } : {}
   // MetaInformation (with password history) is not written back — just dropped.
@@ -98,8 +98,10 @@ function ordered(nodes: TreeNode[]): TreeNode[] {
 
 export function exportRdm(nodes: TreeNode[], opts: ExportOptions): string {
   const sel = opts.folders
-  const picked = ordered(nodes).filter((n) =>
-    !sel ? true : n.kind === 'folder' ? sel.has(n.id) : n.parentId !== null && sel.has(n.parentId)
+  // RDM's FTP entries use their own format, not known here: FTP connections are not exported to .rdm.
+  const picked = ordered(nodes).filter(
+    (n): n is Exclude<TreeNode, FtpNode> =>
+      n.kind !== 'ftp' && (!sel ? true : n.kind === 'folder' ? sel.has(n.id) : n.parentId !== null && sel.has(n.parentId))
   )
   const list = picked.map((n) => connectionObject(nodes, n, opts))
   const doc = {

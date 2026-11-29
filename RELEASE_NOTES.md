@@ -1,3 +1,18 @@
+## Orkestro 1.15 — SFTP, FTP and FTPS
+
+- **SFTP** on every SSH connection: right-click → Open SFTP (or from the SSH tab's menu). Uses the
+  connection's address, login, password and VPN. A file tab with path bar, sorting, hidden files,
+  drag and drop from Finder, folder uploads and downloads, rename, permissions, delete, and
+  Open in Terminal (a new SSH tab in that folder).
+- **Edit** a remote file in the default text editor: every save goes back to the server. Double
+  click opens text files this way; archives, images and other binary files are downloaded.
+- **FTP / FTPS connections** (new type): explicit TLS, implicit TLS or plain FTP, start folder,
+  anonymous login when the username is empty. Same file tab as SFTP.
+- **Transfers** panel with progress, speed, cancel and Show in Finder; downloads go to Downloads.
+- FTP is everywhere the other types are: A–Z order (folders, RDP, SSH, FTP), File → Add, folder
+  menus, type colors, an optional toolbar button, .orkestro-share files. Not exported to .rdm.
+- **VPN lists** are sorted A–Z.
+
 ## Orkestro 1.14 — Home status line, hide Home, File → Add
 
 - **Home** shows counts by type (connections, RDP, SSH, folders) and a status line at the bottom:

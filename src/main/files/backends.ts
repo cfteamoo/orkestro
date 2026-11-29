@@ -1,0 +1,323 @@
+// SFTP (ssh2) and FTP/FTPS (basic-ftp) behind one interface for the file tab.
+// Both libraries are plain JavaScript, so this works the same on macOS and Windows.
+
+import { Socket } from 'node:net'
+import { Client as SshClient, type SFTPWrapper, type FileEntryWithStats, type Stats } from 'ssh2'
+import { Client as FtpClient, FileType, type FileInfo } from 'basic-ftp'
+import type { RemoteEntry } from '@shared/files'
+import { joinPath, modeString, ownerFromLongname } from '@shared/files'
+import type { FtpEncryption } from '@shared/model'
+
+export interface Backend {
+  /** Folder opened first (home or the configured start folder). */
+  home(): Promise<string>
+  list(path: string): Promise<RemoteEntry[]>
+  /** What a path is (links resolved); null if it doesn't exist. */
+  stat(path: string): Promise<'dir' | 'file' | null>
+  mkdir(path: string): Promise<void>
+  rename(from: string, to: string): Promise<void>
+  /** Files and empty folders (folders are emptied by the caller). */
+  remove(path: string, isDir: boolean): Promise<void>
+  chmod(path: string, mode: number): Promise<void>
+  /**
+   * Transfers return a handle to cancel them. Progress reports bytes done so far for this file.
+   */
+  download(remote: string, local: string, onBytes: (n: number) => void): Transfer
+  upload(local: string, remote: string, onBytes: (n: number) => void): Transfer
+  /** Called when the connection drops on its own (not after close()). */
+  onLost(cb: (message?: string) => void): void
+  close(): void
+}
+
+export interface Transfer {
+  done: Promise<void>
+  cancel(): void
+}
+
+export interface ConnectOptions {
+  host: string
+  port: number
+  username: string
+  password?: string
+}
+
+const S_IFMT = 0o170000
+const S_IFDIR = 0o040000
+const S_IFLNK = 0o120000
+
+function cb<T>(fn: (done: (err: Error | null | undefined, v?: T) => void) => void): Promise<T> {
+  return new Promise((resolve, reject) => fn((err, v) => (err ? reject(err) : resolve(v as T))))
+}
+
+// ─── SFTP ────────────────────────────────────────────────────────────────────
+
+export async function connectSftp(o: ConnectOptions): Promise<Backend> {
+  const client = new SshClient()
+  let closedByUs = false
+  let lost: ((m?: string) => void) | null = null
+  await new Promise<void>((resolve, reject) => {
+    let settled = false
+    const fail = (e: Error) => {
+      if (settled) return
+      settled = true
+      reject(e)
+    }
+    client.on('ready', () => {
+      settled = true
+      resolve()
+    })
+    client.on('error', fail)
+    client.on('keyboard-interactive', (_n, _i, _l, _p, finish) => finish([o.password ?? '']))
+    const sock = new Socket()
+    sock.on('error', fail)
+    sock.connect(o.port, o.host, () =>
+      client.connect({
+        sock,
+        username: o.username,
+        password: o.password,
+        tryKeyboard: true,
+        keepaliveInterval: 20000,
+        readyTimeout: 20000
+      })
+    )
+  })
+  client.on('close', () => {
+    if (!closedByUs) lost?.()
+  })
+  const sftp = await cb<SFTPWrapper>((d) => client.sftp(d))
+
+  const statType = (st: Stats): 'dir' | 'file' => ((st.mode & S_IFMT) === S_IFDIR ? 'dir' : 'file')
+
+  const backend: Backend = {
+    home: () => cb<string>((d) => sftp.realpath('.', d)),
+
+    async list(path) {
+      const items = await cb<FileEntryWithStats[]>((d) => sftp.readdir(path, d))
+      const out: RemoteEntry[] = []
+      for (const it of items) {
+        if (it.filename === '.' || it.filename === '..') continue
+        const kind = it.attrs.mode & S_IFMT
+        out.push({
+          name: it.filename,
+          type: kind === S_IFDIR ? 'dir' : kind === S_IFLNK ? 'link' : 'file',
+          size: it.attrs.size,
+          mtime: it.attrs.mtime ? it.attrs.mtime * 1000 : null,
+          perms: modeString(it.attrs.mode),
+          owner: ownerFromLongname(it.longname)
+        })
+      }
+      // Links: find out whether they point at folders (so a double click opens them).
+      await Promise.all(
+        out
+          .filter((e) => e.type === 'link')
+          .map(async (e) => {
+            try {
+              e.linkTo = statType(await cb<Stats>((d) => sftp.stat(joinPath(path, e.name), d)))
+            } catch {
+              /* broken link */
+            }
+          })
+      )
+      return out
+    },
+
+    async stat(path) {
+      try {
+        return statType(await cb<Stats>((d) => sftp.stat(path, d)))
+      } catch {
+        return null
+      }
+    },
+    mkdir: (path) => cb<void>((d) => sftp.mkdir(path, d)),
+    rename: (from, to) => cb<void>((d) => sftp.rename(from, to, d)),
+    remove: (path, isDir) => cb<void>((d) => (isDir ? sftp.rmdir(path, d) : sftp.unlink(path, d))),
+    chmod: (path, mode) => cb<void>((d) => sftp.chmod(path, mode, d)),
+
+    download(remote, local, onBytes) {
+      return sftpTransfer(client, (ch, done) => ch.fastGet(remote, local, { step: (n) => onBytes(n) }, done))
+    },
+    upload(local, remote, onBytes) {
+      return sftpTransfer(client, (ch, done) => ch.fastPut(local, remote, { step: (n) => onBytes(n) }, done))
+    },
+
+    onLost: (f) => {
+      lost = f
+    },
+    close() {
+      closedByUs = true
+      try {
+        client.end()
+      } catch {
+        /* already closed */
+      }
+    }
+  }
+  return backend
+}
+
+/** Each transfer gets its own SFTP channel, so it can be cancelled by closing that channel. */
+function sftpTransfer(client: SshClient, run: (ch: SFTPWrapper, done: (err?: Error | null) => void) => void): Transfer {
+  let channel: SFTPWrapper | null = null
+  let canceled = false
+  const done = (async () => {
+    channel = await cb<SFTPWrapper>((d) => client.sftp(d))
+    if (canceled) {
+      channel.end()
+      throw new Error('canceled')
+    }
+    try {
+      await new Promise<void>((resolve, reject) =>
+        run(channel!, (err) => (err ? reject(canceled ? new Error('canceled') : err) : resolve()))
+      )
+    } finally {
+      channel.end()
+    }
+  })()
+  return {
+    done,
+    cancel() {
+      canceled = true
+      channel?.end()
+    }
+  }
+}
+
+// ─── FTP / FTPS ──────────────────────────────────────────────────────────────
+
+export interface FtpOptions extends ConnectOptions {
+  encryption: FtpEncryption
+  startDir?: string
+}
+
+/** basic-ftp does one command at a time per client: run operations one after another. */
+class Serial {
+  private tail: Promise<unknown> = Promise.resolve()
+  run<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.tail.then(fn, fn)
+    this.tail = next.catch(() => undefined)
+    return next
+  }
+}
+
+function permString(f: FileInfo): string | undefined {
+  const p = f.permissions
+  if (!p) return undefined
+  const t = (n: number) => (n & 4 ? 'r' : '-') + (n & 2 ? 'w' : '-') + (n & 1 ? 'x' : '-')
+  const kind = f.type === FileType.Directory ? 'd' : f.type === FileType.SymbolicLink ? 'l' : '-'
+  return kind + t(p.user) + t(p.group) + t(p.world)
+}
+
+export async function connectFtp(o: FtpOptions): Promise<Backend> {
+  const access = async (c: FtpClient) => {
+    await c.access({
+      host: o.host,
+      port: o.port,
+      user: o.username || 'anonymous',
+      password: o.password ?? (o.username ? '' : 'guest'),
+      secure: o.encryption === 'explicit' ? true : o.encryption === 'implicit' ? 'implicit' : false,
+      // Many FTP servers use self-signed certificates (certificate checks: see docs/STATUS.md).
+      secureOptions: { rejectUnauthorized: false }
+    })
+  }
+  // One client for browsing, one for transfers (a long upload doesn't block the listing).
+  const browse = new FtpClient(20000)
+  await access(browse)
+  const serial = new Serial()
+  const ready = async (c: FtpClient) => {
+    if (c.closed) await access(c) // FTP servers drop idle connections: reconnect quietly
+  }
+  const op = <T>(fn: (c: FtpClient) => Promise<T>) =>
+    serial.run(async () => {
+      await ready(browse)
+      return fn(browse)
+    })
+
+  let xfer: FtpClient | null = null
+  const xferSerial = new Serial()
+
+  const backend: Backend = {
+    home: () =>
+      op(async (c) => {
+        if (o.startDir) await c.cd(o.startDir)
+        return c.pwd()
+      }),
+
+    list: (path) =>
+      op(async (c) =>
+        (await c.list(path))
+          .filter((f) => f.name !== '.' && f.name !== '..')
+          .map((f): RemoteEntry => ({
+            name: f.name,
+            type: f.type === FileType.Directory ? 'dir' : f.type === FileType.SymbolicLink ? 'link' : 'file',
+            size: f.size,
+            mtime: f.modifiedAt ? f.modifiedAt.getTime() : null,
+            perms: permString(f),
+            owner: f.user || undefined
+          }))
+      ),
+
+    stat: (path) =>
+      op(async (c) => {
+        const back = await c.pwd()
+        try {
+          await c.cd(path)
+          await c.cd(back)
+          return 'dir' as const
+        } catch {
+          try {
+            await c.size(path)
+            return 'file' as const
+          } catch {
+            return null
+          }
+        }
+      }),
+    mkdir: (path) => op(async (c) => void (await c.send(`MKD ${path}`))),
+    rename: (from, to) => op(async (c) => void (await c.rename(from, to))),
+    remove: (path, isDir) => op(async (c) => void (isDir ? await c.send(`RMD ${path}`) : await c.remove(path))),
+    chmod: (path, mode) => op(async (c) => void (await c.send(`SITE CHMOD ${mode.toString(8)} ${path}`))),
+
+    download(remote, local, onBytes) {
+      return ftpTransfer((c) => c.downloadTo(local, remote), onBytes)
+    },
+    upload(local, remote, onBytes) {
+      return ftpTransfer((c) => c.uploadFrom(local, remote), onBytes)
+    },
+
+    onLost: () => {
+      /* FTP reconnects on the next operation */
+    },
+    close() {
+      browse.close()
+      xfer?.close()
+    }
+  }
+
+  function ftpTransfer(run: (c: FtpClient) => Promise<unknown>, onBytes: (n: number) => void): Transfer {
+    let canceled = false
+    let current: FtpClient | null = null
+    const done = xferSerial.run(async () => {
+      if (canceled) throw new Error('canceled')
+      if (!xfer) xfer = new FtpClient(20000)
+      await ready(xfer)
+      current = xfer
+      xfer.trackProgress((info) => onBytes(info.bytes))
+      try {
+        await run(xfer)
+      } catch (e) {
+        throw canceled ? new Error('canceled') : e
+      } finally {
+        xfer.trackProgress()
+      }
+    })
+    return {
+      done,
+      cancel() {
+        canceled = true
+        current?.close() // aborts the data connection; the client reconnects for the next transfer
+      }
+    }
+  }
+
+  return backend
+}

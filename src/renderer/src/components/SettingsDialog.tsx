@@ -230,7 +230,7 @@ function ListSettings() {
             <Swatches value={s.iconColor} accent={accent} onChange={(iconColor) => update({ iconColor })} />
           </Row>
         ) : (
-          (['folder', 'rdp', 'ssh'] as const).map((k) => (
+          (['folder', 'rdp', 'ssh', 'ftp'] as const).map((k) => (
             <Row key={k} label={L.settings.typeNames[k]}>
               <Swatches
                 value={s.typeColors[k]}

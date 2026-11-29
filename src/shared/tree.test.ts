@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import type { TreeNode, FolderNode, RdpNode, SshNode } from './model'
+import type { TreeNode, FolderNode, RdpNode, SshNode, FtpNode } from './model'
 import {
   childrenOf,
   removeNode,
@@ -23,6 +23,11 @@ const s = (id: string, parentId: string | null = null, order = 0): SshNode => ({
 
 describe('sorting', () => {
   const nodes: TreeNode[] = [s('beta'), r('alpha'), f('zeta'), r('Server10'), r('Server9')]
+
+  it('A–Z: FTP comes after SSH', () => {
+    const ftp: FtpNode = { id: 'aftp', kind: 'ftp', name: 'aaa', parentId: null, order: 0, host: 'h', port: 21, username: '', password: null, encryption: 'explicit' }
+    expect(childrenOf([...nodes, ftp], null, 'az').map((n) => n.id)).toEqual(['zeta', 'alpha', 'Server9', 'Server10', 'beta', 'aftp'])
+  })
 
   it('A–Z: folders, then RDP, then SSH; natural number order', () => {
     expect(childrenOf(nodes, null, 'az').map((n) => n.id)).toEqual([
