@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { ToolbarButton, Theme, IconWeight, Density, Contrast, SortMode, TermTheme } from '@shared/model'
+import type { ToolbarButton, Theme, IconWeight, Density, Contrast, SortMode, TermTheme, GfxMode, ModTarget, ScrollSpeed, PerfKey, ModKey } from '@shared/model'
+import { PERF_KEYS, MOD_KEYS } from '@shared/model'
 import { ALL_TOOLBAR_BUTTONS } from '@shared/model'
 import type { UpdateInfo } from '@shared/ipc'
 import { useStore } from '../store'
@@ -7,12 +8,14 @@ import { Modal, Card, Row, Toggle, Select } from './ui'
 import { ICON_PALETTE } from '../icons'
 import { TOOLBAR_META } from './Sidebar'
 
-type Section = 'appearance' | 'list' | 'terminal' | 'toolbar' | 'security' | 'updates'
+type Section = 'appearance' | 'list' | 'rdp' | 'terminal' | 'vpn' | 'toolbar' | 'security' | 'updates'
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'appearance', label: 'Внешний вид' },
   { id: 'list', label: 'Список подключений' },
+  { id: 'rdp', label: 'RDP' },
   { id: 'terminal', label: 'Терминал' },
+  { id: 'vpn', label: 'VPN' },
   { id: 'toolbar', label: 'Панель инструментов' },
   { id: 'security', label: 'Безопасность' },
   { id: 'updates', label: 'Обновления' }
@@ -44,7 +47,9 @@ export function SettingsDialog() {
           <h2 className="mb-4 text-[17px] font-semibold">{SECTIONS.find((s) => s.id === section)?.label}</h2>
           {section === 'appearance' && <Appearance />}
           {section === 'list' && <ListSettings />}
+          {section === 'rdp' && <RdpSettings />}
           {section === 'terminal' && <TerminalSettings />}
+          {section === 'vpn' && <VpnSettings />}
           {section === 'toolbar' && <ToolbarSettings />}
           {section === 'security' && <Security />}
           {section === 'updates' && <Updates />}
@@ -152,6 +157,87 @@ function ListSettings() {
             { value: 'normal', label: 'Обычный' }
           ]}
         />
+      </Row>
+    </Card>
+  )
+}
+
+export const GFX_OPTIONS: { value: GfxMode; label: string }[] = [
+  { value: 'auto', label: 'Auto (GFX + H.264)' },
+  { value: 'noh264', label: 'Без H.264 (GFX + RemoteFX)' },
+  { value: 'classic', label: 'Classic (без GFX)' }
+]
+
+export const PERF_LABEL: Record<PerfKey, string> = {
+  font: 'Сглаживание шрифтов',
+  comp: 'Композиция рабочего стола',
+  themes: 'Визуальные стили',
+  wallpaper: 'Фон рабочего стола',
+  menuanim: 'Анимация меню',
+  fulldrag: 'Содержимое окна при перетаскивании'
+}
+
+export const MOD_LABEL: Record<ModKey, string> = { shift: '⇧ Shift', ctrl: '⌃ Control', alt: '⌥ Option', cmd: '⌘ Command' }
+
+export const MOD_OPTIONS: { value: ModTarget; label: string }[] = [
+  { value: 'shift', label: 'Shift' },
+  { value: 'ctrl', label: 'Ctrl' },
+  { value: 'alt', label: 'Alt' },
+  { value: 'win', label: 'Win' },
+  { value: 'none', label: 'Ничего' }
+]
+
+function RdpSettings() {
+  const s = useStore((st) => st.settings)
+  const update = useStore.getState().updateSettings
+  return (
+    <>
+      <Card title="Графика" hint="Для серверов с полосами и «застывшими» кусками (например, Windows Server 2012 R2) — «Без H.264» или «Classic». Папка и подключение могут переопределить.">
+        <Row label="Режим графики">
+          <Select<GfxMode> value={s.rdpGfx} onChange={(rdpGfx) => update({ rdpGfx })} options={GFX_OPTIONS} />
+        </Row>
+      </Card>
+      <Card title="Производительность" hint="Тип подключения LAN — иначе Windows игнорирует эти флаги. На подключении можно задать своё.">
+        {PERF_KEYS.map((k) => (
+          <Row key={k} label={PERF_LABEL[k]}>
+            <Toggle value={s.rdpPerf[k]} onChange={(v) => update({ rdpPerf: { ...s.rdpPerf, [k]: v } })} />
+          </Row>
+        ))}
+      </Card>
+      <Card title="Клавиши-модификаторы" hint="Что отправляется на сервер. По умолчанию ⌘ работает как Ctrl (⌘C, ⌘V…). На подключении можно переопределить.">
+        {MOD_KEYS.map((k) => (
+          <Row key={k} label={MOD_LABEL[k]}>
+            <Select<ModTarget> value={s.rdpMods[k]} onChange={(v) => update({ rdpMods: { ...s.rdpMods, [k]: v } })} options={MOD_OPTIONS} />
+          </Row>
+        ))}
+      </Card>
+      <Card title="Прокрутка трекпадом" hint="Движение трекпада складывается в целые «щелчки» колеса, без разгона. Обычное колесо — один шаг на щелчок.">
+        <Row label="Скорость">
+          <Select<ScrollSpeed>
+            value={s.scrollSpeed}
+            onChange={(scrollSpeed) => update({ scrollSpeed })}
+            options={[
+              { value: 'slow', label: 'Медленно' },
+              { value: 'normal', label: 'Нормально' },
+              { value: 'fast', label: 'Быстро' }
+            ]}
+          />
+        </Row>
+      </Card>
+    </>
+  )
+}
+
+function VpnSettings() {
+  const s = useStore((st) => st.settings)
+  const update = useStore.getState().updateSettings
+  return (
+    <Card hint="VPN задаётся у папки (Свойства папки). Здесь — что делать с VPN, который подняла программа.">
+      <Row label="Отключать после последней сессии">
+        <Toggle value={s.vpnDisconnectAfterLast} onChange={(vpnDisconnectAfterLast) => update({ vpnDisconnectAfterLast })} />
+      </Row>
+      <Row label="Отключать при выходе из Orkestro">
+        <Toggle value={s.vpnDisconnectOnQuit} onChange={(vpnDisconnectOnQuit) => update({ vpnDisconnectOnQuit })} />
       </Row>
     </Card>
   )

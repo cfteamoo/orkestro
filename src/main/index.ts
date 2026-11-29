@@ -7,9 +7,13 @@ import { checkForUpdates, displayVersion } from './updates'
 import { buildMenu } from './menu'
 import { loadWindowState, initialSize, trackWindowState } from './windowState'
 import { importRdm, exportRdmFile } from './rdm/service'
-import { makeSshManager, type SshManager } from './ssh/manager'
+import { SshManager } from './ssh/manager'
+import { VpnController, listVpns } from './vpn'
+import { resolveVpn } from '@shared/vpn'
 import { RdpManager } from './rdp/manager'
 import type { SshOpenRequest, RdpOpenRequest } from '@shared/ipc'
+import { resolveGfx, resolvePerf, helperOptions } from '@shared/rdp'
+import { ClipboardSync } from './rdp/clipboard'
 
 // macOS не должен спрашивать пароль связки ключей при запуске: Chromium работает с mock keychain.
 app.commandLine.appendSwitch('use-mock-keychain')
@@ -22,6 +26,13 @@ let win: BrowserWindow | null = null
 let vault: VaultStore
 let ssh: SshManager | null = null
 let rdp: RdpManager | null = null
+let clipSync: ClipboardSync | null = null
+let vpnCtl: VpnController | null = null
+let quitting = false
+
+function sendToWindow(channel: string, payload: unknown): void {
+  if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send(channel, payload)
+}
 
 function vaultPaths() {
   const docs = join(app.getPath('documents'), 'Orkestro')
@@ -66,7 +77,16 @@ function createWindow(): void {
     }
   })
 
-  ssh = makeSshManager(win.webContents, { data: IPC.sshData, status: IPC.sshStatus })
+  ssh = new SshManager(
+    (channel, payload) => {
+      sendToWindow(channel, payload)
+      const p = payload as { sessionId?: string; status?: string }
+      if (channel === IPC.sshStatus && p.sessionId && (p.status === 'closed' || p.status === 'error')) {
+        void vpnCtl?.release(p.sessionId)
+      }
+    },
+    { data: IPC.sshData, status: IPC.sshStatus }
+  )
 
   const wc = win.webContents
   const emit = (channel: string, payload: unknown) => {
@@ -75,8 +95,16 @@ function createWindow(): void {
   rdp = new RdpManager({
     size: (sessionId, w, h) => emit(IPC.rdpFrame, { sessionId, kind: 'size', w, h }),
     tile: (sessionId, x, y, w, h, bgra) => emit(IPC.rdpFrame, { sessionId, kind: 'tile', x, y, w, h, data: bgra }),
-    status: (sessionId, status, message) => emit(IPC.rdpStatus, { sessionId, status, message })
+    status: (sessionId, status, message) => {
+      emit(IPC.rdpStatus, { sessionId, status, message })
+      if (status === 'ready') clipSync?.sessionReady(sessionId)
+      if (status === 'closed' || status === 'error') void vpnCtl?.release(sessionId)
+    },
+    info: (sessionId, text) => emit(IPC.rdpInfo, { sessionId, text }),
+    clipboard: (_sessionId, text) => clipSync?.fromRemote(text),
+    cursor: (sessionId, c) => emit(IPC.rdpCursor, { sessionId, ...c })
   })
+  clipSync = new ClipboardSync(rdp)
 
   trackWindowState(win, winState)
   win.once('ready-to-show', () => win?.show())
@@ -95,6 +123,8 @@ function createWindow(): void {
   }
 
   win.on('closed', () => {
+    clipSync?.stop()
+    clipSync = null
     ssh?.closeAll()
     rdp?.closeAll()
     ssh = null
@@ -158,10 +188,17 @@ function registerIpc(): void {
   ipcMain.handle(IPC.rdmImport, () => importRdm(vault, win))
   ipcMain.handle(IPC.rdmExport, () => exportRdmFile(vault, win))
 
-  ipcMain.handle(IPC.sshOpen, (_e, req: SshOpenRequest) => {
+  ipcMain.handle(IPC.sshOpen, async (_e, req: SshOpenRequest) => {
     if (!ssh) return { ok: false, error: 'окно закрыто' }
     const node = vault.getNodes().find((n) => n.id === req.nodeId)
     if (!node || node.kind !== 'ssh') return { ok: false, error: 'подключение не найдено' }
+    const vpnName = resolveVpn(vault.getNodes(), node.id)
+    if (vpnName && vpnCtl) {
+      sendToWindow(IPC.sshData, { sessionId: req.sessionId, data: Buffer.from(`VPN «${vpnName}»…\r\n`).toString('base64') })
+      const err = await vpnCtl.ensure(vpnName, req.sessionId)
+      if (err) return { ok: false, error: err }
+    }
+    if (!ssh) return { ok: false, error: 'окно закрыто' }
     const username = req.username || node.username
     if (!username) return { ok: false, error: 'нужен пользователь' }
     let password = req.password
@@ -185,12 +222,21 @@ function registerIpc(): void {
   })
   ipcMain.on(IPC.sshInput, (_e, sessionId: string, data: string) => ssh?.write(sessionId, data))
   ipcMain.on(IPC.sshResize, (_e, sessionId: string, cols: number, rows: number) => ssh?.resize(sessionId, cols, rows))
-  ipcMain.on(IPC.sshClose, (_e, sessionId: string) => ssh?.close(sessionId))
+  ipcMain.on(IPC.sshClose, (_e, sessionId: string) => {
+    ssh?.close(sessionId)
+    void vpnCtl?.release(sessionId)
+  })
 
-  ipcMain.handle(IPC.rdpOpen, (_e, req: RdpOpenRequest) => {
+  ipcMain.handle(IPC.rdpOpen, async (_e, req: RdpOpenRequest) => {
     if (!rdp) return { ok: false, error: 'окно закрыто' }
     const node = vault.getNodes().find((n) => n.id === req.nodeId)
     if (!node || node.kind !== 'rdp') return { ok: false, error: 'подключение не найдено' }
+    const vpnName = resolveVpn(vault.getNodes(), node.id)
+    if (vpnName && vpnCtl) {
+      const err = await vpnCtl.ensure(vpnName, req.sessionId)
+      if (err) return { ok: false, error: err }
+    }
+    if (!rdp) return { ok: false, error: 'окно закрыто' }
     let username = req.username || node.username
     if (!username) return { ok: false, error: 'нужен пользователь' }
     // DOMAIN\user: если поле «Домен» пустое — делим на домен и пользователя.
@@ -208,6 +254,8 @@ function registerIpc(): void {
         return { ok: false, error: 'не удалось расшифровать пароль' }
       }
     }
+    const settings = vault.getSettings()
+    const gfx = resolveGfx(vault.getNodes(), node.id, settings).value
     rdp.open({
       sessionId: req.sessionId,
       host: node.host,
@@ -216,15 +264,25 @@ function registerIpc(): void {
       domain,
       password,
       width: req.width,
-      height: req.height
+      height: req.height,
+      options: helperOptions(gfx, resolvePerf(node, settings))
     })
+    clipSync?.start()
     return { ok: true }
   })
   ipcMain.on(IPC.rdpMouse, (_e, id: string, flags: number, x: number, y: number) => rdp?.mouse(id, flags, x, y))
   ipcMain.on(IPC.rdpKey, (_e, id: string, flags: number, code: number) => rdp?.key(id, flags, code))
   ipcMain.on(IPC.rdpUnicode, (_e, id: string, flags: number, code: number) => rdp?.unicode(id, flags, code))
-  ipcMain.on(IPC.rdpWheel, (_e, id: string, delta: number) => rdp?.wheel(id, delta))
-  ipcMain.on(IPC.rdpClose, (_e, id: string) => rdp?.close(id))
+  ipcMain.on(IPC.rdpWheel, (_e, id: string, delta: number, horizontal: boolean) => rdp?.wheel(id, delta, horizontal))
+  ipcMain.on(IPC.rdpResize, (_e, id: string, w: number, h: number) => rdp?.resize(id, w, h))
+  // While an RDP view is focused, app menu shortcuts are ignored so ⌘-combinations reach the server.
+  ipcMain.on(IPC.rdpFocus, (e, focused: boolean) => e.sender.setIgnoreMenuShortcuts(!!focused))
+  ipcMain.on(IPC.rdpClose, (_e, id: string) => {
+    rdp?.close(id)
+    void vpnCtl?.release(id)
+  })
+  ipcMain.handle(IPC.vpnList, () => listVpns())
+  ipcMain.handle(IPC.vpnDisconnect, (_e, name: string) => vpnCtl?.disconnect(name))
 }
 
 app.whenReady().then(async () => {
@@ -236,6 +294,14 @@ app.whenReady().then(async () => {
     console.error('backup failed', e)
   }
 
+  vpnCtl = new VpnController(
+    {
+      step: (sessionId, step) => sendToWindow(IPC.vpnStep, { sessionId, step }),
+      active: (names) => sendToWindow(IPC.vpnActive, names)
+    },
+    () => vault.getSettings(),
+    () => win
+  )
   registerIpc()
   buildMenu((cmd) => win?.webContents.send(IPC.menu, cmd))
   createWindow()
@@ -251,4 +317,12 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => {
   app.quit()
+})
+
+// Disconnect VPNs that Orkestro started (if enabled) before quitting.
+app.on('before-quit', (e) => {
+  if (quitting || !vpnCtl) return
+  e.preventDefault()
+  quitting = true
+  void vpnCtl.quit().finally(() => app.quit())
 })

@@ -13,6 +13,10 @@ export interface Tab {
   title: string
   status?: SessionStatus
   statusMessage?: string
+  /** Bumped on reconnect: the view remounts and reopens the same session id. */
+  seq?: number
+  /** Negotiated connection settings from the RDP helper (key=value lines). */
+  info?: string
 }
 
 export interface PendingConnect {
@@ -48,12 +52,21 @@ interface State {
   activeTab: string
   pendingConnect: PendingConnect | null
   toast: string | null
+  infoTabId: string | null
+  /** VPN step shown on the connecting screen, per session. */
+  vpnSteps: Record<string, { name: string; done: boolean }>
+  /** VPN services currently up because Orkestro started them. */
+  activeVpns: string[]
 
   init(): Promise<void>
   importRdm(): Promise<void>
   exportRdm(): Promise<void>
   dismissNotice(): void
   showToast(text: string): void
+  reconnectTab(id: string): void
+  setTabInfo(id: string, text: string): void
+  setInfoTab(id: string | null): void
+  setVpnStep(sessionId: string, step: { name: string; done: boolean } | null): void
   copyUsername(nodeId: string): void
   copyPassword(nodeId: string): Promise<void>
 
@@ -143,6 +156,33 @@ export const useStore = create<State>((set, get) => ({
   activeTab: 'home',
   pendingConnect: null,
   toast: null,
+  infoTabId: null,
+  vpnSteps: {},
+  activeVpns: [],
+
+  setVpnStep(sessionId, step) {
+    set((s) => {
+      const vpnSteps = { ...s.vpnSteps }
+      if (step) vpnSteps[sessionId] = step
+      else delete vpnSteps[sessionId]
+      return { vpnSteps }
+    })
+  },
+
+  reconnectTab(id) {
+    set((s) => ({
+      tabs: s.tabs.map((t) =>
+        t.id === id ? { ...t, status: 'connecting', statusMessage: undefined, seq: (t.seq ?? 0) + 1 } : t
+      ),
+      activeTab: id
+    }))
+  },
+
+  setTabInfo(id, text) {
+    set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, info: text } : t)) }))
+  },
+
+  setInfoTab: (infoTabId) => set({ infoTabId }),
 
   dismissNotice: () => set({ notice: null }),
 

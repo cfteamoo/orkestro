@@ -1,0 +1,73 @@
+import { describe, it, expect } from 'vitest'
+import type { TreeNode, RdpNode, FolderNode } from './model'
+import { DEFAULT_SETTINGS } from './model'
+import {
+  resolveGfx,
+  resolvePerf,
+  resolveMods,
+  helperOptions,
+  modifierScancode,
+  macModifier,
+  WheelAccumulator,
+  isDiscreteWheel
+} from './rdp'
+
+const folder = (id: string, parentId: string | null, extra: Partial<FolderNode> = {}): FolderNode => ({
+  id, kind: 'folder', name: id, parentId, order: 0, ...extra
+})
+const rdp = (id: string, parentId: string | null, extra: Partial<RdpNode> = {}): RdpNode => ({
+  id, kind: 'rdp', name: id, parentId, order: 0, host: 'h', port: 3389, username: '', domain: '', password: null, ...extra
+})
+
+describe('graphics mode inheritance', () => {
+  const nodes: TreeNode[] = [folder('co', null, { gfx: 'classic' }), folder('sub', 'co'), rdp('a', 'sub'), rdp('b', 'sub', { gfx: 'noh264' })]
+  it('connection → folder → global', () => {
+    expect(resolveGfx(nodes, 'b', DEFAULT_SETTINGS).value).toBe('noh264')
+    expect(resolveGfx(nodes, 'a', DEFAULT_SETTINGS)).toEqual({ value: 'classic', source: 'folder' })
+    expect(resolveGfx([rdp('x', null)], 'x', DEFAULT_SETTINGS)).toEqual({ value: 'auto', source: 'global' })
+  })
+})
+
+describe('performance flags and modifiers', () => {
+  it('override or global', () => {
+    const perf = resolvePerf(rdp('a', null, { perf: { wallpaper: 'off' } }), DEFAULT_SETTINGS)
+    expect(perf.wallpaper).toBe(false)
+    expect(perf.font).toBe(true)
+    expect(helperOptions('auto', perf)).toBe('gfx=auto;font=1;comp=1;themes=1;wallpaper=0;menuanim=1;fulldrag=1')
+  })
+  it('Cmd sends Ctrl by default, per-connection override wins', () => {
+    expect(resolveMods(undefined, DEFAULT_SETTINGS).cmd).toBe('ctrl')
+    expect(resolveMods(rdp('a', null, { mods: { cmd: 'win' } }), DEFAULT_SETTINGS).cmd).toBe('win')
+  })
+  it('scancodes', () => {
+    expect(macModifier('MetaRight')).toEqual({ key: 'cmd', right: true })
+    expect(modifierScancode('ctrl', true)).toEqual({ code: 0x1d, ext: true })
+    expect(modifierScancode('win', false)).toEqual({ code: 0x5b, ext: true })
+    expect(modifierScancode('none', false)).toBeNull()
+  })
+})
+
+describe('wheel accumulation', () => {
+  it('mouse wheel: one notch per click regardless of delta size', () => {
+    const w = new WheelAccumulator(30)
+    expect(w.feed(100, true)).toBe(1)
+    expect(w.feed(-300, true)).toBe(-1)
+  })
+  it('trackpad: sums small deltas into whole notches, linear', () => {
+    const w = new WheelAccumulator(30)
+    expect(w.feed(10, false)).toBe(0)
+    expect(w.feed(10, false)).toBe(0)
+    expect(w.feed(15, false)).toBe(1) // 35 → 1 notch, 5 left
+    expect(w.feed(85, false)).toBe(3) // 90 → 3 notches
+  })
+  it('trackpad: direction change resets the remainder', () => {
+    const w = new WheelAccumulator(30)
+    w.feed(25, false)
+    expect(w.feed(-30, false)).toBe(-1)
+  })
+  it('detects a notched wheel', () => {
+    expect(isDiscreteWheel(0, -120, 100)).toBe(true)
+    expect(isDiscreteWheel(0, -9, 3)).toBe(false)
+    expect(isDiscreteWheel(1, undefined, 3)).toBe(true)
+  })
+})

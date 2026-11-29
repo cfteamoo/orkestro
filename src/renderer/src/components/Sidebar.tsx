@@ -30,7 +30,7 @@ export const TOOLBAR_META: Record<ToolbarButton, { label: string; icon: (p: { si
 }
 
 /** Buttons that act on the selected connection (disabled when a folder or nothing is selected). */
-const NEEDS_CONNECTION: ToolbarButton[] = ['properties', 'copy-user', 'copy-pass']
+const NEEDS_CONNECTION: ToolbarButton[] = ['copy-user', 'copy-pass']
 
 export function runToolbar(btn: ToolbarButton): void {
   const s = useStore.getState()
@@ -43,7 +43,7 @@ export function runToolbar(btn: ToolbarButton): void {
     case 'new-folder':
       return s.addFolder()
     case 'properties':
-      if (sel && sel.kind !== 'folder') s.openEditor(sel.id)
+      if (sel) s.openEditor(sel.id)
       return
     case 'copy-user':
       if (sel && sel.kind !== 'folder') s.copyUsername(sel.id)
@@ -106,7 +106,9 @@ export function Sidebar() {
     window.addEventListener('mouseup', onUp)
   }
 
-  const isDisabled = (b: ToolbarButton) => NEEDS_CONNECTION.includes(b) && !selectedIsConnection
+  const hasSelection = useStore((s) => !!s.selectedId && s.nodes.some((n) => n.id === s.selectedId))
+  const isDisabled = (b: ToolbarButton) =>
+    (NEEDS_CONNECTION.includes(b) && !selectedIsConnection) || (b === 'properties' && !hasSelection)
 
   return (
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width, background: 'var(--sidebar)' }}>

@@ -7,7 +7,9 @@ import { ConnectionDialog } from './components/ConnectionDialog'
 import { SettingsDialog, describeUpdate } from './components/SettingsDialog'
 import { Modal } from './components/ui'
 import { confirmDelete } from './components/Tree'
-import type { ConnectionNode } from '@shared/model'
+import { ConnectionInfoDialog } from './components/ConnectionInfo'
+import { FolderDialog } from './components/FolderDialog'
+import type { ConnectionNode, FolderNode } from '@shared/model'
 
 export function App() {
   useThemeEffect()
@@ -24,6 +26,9 @@ export function App() {
     const offAccent = window.orkestro.app.onAccentChange((accent) => useStore.setState({ accent }))
     const offStatus = window.orkestro.ssh.onStatus((e) => useStore.getState().setTabStatus(e))
     const offRdpStatus = window.orkestro.rdp.onStatus((e) => useStore.getState().setTabStatus(e))
+    const offRdpInfo = window.orkestro.rdp.onInfo((e) => useStore.getState().setTabInfo(e.sessionId, e.text))
+    const offVpnStep = window.orkestro.vpn.onStep((e) => useStore.getState().setVpnStep(e.sessionId, e.step))
+    const offVpnActive = window.orkestro.vpn.onActive((activeVpns) => useStore.setState({ activeVpns }))
     const offMenu = window.orkestro.app.onMenu((cmd) => {
       const s = useStore.getState()
       if (s.phase !== 'ready') return
@@ -54,6 +59,9 @@ export function App() {
       offMenu()
       offStatus()
       offRdpStatus()
+      offRdpInfo()
+      offVpnStep()
+      offVpnActive()
     }
   }, [])
 
@@ -96,11 +104,13 @@ export function App() {
         <Main />
       </div>
       {editing && editing.kind !== 'folder' && <ConnectionDialog key={editing.id} node={editing as ConnectionNode} />}
+      {editing && editing.kind === 'folder' && <FolderDialog key={editing.id} node={editing as FolderNode} />}
       {settingsOpen && <SettingsDialog />}
       {aboutOpen && <AboutDialog />}
       <NoticeDialog />
       <ConnectPrompt />
       <Toast />
+      <ConnectionInfoDialog />
     </div>
   )
 }

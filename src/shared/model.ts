@@ -18,7 +18,29 @@ export interface BaseNode {
 export interface FolderNode extends BaseNode {
   kind: 'folder'
   collapsed?: boolean
+  /** RDP graphics mode for connections below; 'default' inherits from the parent folder / global. */
+  gfx?: GfxMode | 'default'
+  /** VPN service (name from System Settings) that connections below bring up first. */
+  vpn?: string
 }
+
+/** RDP graphics mode: auto = GFX + H.264, noh264 = GFX + RemoteFX, classic = no GFX pipeline. */
+export type GfxMode = 'auto' | 'noh264' | 'classic'
+export const GFX_MODES: GfxMode[] = ['auto', 'noh264', 'classic']
+
+/** RDP performance flags (Default / On / Off per connection). */
+export type PerfKey = 'font' | 'comp' | 'themes' | 'wallpaper' | 'menuanim' | 'fulldrag'
+export const PERF_KEYS: PerfKey[] = ['font', 'comp', 'themes', 'wallpaper', 'menuanim', 'fulldrag']
+
+/** Mac modifier keys and what they become on the remote side. */
+export type ModKey = 'shift' | 'ctrl' | 'alt' | 'cmd'
+export type ModTarget = 'shift' | 'ctrl' | 'alt' | 'win' | 'none'
+export const MOD_KEYS: ModKey[] = ['shift', 'ctrl', 'alt', 'cmd']
+
+/** How a connection picks its VPN: follow the folder, none, or its own service. */
+export type VpnMode = 'folder' | 'none' | 'custom'
+
+export type ScrollSpeed = 'slow' | 'normal' | 'fast'
 
 /** Зашифрованное поле. Пароли в файле всегда в таком виде. */
 export interface Secret {
@@ -37,6 +59,13 @@ export interface RdpNode extends BaseNode {
   username: string
   domain: string
   password: Secret | null
+  gfx?: GfxMode | 'default'
+  /** Per-connection performance flag overrides; missing = global default. */
+  perf?: Partial<Record<PerfKey, 'on' | 'off'>>
+  /** Per-connection modifier overrides; missing = global default. */
+  mods?: Partial<Record<ModKey, ModTarget>>
+  vpnMode?: VpnMode
+  vpn?: string
   /** Поля из импортированного .rdm, которые Orkestro пока не трогает — чтобы вернуть при экспорте. */
   foreign?: Record<string, unknown>
 }
@@ -51,6 +80,8 @@ export interface SshNode extends BaseNode {
   password: Secret | null
   /** Тема цветов терминала для этого подключения; 'default' — как в настройках программы. */
   termTheme?: TermTheme | 'default'
+  vpnMode?: VpnMode
+  vpn?: string
   foreign?: Record<string, unknown>
 }
 
@@ -101,6 +132,18 @@ export interface Settings {
   sidebarWidth: number
   /** Тема цветов терминала по умолчанию. */
   terminalTheme: TermTheme
+  /** RDP: global graphics mode. */
+  rdpGfx: GfxMode
+  /** RDP: global performance flags. */
+  rdpPerf: Record<PerfKey, boolean>
+  /** RDP: what each Mac modifier sends. */
+  rdpMods: Record<ModKey, ModTarget>
+  /** Trackpad scrolling speed in RDP sessions. */
+  scrollSpeed: ScrollSpeed
+  /** Disconnect a VPN brought up by Orkestro when its last session closes. */
+  vpnDisconnectAfterLast: boolean
+  /** Disconnect VPNs brought up by Orkestro when quitting. */
+  vpnDisconnectOnQuit: boolean
   /** Проверять обновления при запуске. */
   checkUpdates: boolean
   /** Включён ли мастер-пароль (ключ выводится из пароля, не хранится). */
@@ -118,6 +161,12 @@ export const DEFAULT_SETTINGS: Settings = {
   toolbarVersion: TOOLBAR_VERSION,
   sidebarWidth: 280,
   terminalTheme: 'app',
+  rdpGfx: 'auto',
+  rdpPerf: { font: true, comp: true, themes: true, wallpaper: true, menuanim: true, fulldrag: true },
+  rdpMods: { shift: 'shift', ctrl: 'ctrl', alt: 'alt', cmd: 'ctrl' },
+  scrollSpeed: 'normal',
+  vpnDisconnectAfterLast: true,
+  vpnDisconnectOnQuit: true,
   checkUpdates: true,
   masterPassword: false
 }
