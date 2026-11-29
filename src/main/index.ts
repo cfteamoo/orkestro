@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard, dialog } from 'electron'
 import { execFile } from 'node:child_process'
-import { join } from 'node:path'
+import { join, basename } from 'node:path'
+import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { IPC, REPO_URL, type VaultInfo, type BackupError, type BackupStatus } from '@shared/ipc'
 import type { Settings, TreeNode, Secret } from '@shared/model'
@@ -189,7 +190,8 @@ function createWindow(): void {
         files?.close(sessionId)
         void vpnCtl?.release(sessionId)
       },
-      openLocal
+      openLocal,
+      parallel: () => vault.getSettings().filesParallel
     },
     join(app.getPath('temp'), 'Orkestro-files')
   )
@@ -228,10 +230,12 @@ function createWindow(): void {
   })
 }
 
-/** Open a downloaded file: in its default app, or (edit) in the default text editor. */
+/** Open a downloaded file: in its default app, or (edit) in the chosen editor / default text editor. */
 function openLocal(path: string, edit: boolean): Promise<string | null> {
   if (edit && process.platform === 'darwin') {
-    return new Promise((resolve) => execFile('/usr/bin/open', ['-t', path], (err) => resolve(err ? err.message : null)))
+    const editor = vault.getSettings().filesEditor
+    const args = editor ? ['-a', editor, path] : ['-t', path]
+    return new Promise((resolve) => execFile('/usr/bin/open', args, (err) => resolve(err ? err.message : null)))
   }
   return shell.openPath(path).then((err) => err || null)
 }
@@ -246,8 +250,7 @@ function registerFilesIpc(): void {
     }
     if (!files) return { ok: false, error: T().main.windowClosed }
     const node = vault.getNodes().find((n) => n.id === req.nodeId)
-    if (!node || (req.proto === 'sftp' ? node.kind !== 'ssh' : node.kind !== 'ftp')) return fail(T().main.connectionNotFound)
-    if (node.kind !== 'ssh' && node.kind !== 'ftp') return fail(T().main.connectionNotFound)
+    if (!node || (node.kind !== 'ssh' && node.kind !== 'ftp')) return fail(T().main.connectionNotFound)
     send('connecting')
     const vpnName = resolveVpn(vault.getNodes(), node.id)
     if (vpnName && vpnCtl) {
@@ -255,7 +258,8 @@ function registerFilesIpc(): void {
       if (err) return fail(err)
     }
     const username = req.username || node.username
-    if (!username && node.kind === 'ssh') return fail(T().main.needUser)
+    const sftp = node.kind === 'ssh' || node.encryption === 'sftp'
+    if (!username && sftp) return fail(T().main.needUser)
     let password = req.password
     if (password === undefined && node.password) {
       try {
@@ -266,16 +270,17 @@ function registerFilesIpc(): void {
     }
     let backend: Backend
     try {
+      const startDir = node.kind === 'ftp' ? node.startDir : undefined
       backend =
-        node.kind === 'ssh'
-          ? await connectSftp({ host: node.host, port: node.port || 22, username, password })
+        node.kind === 'ssh' || node.encryption === 'sftp'
+          ? await connectSftp({ host: node.host, port: node.port || 22, username, password, startDir })
           : await connectFtp({
               host: node.host,
               port: node.port || 21,
               username,
               password,
               encryption: node.encryption ?? 'explicit',
-              startDir: node.startDir
+              startDir
             })
     } catch (e) {
       return fail((e as Error).message)
@@ -298,21 +303,52 @@ function registerFilesIpc(): void {
   ipcMain.handle(IPC.filesChmod, (_e, id: string, path: string, mode: number) => files?.chmod(id, path, mode) ?? no)
   ipcMain.handle(IPC.filesDownload, async (_e, id: string, items: { path: string; entry: RemoteEntry }[]) => {
     if (!files?.has(id)) return no
-    const dest = app.getPath('downloads')
+    const s = vault.getSettings()
+    let dest = app.getPath('downloads')
+    if (s.filesDownloadMode === 'custom' && s.filesDownloadDir && existsSync(s.filesDownloadDir)) dest = s.filesDownloadDir
+    if (s.filesDownloadMode === 'ask') {
+      if (!win) return no
+      const r = await dialog.showOpenDialog(win, { defaultPath: dest, properties: ['openDirectory', 'createDirectory'] })
+      if (r.canceled || !r.filePaths[0]) return { ok: true, value: '' }
+      dest = r.filePaths[0]
+    }
     files.download(id, items, dest)
     return { ok: true, value: dest }
   })
-  ipcMain.handle(IPC.filesUpload, async (_e, id: string, paths: string[], dir: string) => {
+  ipcMain.handle(IPC.filesUpload, async (_e, id: string, paths: string[], dir: string, decision?: 'replace' | 'skip') => {
     if (!files?.has(id)) return no
-    files.upload(id, paths, dir)
-    return { ok: true, value: undefined }
+    const mode = decision ?? vault.getSettings().filesConflict
+    let list = paths
+    if (mode !== 'replace') {
+      try {
+        const clash = await files.existing(id, paths.map((p) => basename(p)), dir)
+        if (clash.length && mode === 'ask') return { ok: true, value: { conflicts: clash } }
+        list = paths.filter((p) => !clash.includes(basename(p)))
+      } catch (e) {
+        return { ok: false, error: (e as Error).message }
+      }
+    }
+    files.upload(id, list, dir)
+    return { ok: true, value: { conflicts: [] } }
   })
-  ipcMain.handle(IPC.filesPickUpload, async (_e, id: string, dir: string) => {
-    if (!files?.has(id) || !win) return no
+  ipcMain.handle(IPC.filesPickLocal, async () => {
+    if (!win) return []
     const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'openDirectory', 'multiSelections'] })
-    if (r.canceled || !r.filePaths.length) return { ok: true, value: 0 }
-    files.upload(id, r.filePaths, dir)
-    return { ok: true, value: r.filePaths.length }
+    return r.canceled ? [] : r.filePaths
+  })
+  ipcMain.handle(IPC.appPickFolder, async () => {
+    if (!win) return null
+    const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] })
+    return r.canceled ? null : (r.filePaths[0] ?? null)
+  })
+  ipcMain.handle(IPC.appPickApp, async () => {
+    if (!win) return null
+    const r = await dialog.showOpenDialog(win, {
+      defaultPath: '/Applications',
+      properties: ['openFile'],
+      filters: [{ name: 'Applications', extensions: ['app'] }]
+    })
+    return r.canceled ? null : (r.filePaths[0] ?? null)
   })
   ipcMain.handle(IPC.filesOpenFile, (_e, id: string, path: string, entry: RemoteEntry, edit: boolean) =>
     files ? files.openRemote(id, path, entry, edit) : no

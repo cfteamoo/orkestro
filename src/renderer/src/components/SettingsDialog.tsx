@@ -21,9 +21,13 @@ import type {
   ListIconSize,
   IconColorMode,
   ToolbarSize,
-  BackupFrequency
+  BackupFrequency,
+  FilesDownloadMode,
+  FilesConflict,
+  FilesDoubleClick,
+  FtpEncryption
 } from '@shared/model'
-import { PERF_KEYS, MOD_KEYS, RDP_RESOLUTIONS } from '@shared/model'
+import { PERF_KEYS, MOD_KEYS, RDP_RESOLUTIONS, FTP_ENCRYPTIONS } from '@shared/model'
 import { ALL_TOOLBAR_BUTTONS } from '@shared/model'
 import type { UpdateInfo, BackupInfo } from '@shared/ipc'
 import { LANGUAGES, formatBytes, type Lang, type Strings } from '@shared/i18n'
@@ -32,9 +36,9 @@ import { useT } from '../i18n'
 import { Modal, Card, Row, Toggle, Select, SliderRow } from './ui'
 import { ICON_PALETTE } from '../icons'
 
-type Section = 'general' | 'appearance' | 'rdp' | 'terminal' | 'vpn' | 'toolbar' | 'security' | 'updates'
+type Section = 'general' | 'appearance' | 'rdp' | 'terminal' | 'files' | 'vpn' | 'toolbar' | 'security' | 'updates'
 
-const SECTIONS: Section[] = ['general', 'toolbar', 'appearance', 'rdp', 'terminal', 'vpn', 'security', 'updates']
+const SECTIONS: Section[] = ['general', 'toolbar', 'appearance', 'rdp', 'terminal', 'files', 'vpn', 'security', 'updates']
 
 export function SettingsDialog() {
   const L = useT()
@@ -68,6 +72,7 @@ export function SettingsDialog() {
           {section === 'appearance' && <ListSettings />}
           {section === 'rdp' && <RdpSettings />}
           {section === 'terminal' && <TerminalSettings />}
+          {section === 'files' && <FilesSettings />}
           {section === 'vpn' && <VpnSettings />}
           {section === 'toolbar' && <ToolbarSettings />}
           {section === 'security' && <Security />}
@@ -396,6 +401,109 @@ function TerminalSettings() {
   )
 }
 
+function FilesSettings() {
+  const L = useT()
+  const F = L.settings.files
+  const s = useStore((st) => st.settings)
+  const update = useStore.getState().updateSettings
+  const appName = (p: string) => p.split('/').pop()!.replace(/\.app$/i, '')
+  const EDITOR_SYSTEM = ''
+  const EDITOR_PICK = '\u0000pick'
+  return (
+    <>
+      <div className="mb-3 px-1 text-[12px] leading-[1.45]" style={{ color: 'var(--text-2)' }}>
+        {F.hint}
+      </div>
+      <Card title={F.downloads}>
+        <Row
+          label={F.downloadTo}
+          hint={s.filesDownloadMode === 'custom' && s.filesDownloadDir ? s.filesDownloadDir : undefined}
+        >
+          <div className="flex w-full items-center gap-2">
+            <Select<FilesDownloadMode>
+              value={s.filesDownloadMode}
+              onChange={async (mode) => {
+                if (mode === 'custom' && !s.filesDownloadDir) {
+                  const dir = await window.orkestro.app.pickFolder()
+                  if (!dir) return
+                  return update({ filesDownloadMode: mode, filesDownloadDir: dir })
+                }
+                update({ filesDownloadMode: mode })
+              }}
+              options={(['downloads', 'ask', 'custom'] as const).map((v) => ({ value: v, label: F.downloadModes[v] }))}
+            />
+            {s.filesDownloadMode === 'custom' && (
+              <button
+                className="mac-button shrink-0"
+                onClick={async () => {
+                  const dir = await window.orkestro.app.pickFolder()
+                  if (dir) update({ filesDownloadDir: dir })
+                }}
+              >
+                {F.choose}
+              </button>
+            )}
+          </div>
+        </Row>
+      </Card>
+      <Card title={F.uploads}>
+        <Row label={F.conflict} hint={F.conflictHint}>
+          <Select<FilesConflict>
+            value={s.filesConflict}
+            onChange={(filesConflict) => update({ filesConflict })}
+            options={(['replace', 'ask', 'skip'] as const).map((v) => ({ value: v, label: F.conflicts[v] }))}
+          />
+        </Row>
+      </Card>
+      <Card title={F.opening}>
+        <Row label={F.doubleClick}>
+          <Select<FilesDoubleClick>
+            value={s.filesDoubleClick}
+            onChange={(filesDoubleClick) => update({ filesDoubleClick })}
+            options={(['auto', 'edit', 'download'] as const).map((v) => ({ value: v, label: F.doubleClicks[v] }))}
+          />
+        </Row>
+        <Row label={F.editor}>
+          <Select<string>
+            value={s.filesEditor}
+            onChange={async (v) => {
+              if (v !== EDITOR_PICK) return update({ filesEditor: v })
+              const app = await window.orkestro.app.pickApp()
+              if (app) update({ filesEditor: app })
+            }}
+            options={[
+              { value: EDITOR_SYSTEM, label: F.editorSystem },
+              ...(s.filesEditor ? [{ value: s.filesEditor, label: appName(s.filesEditor) }] : []),
+              { value: EDITOR_PICK, label: F.editorPick }
+            ]}
+          />
+        </Row>
+      </Card>
+      <Card title={F.list}>
+        <Row label={F.showHidden}>
+          <Toggle value={s.filesShowHidden} onChange={(filesShowHidden) => update({ filesShowHidden })} />
+        </Row>
+        <Row label={F.parallel}>
+          <Select<string>
+            value={String(s.filesParallel)}
+            onChange={(v) => update({ filesParallel: Number(v) })}
+            options={['1', '2', '3', '4'].map((v) => ({ value: v, label: v }))}
+          />
+        </Row>
+      </Card>
+      <Card title={F.newConnections}>
+        <Row label={F.protocol}>
+          <Select<FtpEncryption>
+            value={s.ftpDefaultProtocol}
+            onChange={(ftpDefaultProtocol) => update({ ftpDefaultProtocol })}
+            options={FTP_ENCRYPTIONS.map((v) => ({ value: v, label: L.conn.encryptions[v] }))}
+          />
+        </Row>
+      </Card>
+    </>
+  )
+}
+
 function ToolbarSettings() {
   const L = useT()
   const toolbar = useStore((st) => st.settings.toolbar)
@@ -622,7 +730,7 @@ function Updates() {
       </Row>
       <Row label={L.settings.checkNow} hint={info ? describeUpdate(info, L) : undefined} end>
         {info?.newer && info.url && (
-          <button className="mac-button primary" onClick={() => window.orkestro.app.openExternal(info.url!)}>
+          <button className="mac-button primary" onClick={() => window.orkestro.app.openExternal(info.download ?? info.url!)}>
             {L.common.download}
           </button>
         )}

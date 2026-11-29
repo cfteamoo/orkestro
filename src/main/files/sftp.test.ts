@@ -175,10 +175,16 @@ describe('SFTP file tab', { timeout: 30000 }, () => {
     await expect(connectSftp({ host: '127.0.0.1', port, username: 'u', password: 'bad' })).rejects.toThrow(/authentication/i)
   })
 
+  it('opens the start folder of an SFTP-only connection', async () => {
+    const b = await connectSftp({ host: '127.0.0.1', port, username: 'u', password: 'p', startDir: '/home/docs' })
+    expect(await b.home()).toBe('/home/docs')
+    b.close()
+  })
+
   it('lists, creates, renames, changes permissions, transfers folders and deletes', async () => {
     const events: FilesTransferEvent[] = []
     const m = new FilesManager(
-      { transfer: (e) => events.push(e), lost: () => undefined, openLocal: async () => null },
+      { transfer: (e) => events.push(e), lost: () => undefined, openLocal: async () => null, parallel: () => 2 },
       join(local, 'tmp')
     )
     m.add('s1', await connectSftp({ host: '127.0.0.1', port, username: 'u', password: 'p' }))
@@ -192,6 +198,7 @@ describe('SFTP file tab', { timeout: 30000 }, () => {
     ])
     expect(ls.value.find((e) => e.name === 'docs')!.perms).toMatch(/^d/)
 
+    expect(await m.existing('s1', ['readme.txt', 'nope.txt'], '/home')).toEqual(['readme.txt'])
     expect((await m.mkdir('s1', '/home/new')).ok).toBe(true)
     expect((await m.rename('s1', '/home/new', '/home/renamed')).ok).toBe(true)
     expect((await m.chmod('s1', '/home/readme.txt', 0o600)).ok).toBe(true)

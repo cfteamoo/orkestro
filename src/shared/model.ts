@@ -105,11 +105,25 @@ export interface SshNode extends BaseNode {
   foreign?: Record<string, unknown>
 }
 
-/** FTP encryption: FTPS with explicit TLS (port 21), implicit TLS (port 990), or plain FTP. */
-export type FtpEncryption = 'explicit' | 'implicit' | 'none'
-export const FTP_ENCRYPTIONS: FtpEncryption[] = ['explicit', 'implicit', 'none']
+/**
+ * Protocol of a file connection (kind 'ftp', shown as "SFTP/FTP"): SFTP (servers with file access
+ * over SSH only), FTPS with explicit TLS (port 21), implicit TLS (port 990), or plain FTP.
+ * Stored in `encryption` for compatibility with 1.15.
+ */
+export type FtpEncryption = 'sftp' | 'explicit' | 'implicit' | 'none'
+export const FTP_ENCRYPTIONS: FtpEncryption[] = ['sftp', 'explicit', 'implicit', 'none']
 export const FTP_PORT = 21
 export const FTPS_IMPLICIT_PORT = 990
+export const SFTP_PORT = 22
+
+/** Standard port of a file-connection protocol. */
+export function ftpPort(p: FtpEncryption): number {
+  return p === 'sftp' ? SFTP_PORT : p === 'implicit' ? FTPS_IMPLICIT_PORT : FTP_PORT
+}
+
+export type FilesDownloadMode = 'downloads' | 'ask' | 'custom'
+export type FilesConflict = 'replace' | 'ask' | 'skip'
+export type FilesDoubleClick = 'auto' | 'edit' | 'download'
 
 export interface FtpNode extends BaseNode {
   kind: 'ftp'
@@ -202,6 +216,21 @@ export interface Settings {
   sidebarWidth: number
   /** Home tab (search and totals); View → Toggle Home Screen. */
   showHome: boolean
+  /** File tabs (SFTP / FTP). */
+  filesDownloadMode: FilesDownloadMode
+  /** Used when filesDownloadMode is 'custom'. */
+  filesDownloadDir: string
+  /** Upload of a file or folder whose name is already in the remote folder. */
+  filesConflict: FilesConflict
+  /** auto: text files open for editing, binary files are downloaded. */
+  filesDoubleClick: FilesDoubleClick
+  /** App used by Edit; empty = the default text editor of macOS. */
+  filesEditor: string
+  filesShowHidden: boolean
+  /** Transfers running at the same time, 1–4. */
+  filesParallel: number
+  /** Protocol of new SFTP/FTP connections. */
+  ftpDefaultProtocol: FtpEncryption
   /** Default terminal colors. */
   terminalTheme: TermTheme
   /** RDP: global graphics mode. */
@@ -260,6 +289,14 @@ export const DEFAULT_SETTINGS: Settings = {
   toolbarVersion: TOOLBAR_VERSION,
   sidebarWidth: 280,
   showHome: true,
+  filesDownloadMode: 'downloads',
+  filesDownloadDir: '',
+  filesConflict: 'replace',
+  filesDoubleClick: 'auto',
+  filesEditor: '',
+  filesShowHidden: false,
+  filesParallel: 1,
+  ftpDefaultProtocol: 'explicit',
   terminalTheme: 'app',
   rdpGfx: 'auto',
   rdpPerf: { font: true, comp: true, themes: true, wallpaper: true, menuanim: true, fulldrag: true },

@@ -39,6 +39,8 @@ export interface ConnectOptions {
   port: number
   username: string
   password?: string
+  /** Folder opened first instead of the home folder. */
+  startDir?: string
 }
 
 const S_IFMT = 0o170000
@@ -89,7 +91,7 @@ export async function connectSftp(o: ConnectOptions): Promise<Backend> {
   const statType = (st: Stats): 'dir' | 'file' => ((st.mode & S_IFMT) === S_IFDIR ? 'dir' : 'file')
 
   const backend: Backend = {
-    home: () => cb<string>((d) => sftp.realpath('.', d)),
+    home: () => cb<string>((d) => sftp.realpath(o.startDir || '.', d)),
 
     async list(path) {
       const items = await cb<FileEntryWithStats[]>((d) => sftp.readdir(path, d))
@@ -185,8 +187,7 @@ function sftpTransfer(client: SshClient, run: (ch: SFTPWrapper, done: (err?: Err
 // ─── FTP / FTPS ──────────────────────────────────────────────────────────────
 
 export interface FtpOptions extends ConnectOptions {
-  encryption: FtpEncryption
-  startDir?: string
+  encryption: Exclude<FtpEncryption, 'sftp'>
 }
 
 /** basic-ftp does one command at a time per client: run operations one after another. */
@@ -232,8 +233,9 @@ export async function connectFtp(o: FtpOptions): Promise<Backend> {
       return fn(browse)
     })
 
-  let xfer: FtpClient | null = null
-  const xferSerial = new Serial()
+  // Transfer clients: one per transfer running at the same time, reused afterwards.
+  const idle: FtpClient[] = []
+  const busy = new Set<FtpClient>()
 
   const backend: Backend = {
     home: () =>
@@ -289,27 +291,30 @@ export async function connectFtp(o: FtpOptions): Promise<Backend> {
     },
     close() {
       browse.close()
-      xfer?.close()
+      for (const c of [...idle, ...busy]) c.close()
     }
   }
 
   function ftpTransfer(run: (c: FtpClient) => Promise<unknown>, onBytes: (n: number) => void): Transfer {
     let canceled = false
     let current: FtpClient | null = null
-    const done = xferSerial.run(async () => {
+    const done = (async () => {
       if (canceled) throw new Error('canceled')
-      if (!xfer) xfer = new FtpClient(20000)
-      await ready(xfer)
-      current = xfer
-      xfer.trackProgress((info) => onBytes(info.bytes))
+      const c = idle.pop() ?? new FtpClient(20000)
+      busy.add(c)
+      current = c
       try {
-        await run(xfer)
+        await ready(c)
+        c.trackProgress((info) => onBytes(info.bytes))
+        await run(c)
       } catch (e) {
         throw canceled ? new Error('canceled') : e
       } finally {
-        xfer.trackProgress()
+        c.trackProgress()
+        busy.delete(c)
+        idle.push(c)
       }
-    })
+    })()
     return {
       done,
       cancel() {

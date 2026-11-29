@@ -16,7 +16,9 @@ const api: OrkestroApi = {
     copyText: (text) => ipcRenderer.invoke(IPC.copyText, text),
     onMenu: (cb) => on<MenuCommand>(IPC.menu, cb),
     onAccentChange: (cb) => on<string>(IPC.accentChanged, cb),
-    onFullScreen: (cb) => on<boolean>(IPC.fullScreen, cb)
+    onFullScreen: (cb) => on<boolean>(IPC.fullScreen, cb),
+    pickApp: () => ipcRenderer.invoke(IPC.appPickApp),
+    pickFolder: () => ipcRenderer.invoke(IPC.appPickFolder)
   },
   vault: {
     open: () => ipcRenderer.invoke(IPC.vaultOpen),
@@ -56,8 +58,8 @@ const api: OrkestroApi = {
     remove: (id, items) => ipcRenderer.invoke(IPC.filesRemove, id, items),
     chmod: (id, path, mode) => ipcRenderer.invoke(IPC.filesChmod, id, path, mode),
     download: (id, items) => ipcRenderer.invoke(IPC.filesDownload, id, items),
-    upload: (id, paths, dir) => ipcRenderer.invoke(IPC.filesUpload, id, paths, dir),
-    pickUpload: (id, dir) => ipcRenderer.invoke(IPC.filesPickUpload, id, dir),
+    upload: (id, paths, dir, decision) => ipcRenderer.invoke(IPC.filesUpload, id, paths, dir, decision),
+    pickLocal: () => ipcRenderer.invoke(IPC.filesPickLocal),
     openFile: (id, path, entry, edit) => ipcRenderer.invoke(IPC.filesOpenFile, id, path, entry, edit),
     cancel: (id, transferId) => ipcRenderer.send(IPC.filesCancel, id, transferId),
     close: (id) => ipcRenderer.send(IPC.filesClose, id),

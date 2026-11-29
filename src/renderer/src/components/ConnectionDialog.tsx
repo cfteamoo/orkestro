@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ConnectionNode, TermTheme, GfxMode, PerfKey, ModKey, ModTarget, VpnMode, RdpResolution, RdpSound, FtpEncryption } from '@shared/model'
-import { PERF_KEYS, MOD_KEYS, RDP_ZOOMS, FTP_ENCRYPTIONS, FTP_PORT, FTPS_IMPLICIT_PORT } from '@shared/model'
+import { PERF_KEYS, MOD_KEYS, RDP_ZOOMS, FTP_ENCRYPTIONS, ftpPort } from '@shared/model'
 import type { VpnService } from '@shared/vpn'
 import { resolveGfx } from '@shared/rdp'
 import { useStore } from '../store'
@@ -56,7 +56,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
   }
 
   const portDefault =
-    draft.kind === 'rdp' ? 3389 : draft.kind === 'ftp' ? (draft.encryption === 'implicit' ? FTPS_IMPLICIT_PORT : FTP_PORT) : 22
+    draft.kind === 'rdp' ? 3389 : draft.kind === 'ftp' ? ftpPort(draft.encryption) : 22
 
   const copy = (text: string, what: string) => {
     if (!text) return useStore.getState().showToast(L.toast.empty(what))
@@ -111,7 +111,15 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
             {isDraft ? (draft.kind === 'rdp' ? L.conn.newRdp : draft.kind === 'ftp' ? L.conn.newFtp : L.conn.newSsh) : draft.name}
           </div>
           <div className="text-[11px]" style={{ color: 'var(--text-2)' }}>
-            {draft.kind === 'rdp' ? 'Remote Desktop' : draft.kind === 'ftp' ? (draft.encryption === 'none' ? 'FTP' : 'FTPS') : 'SSH'}
+            {draft.kind === 'rdp'
+              ? 'Remote Desktop'
+              : draft.kind === 'ftp'
+                ? draft.encryption === 'sftp'
+                  ? 'SFTP'
+                  : draft.encryption === 'none'
+                    ? 'FTP'
+                    : 'FTPS'
+                : 'SSH'}
           </div>
         </div>
       </div>
@@ -165,10 +173,9 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                     <Select<FtpEncryption>
                       value={draft.encryption}
                       onChange={(v) => {
-                        // Follow the standard port when it was the standard one for the old mode.
-                        const std = (e: FtpEncryption) => (e === 'implicit' ? FTPS_IMPLICIT_PORT : FTP_PORT)
+                        // Follow the standard port when it was the standard one for the old protocol.
                         setDraft((d) =>
-                          d.kind === 'ftp' ? { ...d, encryption: v, port: d.port === std(d.encryption) ? std(v) : d.port } : d
+                          d.kind === 'ftp' ? { ...d, encryption: v, port: d.port === ftpPort(d.encryption) ? ftpPort(v) : d.port } : d
                         )
                       }}
                       options={FTP_ENCRYPTIONS.map((e) => ({ value: e, label: L.conn.encryptions[e] }))}
@@ -205,7 +212,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
             <Card hint={L.conn.loginHint}>
               <Row
                 label={L.conn.user}
-                hint={draft.kind === 'ftp' && !draft.username ? L.conn.anonymousHint : undefined}
+                hint={draft.kind === 'ftp' && draft.encryption !== 'sftp' && !draft.username ? L.conn.anonymousHint : undefined}
                 actions={
                   <IconButton title={L.conn.copyUser} onClick={() => copy(draft.username, L.conn.userWhat)}>
                     <CopyIcon size={14} />
@@ -215,7 +222,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                 <input
                   className="mac-field w-full"
                   value={draft.username}
-                  placeholder={draft.kind === 'rdp' ? L.conn.userPlaceholderRdp : draft.kind === 'ftp' ? 'anonymous' : 'root'}
+                  placeholder={draft.kind === 'rdp' ? L.conn.userPlaceholderRdp : draft.kind === 'ftp' ? (draft.encryption === 'sftp' ? 'root' : 'anonymous') : 'root'}
                   onChange={(e) => set('username', e.target.value)}
                 />
               </Row>

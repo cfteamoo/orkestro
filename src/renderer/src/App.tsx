@@ -68,7 +68,7 @@ export function App() {
             useStore.setState({ updateInfo: info })
             const L = tr()
             if (info.newer && info.url && window.confirm(`${describeUpdate(info, L)}. ${L.app.openDownloadPage}`)) {
-              void window.orkestro.app.openExternal(info.url)
+              void window.orkestro.app.openExternal(info.download ?? info.url)
             } else if (!info.newer) {
               window.alert(describeUpdate(info, L))
             }
@@ -97,7 +97,7 @@ export function App() {
     if (phase !== 'ready' || !checkUpdates) return
     void window.orkestro.updates.check().then((info) => {
       useStore.setState({ updateInfo: info })
-      if (info.newer && info.latest && info.url) setUpdateNote({ latest: info.latest, url: info.url })
+      if (info.newer && info.latest && info.url) setUpdateNote({ latest: info.latest, url: info.download ?? info.url })
     })
   }, [phase, checkUpdates])
 

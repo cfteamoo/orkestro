@@ -33,6 +33,18 @@ export function displayVersion(v: string): string {
   return patch ? `${maj}.${min}.${patch}` : `${maj}.${min}`
 }
 
+interface ReleaseAsset {
+  name?: string
+  browser_download_url?: string
+}
+
+/** Direct link to the release's .dmg (the Apple Silicon one if there are several). */
+export function pickDmg(assets: ReleaseAsset[] | undefined): string | undefined {
+  const dmgs = (assets ?? []).filter((a) => a.name?.toLowerCase().endsWith('.dmg') && a.browser_download_url)
+  const best = dmgs.find((a) => /arm64|aarch64|apple/i.test(a.name!)) ?? dmgs[0]
+  return best?.browser_download_url
+}
+
 export async function checkForUpdates(current: string): Promise<UpdateInfo> {
   const api = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`
   try {
@@ -48,14 +60,15 @@ export async function checkForUpdates(current: string): Promise<UpdateInfo> {
       }
     }
     if (!res.ok) return { ok: false, current, error: T().updates.githubStatus(res.status) }
-    const data = (await res.json()) as { tag_name?: string; html_url?: string }
+    const data = (await res.json()) as { tag_name?: string; html_url?: string; assets?: ReleaseAsset[] }
     const latest = data.tag_name ?? ''
     return {
       ok: true,
       current,
       latest: displayVersion(latest),
       newer: compareVersions(latest, current) > 0,
-      url: data.html_url ?? `${REPO_URL}/releases`
+      url: data.html_url ?? `${REPO_URL}/releases`,
+      download: pickDmg(data.assets)
     }
   } catch (e) {
     return { ok: false, current, error: T().updates.noConnection((e as Error).message) }

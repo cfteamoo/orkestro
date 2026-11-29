@@ -50,7 +50,10 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'name', desc: false })
-  const [showHidden, setShowHidden] = useState(false)
+  const [showHidden, setShowHidden] = useState(() => useStore.getState().settings.filesShowHidden)
+  const [clash, setClash] = useState<{ paths: string[]; names: string[] } | null>(null)
+  // Open in Terminal needs an SSH connection (not an SFTP-only file connection).
+  const canTerminal = useStore((s) => s.nodes.find((n) => n.id === tab.nodeId)?.kind === 'ssh')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const anchor = useRef<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; entry: RemoteEntry | null } | null>(null)
@@ -133,6 +136,15 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
 
   // ─── actions ───────────────────────────────────────────────────────────────
 
+  /** Upload; names already in the folder follow the setting, "ask" shows a dialog. */
+  const upload = async (paths: string[], decision?: 'replace' | 'skip') => {
+    if (!path || !paths.length) return
+    const r = await api.upload(id, paths, path, decision)
+    if (!fail(r) || !r.ok) return
+    if (r.value.conflicts.length) setClash({ paths, names: r.value.conflicts })
+  }
+  const pickAndUpload = () => void api.pickLocal().then((paths) => upload(paths))
+
   const download = (list: RemoteEntry[]) => {
     if (!list.length) return
     void api
@@ -151,7 +163,8 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
       const r = await api.list(id, full(e))
       if (r.ok) return go(full(e))
     }
-    if (BINARY_EXT.test(e.name)) download([e])
+    const mode = useStore.getState().settings.filesDoubleClick
+    if (mode === 'download' || (mode === 'auto' && BINARY_EXT.test(e.name))) download([e])
     else openFile(e, true)
   }
 
@@ -266,7 +279,7 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
           ] as MenuEntry[])
         : []),
       { label: T.menu.copyPath, disabled: many, onClick: () => copyPath(e) },
-      ...(tab.proto === 'sftp'
+      ...(canTerminal
         ? ([
             'separator',
             { label: T.menu.openTerminal, onClick: () => openTerminal(isFile ? (path ?? '/') : full(e)) }
@@ -278,9 +291,9 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
   }
   const emptyMenu = (): MenuEntry[] => [
     { label: T.newFolder, onClick: () => setPrompt({ kind: 'mkdir', value: '' }) },
-    { label: T.upload, onClick: () => path && void api.pickUpload(id, path).then(fail) },
+    { label: T.upload, onClick: pickAndUpload },
     { label: T.refresh, onClick: refresh },
-    ...(tab.proto === 'sftp'
+    ...(canTerminal
       ? (['separator', { label: T.menu.openTerminal, onClick: () => openTerminal(path ?? '/') }] as MenuEntry[])
       : [])
   ]
@@ -292,7 +305,7 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
     setDragOver(false)
     if (!path) return
     const paths = [...ev.dataTransfer.files].map((f) => api.pathForFile(f)).filter(Boolean)
-    if (paths.length) void api.upload(id, paths, path).then(fail)
+    void upload(paths)
   }
 
   const header = (key: SortKey, label: string, right = false) => (
@@ -343,7 +356,7 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
         <ToolButton title={T.newFolder} onClick={() => setPrompt({ kind: 'mkdir', value: '' })}>
           <NewFolderIcon size={15} />
         </ToolButton>
-        <ToolButton title={T.upload} onClick={() => path && void api.pickUpload(id, path).then(fail)}>
+        <ToolButton title={T.upload} onClick={pickAndUpload}>
           <UploadIcon size={15} />
         </ToolButton>
         <label className="ml-2 flex items-center gap-[6px] text-[12px]" style={{ color: 'var(--text-2)' }}>
@@ -475,6 +488,42 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
 
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} items={menu.entry ? rowMenu(menu.entry) : emptyMenu()} onClose={() => setMenu(null)} />
+      )}
+      {clash && (
+        <Modal width={420} onClose={() => setClash(null)}>
+          <div className="px-6 pb-5 pt-6">
+            <div className="mb-2 text-[14px] font-semibold">{T.clashTitle}</div>
+            <div className="text-[13px]" style={{ color: 'var(--text-2)' }}>
+              {T.clashText(clash.names.map((n) => `«${n}»`).join(', '))}
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button className="mac-button" onClick={() => setClash(null)}>
+                {L.common.cancel}
+              </button>
+              <button
+                className="mac-button"
+                onClick={() => {
+                  const c = clash
+                  setClash(null)
+                  void upload(c.paths, 'skip')
+                }}
+              >
+                {T.skip}
+              </button>
+              <button
+                autoFocus
+                className="mac-button primary"
+                onClick={() => {
+                  const c = clash
+                  setClash(null)
+                  void upload(c.paths, 'replace')
+                }}
+              >
+                {T.replace}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
       {prompt && (
         <Modal width={380} onClose={() => setPrompt(null)}>
@@ -609,7 +658,7 @@ function Transfers({ jobs, sessionId }: { jobs: FilesTransferEvent[]; sessionId:
                     : j.purpose
                       ? T.opened
                       : j.dir === 'down'
-                        ? T.toDownloads
+                        ? T.savedTo(j.target.split('/').filter(Boolean).pop() ?? j.target)
                         : T.done
         const color = j.state === 'error' ? 'var(--warn)' : j.state === 'done' ? 'var(--live)' : 'var(--text-2)'
         return (

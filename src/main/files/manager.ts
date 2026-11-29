@@ -24,7 +24,7 @@ interface Job {
 interface Session {
   backend: Backend
   queue: Job[]
-  running: Job | null
+  running: Set<Job>
   watchers: FSWatcher[]
   tmp: string
 }
@@ -34,6 +34,8 @@ export interface FilesHooks {
   lost(sessionId: string, message?: string): void
   /** Open a local file: in the default app, or in the default text editor for editing. */
   openLocal(path: string, edit: boolean): Promise<string | null>
+  /** How many transfers of a session may run at the same time. */
+  parallel(): number
 }
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -49,7 +51,7 @@ export class FilesManager {
   add(sessionId: string, backend: Backend): void {
     this.close(sessionId)
     const tmp = join(this.tmpRoot, sessionId)
-    this.sessions.set(sessionId, { backend, queue: [], running: null, watchers: [], tmp })
+    this.sessions.set(sessionId, { backend, queue: [], running: new Set(), watchers: [], tmp })
     backend.onLost((m) => {
       if (this.sessions.get(sessionId)?.backend === backend) this.hooks.lost(sessionId, m)
     })
@@ -95,29 +97,35 @@ export class FilesManager {
   private enqueue(sessionId: string, job: Job): void {
     const s = this.get(sessionId)
     s.queue.push(job)
-    void this.pump(sessionId)
+    this.pump(sessionId)
   }
 
-  private async pump(sessionId: string): Promise<void> {
+  private pump(sessionId: string): void {
     const s = this.sessions.get(sessionId)
-    if (!s || s.running) return
-    const job = s.queue.shift()
-    if (!job) return
-    s.running = job
-    try {
-      await job.run()
-    } finally {
-      if (this.sessions.get(sessionId) === s) {
-        s.running = null
-        void this.pump(sessionId)
-      }
+    if (!s) return
+    const limit = Math.min(4, Math.max(1, this.hooks.parallel()))
+    while (s.running.size < limit) {
+      const job = s.queue.shift()
+      if (!job) return
+      s.running.add(job)
+      void job.run().finally(() => {
+        s.running.delete(job)
+        if (this.sessions.get(sessionId) === s) this.pump(sessionId)
+      })
     }
+  }
+
+  /** Names among `names` that already exist in the remote folder. */
+  async existing(sessionId: string, names: string[], remoteDir: string): Promise<string[]> {
+    const there = new Set((await this.get(sessionId).backend.list(remoteDir)).map((e) => e.name))
+    return names.filter((n) => there.has(n))
   }
 
   cancel(sessionId: string, transferId: string): void {
     const s = this.sessions.get(sessionId)
     if (!s) return
-    if (s.running?.id === transferId) return s.running.cancel()
+    const running = [...s.running].find((j) => j.id === transferId)
+    if (running) return running.cancel()
     const i = s.queue.findIndex((j) => j.id === transferId)
     if (i >= 0) {
       const [job] = s.queue.splice(i, 1)
@@ -306,7 +314,7 @@ export class FilesManager {
     const s = this.sessions.get(sessionId)
     if (!s) return
     this.sessions.delete(sessionId)
-    s.running?.cancel()
+    for (const j of s.running) j.cancel()
     for (const j of s.queue) j.cancel()
     for (const w of s.watchers) w.close()
     s.backend.close()

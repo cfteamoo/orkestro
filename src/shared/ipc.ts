@@ -38,6 +38,8 @@ export interface UpdateInfo {
   latest?: string
   newer?: boolean
   url?: string
+  /** Direct link to the .dmg of the release, when it has one. */
+  download?: string
   error?: string
 }
 
@@ -124,6 +126,10 @@ export interface OrkestroApi {
     onAccentChange(cb: (color: string) => void): () => void
     /** The window entered or left full screen (the traffic lights are hidden there). */
     onFullScreen(cb: (full: boolean) => void): () => void
+    /** Choose an application (for Edit in the file tab); null if cancelled. */
+    pickApp(): Promise<string | null>
+    /** Choose a folder (download folder setting); null if cancelled. */
+    pickFolder(): Promise<string | null>
   }
   vault: {
     open(): Promise<VaultInfo>
@@ -172,11 +178,15 @@ export interface OrkestroApi {
     rename(sessionId: string, from: string, to: string): Promise<FilesResult<void>>
     remove(sessionId: string, items: { path: string; dir: boolean }[]): Promise<FilesResult<void>>
     chmod(sessionId: string, path: string, mode: number): Promise<FilesResult<void>>
-    /** Download into ~/Downloads; returns that folder. */
+    /** Download into the folder from the settings (or one picked now); returns it, '' if the pick was cancelled. */
     download(sessionId: string, items: { path: string; entry: RemoteEntry }[]): Promise<FilesResult<string>>
-    upload(sessionId: string, localPaths: string[], remoteDir: string): Promise<FilesResult<void>>
-    /** "Upload…": pick files and folders in a dialog, then upload them. */
-    pickUpload(sessionId: string, remoteDir: string): Promise<FilesResult<number>>
+    /**
+     * Upload into a remote folder. Names already there follow the setting (replace / ask / skip);
+     * with "ask" and no `decision`, nothing is uploaded and the clashing names come back.
+     */
+    upload(sessionId: string, localPaths: string[], remoteDir: string, decision?: 'replace' | 'skip'): Promise<FilesResult<{ conflicts: string[] }>>
+    /** "Upload…": pick local files and folders. */
+    pickLocal(): Promise<string[]>
     /** Open in the default app (edit = default text editor, saved changes go back to the server). */
     openFile(sessionId: string, path: string, entry: RemoteEntry, edit: boolean): Promise<FilesResult<void>>
     cancel(sessionId: string, transferId: string): void
@@ -359,7 +369,9 @@ export const IPC = {
   filesChmod: 'files:chmod',
   filesDownload: 'files:download',
   filesUpload: 'files:upload',
-  filesPickUpload: 'files:pick-upload',
+  filesPickLocal: 'files:pick-local',
+  appPickApp: 'app:pick-app',
+  appPickFolder: 'app:pick-folder',
   filesOpenFile: 'files:open-file',
   filesCancel: 'files:cancel',
   filesClose: 'files:close',

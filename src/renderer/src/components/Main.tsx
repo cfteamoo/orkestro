@@ -285,7 +285,7 @@ function HomeView() {
             <div className="mt-10 text-center" style={{ color: 'var(--text-2)' }}>
               {total === 0
                 ? L.home.noConnections
-                : [L.home.total(total), `RDP ${rdp}`, `SSH ${ssh}`, ...(ftp ? [`FTP ${ftp}`] : []), L.home.folders(count('folder'))].join(
+                : [L.home.total(total), `RDP ${rdp}`, `SSH ${ssh}`, ...(ftp ? [`SFTP/FTP ${ftp}`] : []), L.home.folders(count('folder'))].join(
                   '  ·  '
                 )}
             </div>
@@ -338,7 +338,7 @@ function HomeStatus() {
     else parts.push(backup.last ? L.home.backupAt(formatWhen(backup.last, lang, L)) : L.home.backupNone)
   }
   if (update?.newer && update.latest && update.url) {
-    const url = update.url
+    const url = update.download ?? update.url
     parts.push(
       <button
         key="update"

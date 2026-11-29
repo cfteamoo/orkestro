@@ -1,3 +1,15 @@
+## Orkestro 1.16 — SFTP & FTP settings, SFTP-only connections, one-click update
+
+- **Settings → SFTP & FTP**: where downloads go (Downloads, ask every time, another folder), what
+  happens when an uploaded name is taken (replace, ask, skip), double click on a file (edit text and
+  download the rest, always edit, always download), the app used by Edit, hidden files shown by
+  default, transfers at a time (1–4), protocol of new connections. Defaults keep 1.15's behaviour.
+- **SFTP-only servers**: the file connection type is now "SFTP/FTP" with a Protocol field (SFTP,
+  FTPS explicit, FTPS implicit, FTP); double click opens the file tab, no terminal.
+- **Update** buttons download the new .dmg directly instead of opening the release page.
+- Tree menus: no shortcut labels in New… / Add ▸ (the shortcuts still work, shown in File → Add).
+- Folder menu: Import…; Export ▸ Remote Desktop Manager… / Orkestro….
+
 ## Orkestro 1.15 — SFTP, FTP and FTPS
 
 - **SFTP** on every SSH connection: right-click → Open SFTP (or from the SSH tab's menu). Uses the

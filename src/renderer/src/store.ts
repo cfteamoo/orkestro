@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { TreeNode, Settings, NodeKind, FolderNode, RdpNode, SshNode, FtpNode, ConnectionNode } from '@shared/model'
-import { DEFAULT_SETTINGS } from '@shared/model'
+import { DEFAULT_SETTINGS, ftpPort } from '@shared/model'
 import type { VaultInfo, AppInfo, SshStatusEvent, RdpFileEvent, RdmPicked, UpdateInfo, FilesTransferEvent } from '@shared/ipc'
 import type { FilesProto } from '@shared/files'
 import { removeNode, moveNode, nextOrder, newId, descendantIds } from '@shared/tree'
@@ -191,8 +191,9 @@ function startSessionTab(
 /** Ask for a missing username/password first, or open the tab right away. */
 function openWithPrompt(set: (p: Partial<State>) => void, get: () => State, node: ConnectionNode, what: PendingConnect['kind']): void {
   const needPassword = !node.password
-  // FTP may log in anonymously (no username): then nothing is asked.
-  const ask = node.kind === 'ftp' ? !!node.username && needPassword : !node.username || needPassword
+  // Plain FTP/FTPS may log in anonymously (no username): then nothing is asked.
+  const anonymousOk = node.kind === 'ftp' && node.encryption !== 'sftp'
+  const ask = anonymousOk ? !!node.username && needPassword : !node.username || needPassword
   if (ask) {
     return set({
       pendingConnect: {
@@ -600,7 +601,15 @@ export const useStore = create<State>((set, get) => ({
       kind === 'rdp'
         ? { ...base, kind: 'rdp', host: '', port: 3389, username: '', domain: '', password: null }
         : kind === 'ftp'
-          ? { ...base, kind: 'ftp', host: '', port: 21, username: '', password: null, encryption: 'explicit' }
+          ? {
+              ...base,
+              kind: 'ftp',
+              host: '',
+              port: ftpPort(get().settings.ftpDefaultProtocol),
+              username: '',
+              password: null,
+              encryption: get().settings.ftpDefaultProtocol
+            }
           : { ...base, kind: 'ssh', host: '', port: 22, username: '', password: null }
     // Draft: written to the file only after Save in the dialog.
     set({

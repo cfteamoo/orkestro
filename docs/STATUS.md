@@ -69,12 +69,16 @@ Kept up to date for the owner and for future sessions.
   interface; manager with a per-session transfer queue, folder-aware transfers, open/edit through a
   temp folder with fs.watch upload-back), `FilesView` tab, FTP node type (`encryption`, `startDir`),
   SSH `cwd` for Open in Terminal, VPN list sorted. In-process SFTP server test (`sftp.test.ts`).
+- **1.16 — SFTP & FTP settings.** `files*` settings and `ftpDefaultProtocol`; `encryption: 'sftp'`
+  on file connections (kind 'ftp', shown as SFTP/FTP); parallel transfers (FTP client pool);
+  upload name clashes (replace / ask / skip, top-level names); download folder; editor app;
+  `pickDmg` for direct .dmg links in update checks.
 
 ## Waiting for the owner
 
 - **.rdm files exported with a password** (Devolutions Crypto container): detected and explained,
   not imported. Exports without a password work with passwords.
-- **Testing 1.15 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
+- **Testing 1.16 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
   could only be compiled and unit-tested here, not run against a server.
 - **RDP local devices (later)**: smart card / e-signature token redirection (default off, global and per
   connection); COM ports only if FreeRDP on macOS supports them.

@@ -150,9 +150,9 @@ export function Tree() {
 
   function menuItems(node: TreeNode | null): MenuEntry[] {
     const create: MenuEntry[] = [
-      { label: L.menu.newFolder, shortcut: '⇧⌘N', onClick: () => addFolder() },
-      { label: L.menu.newRdp, shortcut: '⌘N', onClick: () => addConnection('rdp') },
-      { label: L.menu.newSsh, shortcut: '⌥⌘N', onClick: () => addConnection('ssh') },
+      { label: L.menu.newFolder, onClick: () => addFolder() },
+      { label: L.menu.newRdp, onClick: () => addConnection('rdp') },
+      { label: L.menu.newSsh, onClick: () => addConnection('ssh') },
       { label: L.menu.newFtp, onClick: () => addConnection('ftp') }
     ]
     const del: MenuEntry = {
@@ -172,9 +172,9 @@ export function Tree() {
         {
           label: L.tree.add,
           submenu: [
-            { label: L.tree.addFolder, shortcut: '⇧⌘N', onClick: () => addFolder() },
-            { label: L.tree.addRdp, shortcut: '⌘N', onClick: () => addConnection('rdp') },
-            { label: L.tree.addSsh, shortcut: '⌥⌘N', onClick: () => addConnection('ssh') },
+            { label: L.tree.addFolder, onClick: () => addFolder() },
+            { label: L.tree.addRdp, onClick: () => addConnection('rdp') },
+            { label: L.tree.addSsh, onClick: () => addConnection('ssh') },
             { label: L.tree.addFtp, onClick: () => addConnection('ftp') }
           ]
         },
