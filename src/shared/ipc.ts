@@ -120,8 +120,8 @@ export interface OrkestroApi {
     unicode(sessionId: string, flags: number, code: number): void
     /** delta in RDP units (120 = one notch; positive = up / right). */
     wheel(sessionId: string, delta: number, horizontal: boolean): void
-    /** Ask the server to resize the remote desktop (Display Control). */
-    resize(sessionId: string, width: number, height: number): void
+    /** Ask the server to resize the remote desktop (Display Control); scale factors for High DPI. */
+    resize(sessionId: string, width: number, height: number, desktopScale?: number, deviceScale?: number): void
     /** While an RDP view has focus, menu shortcuts (⌘N, ⌘W, ⌘C…) go to the server. */
     focus(focused: boolean): void
     close(sessionId: string): void

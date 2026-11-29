@@ -19,7 +19,7 @@
 //   parent → helper (stdin): [u8 type][u32 len][payload]
 //     1 MOUSE  : u16 flags (PTR_FLAGS_*), u16 x, u16 y
 //     2 KEY    : u16 flags (KBD_FLAGS_*), u16 scancode
-//     3 RESIZE : u16 width, u16 height   (applied via the Display Control channel)
+//     3 RESIZE : u16 width, u16 height [, u16 desktopScale, u16 deviceScale]  (Display Control)
 //     4 UNICODE: u16 flags, u16 code
 //     5 WHEEL  : s16 delta (120 = one notch; positive = up/right), u8 horizontal
 //     6 CLIP   : utf8 text copied on the Mac
@@ -27,7 +27,7 @@
 // Arguments: host port user domain width height
 // Environment:
 //   ORK_RDP_PW   — password (kept out of argv so it does not show up in ps)
-//   ORK_RDP_OPTS — "gfx=auto|noh264|classic;font=1;comp=1;themes=1;wallpaper=1;menuanim=1;fulldrag=1"
+//   ORK_RDP_OPTS — "gfx=auto|noh264|classic;font=1;comp=1;themes=1;wallpaper=1;menuanim=1;fulldrag=1[;dsf=200;devsf=180]"
 
 #include <dlfcn.h>
 #include <errno.h>
@@ -71,9 +71,10 @@ typedef struct {
 typedef struct {
   char gfx[16]; // auto | noh264 | classic
   int font, comp, themes, wallpaper, menuanim, fulldrag; // 1 = on, 0 = off
+  int dsf, devsf;                                         // High DPI scale factors (100 = off)
 } Options;
 
-static Options g_opt = {"auto", 1, 1, 1, 1, 1, 1};
+static Options g_opt = {"auto", 1, 1, 1, 1, 1, 1, 100, 100};
 
 static void parse_options(const char* s) {
   if (!s) return;
@@ -93,6 +94,8 @@ static void parse_options(const char* s) {
     else if (!strcmp(k, "wallpaper")) g_opt.wallpaper = on;
     else if (!strcmp(k, "menuanim")) g_opt.menuanim = on;
     else if (!strcmp(k, "fulldrag")) g_opt.fulldrag = on;
+    else if (!strcmp(k, "dsf")) g_opt.dsf = atoi(v);
+    else if (!strcmp(k, "devsf")) g_opt.devsf = atoi(v);
   }
 }
 
@@ -200,7 +203,9 @@ static void send_info(rdpContext* context) {
            "visualStyles=%d\n"
            "wallpaper=%d\n"
            "menuAnimations=%d\n"
-           "fullWindowDrag=%d\n",
+           "fullWindowDrag=%d\n"
+           "desktopScale=%u\n"
+           "deviceScale=%u\n",
            freerdp_settings_get_uint32(s, FreeRDP_DesktopWidth),
            freerdp_settings_get_uint32(s, FreeRDP_DesktopHeight),
            freerdp_settings_get_uint32(s, FreeRDP_ColorDepth),
@@ -214,7 +219,9 @@ static void send_info(rdpContext* context) {
            !freerdp_settings_get_bool(s, FreeRDP_DisableThemes),
            !freerdp_settings_get_bool(s, FreeRDP_DisableWallpaper),
            !freerdp_settings_get_bool(s, FreeRDP_DisableMenuAnims),
-           !freerdp_settings_get_bool(s, FreeRDP_DisableFullWindowDrag));
+           !freerdp_settings_get_bool(s, FreeRDP_DisableFullWindowDrag),
+           freerdp_settings_get_uint32(s, FreeRDP_DesktopScaleFactor),
+           freerdp_settings_get_uint32(s, FreeRDP_DeviceScaleFactor));
   send_msg(3, buf, (uint32_t)strlen(buf));
 }
 
@@ -467,6 +474,8 @@ static DispClientContext* g_disp = NULL;
 static int g_disp_ready = 0;
 static pthread_mutex_t g_disp_lock = PTHREAD_MUTEX_INITIALIZER;
 static UINT32 g_want_w = 0, g_want_h = 0;
+static UINT32 g_want_dsf = 100, g_want_devsf = 100;
+static UINT32 g_sent_dsf = 100;
 static rdpContext* g_context = NULL;
 
 static void disp_apply_locked(void) {
@@ -479,7 +488,7 @@ static void disp_apply_locked(void) {
   if (h < 200) h = 200;
   if (w > 8192) w = 8192;
   if (h > 8192) h = 8192;
-  if ((cw > w ? cw - w : w - cw) <= 2 && (ch > h ? ch - h : h - ch) <= 2) return;
+  if ((cw > w ? cw - w : w - cw) <= 2 && (ch > h ? ch - h : h - ch) <= 2 && g_want_dsf == g_sent_dsf) return;
 
   DISPLAY_CONTROL_MONITOR_LAYOUT layout;
   memset(&layout, 0, sizeof(layout));
@@ -487,9 +496,14 @@ static void disp_apply_locked(void) {
   layout.Width = w;
   layout.Height = h;
   layout.Orientation = ORIENTATION_LANDSCAPE;
-  layout.DesktopScaleFactor = 100;
-  layout.DeviceScaleFactor = 100;
+  layout.DesktopScaleFactor = g_want_dsf;
+  layout.DeviceScaleFactor = g_want_devsf;
   if (g_disp->SendMonitorLayout(g_disp, 1, &layout) != CHANNEL_RC_OK) send_log("info: resize request rejected");
+  else {
+    g_sent_dsf = g_want_dsf;
+    freerdp_settings_set_uint32(g_context->settings, FreeRDP_DesktopScaleFactor, g_want_dsf);
+    freerdp_settings_set_uint32(g_context->settings, FreeRDP_DeviceScaleFactor, g_want_devsf);
+  }
 }
 
 static UINT disp_caps(DispClientContext* disp, UINT32 maxMonitors, UINT32 a, UINT32 b) {
@@ -504,10 +518,12 @@ static UINT disp_caps(DispClientContext* disp, UINT32 maxMonitors, UINT32 a, UIN
   return CHANNEL_RC_OK;
 }
 
-static void request_resize(UINT32 w, UINT32 h) {
+static void request_resize(UINT32 w, UINT32 h, UINT32 dsf, UINT32 devsf) {
   pthread_mutex_lock(&g_disp_lock);
   g_want_w = w;
   g_want_h = h;
+  if (dsf >= 100 && dsf <= 500) g_want_dsf = dsf;
+  if (devsf == 100 || devsf == 140 || devsf == 180) g_want_devsf = devsf;
   disp_apply_locked();
   pthread_mutex_unlock(&g_disp_lock);
 }
@@ -686,7 +702,8 @@ static void process_input(rdpContext* context, InBuf* in) {
         if (len >= 4) freerdp_input_send_keyboard_event(input, rd_be16(p), rd_be16(p + 2));
         break;
       case 3:
-        if (len >= 4) request_resize(rd_be16(p), rd_be16(p + 2));
+        if (len >= 8) request_resize(rd_be16(p), rd_be16(p + 2), rd_be16(p + 4), rd_be16(p + 6));
+        else if (len >= 4) request_resize(rd_be16(p), rd_be16(p + 2), 0, 0);
         break;
       case 4:
         if (len >= 4) freerdp_input_send_unicode_keyboard_event(input, rd_be16(p), rd_be16(p + 2));
@@ -769,6 +786,11 @@ static rdpContext* make_context(UINT32 connectionType) {
   // LAN: otherwise Windows ignores the performance flags. Bandwidth auto-detect stays on
   // (Windows Server 2012 breaks without it).
   freerdp_settings_set_uint32(s, FreeRDP_ConnectionType, connectionType);
+  // High DPI: tell the server the Windows scale for the full-resolution desktop.
+  if (g_opt.dsf > 100) {
+    freerdp_settings_set_uint32(s, FreeRDP_DesktopScaleFactor, (UINT32)g_opt.dsf);
+    freerdp_settings_set_uint32(s, FreeRDP_DeviceScaleFactor, (UINT32)g_opt.devsf);
+  }
   freerdp_settings_set_bool(s, FreeRDP_NetworkAutoDetect, TRUE);
   return context;
 }
@@ -828,6 +850,8 @@ int main(int argc, char** argv) {
   g_height = atoi(argv[6]);
   g_pw = getenv("ORK_RDP_PW");
   parse_options(getenv("ORK_RDP_OPTS"));
+  g_want_dsf = g_sent_dsf = (UINT32)g_opt.dsf;
+  g_want_devsf = (UINT32)g_opt.devsf;
 
   rdpContext* context = make_context(CONNECTION_TYPE_LAN);
   if (!context) {

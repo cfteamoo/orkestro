@@ -1,6 +1,6 @@
 // RDP option resolution and input helpers shared by main and renderer. Pure functions.
 
-import type { TreeNode, Settings, GfxMode, PerfKey, ModKey, ModTarget, RdpNode, ScrollSpeed } from './model'
+import type { TreeNode, Settings, GfxMode, PerfKey, ModKey, ModTarget, RdpNode, ScrollSpeed, RdpScale } from './model'
 import { PERF_KEYS, MOD_KEYS } from './model'
 import { resolveInherited } from './tree'
 
@@ -30,9 +30,43 @@ export function resolveMods(node: RdpNode | undefined, settings: Settings): Reco
   return out
 }
 
+// ---- High DPI ----
+
+export interface HighDpi {
+  on: boolean
+  /** Windows desktop scale, % (100 when High DPI is off). */
+  desktopScale: number
+  /** Device scale factor sent alongside (the protocol allows 100, 140 or 180). */
+  deviceScale: number
+}
+
+/** Device scale factor matching a desktop scale (MS-RDPBCGR allows 100, 140, 180). */
+export function deviceScaleFor(desktopScale: number): number {
+  if (desktopScale >= 180) return 180
+  if (desktopScale >= 140) return 140
+  return 100
+}
+
+export function resolveHighDpi(node: RdpNode | undefined, settings: Settings): HighDpi {
+  const on = node?.highDpi === 'on' ? true : node?.highDpi === 'off' ? false : settings.rdpHighDpi
+  const scale: RdpScale = node?.scale ?? settings.rdpScale
+  return on ? { on, desktopScale: scale, deviceScale: deviceScaleFor(scale) } : { on, desktopScale: 100, deviceScale: 100 }
+}
+
+/**
+ * Remote desktop size for a view of cssW×cssH CSS pixels. Normal mode: one remote pixel per CSS
+ * pixel (2×2 device pixels on Retina). High DPI: one remote pixel per device pixel.
+ */
+export function remoteSizeFor(cssW: number, cssH: number, dpr: number, hidpi: boolean): { w: number; h: number } {
+  const k = hidpi ? dpr : 1
+  return { w: Math.floor(cssW * k) & ~1, h: Math.floor(cssH * k) }
+}
+
 /** Options string for the helper (ORK_RDP_OPTS). */
-export function helperOptions(gfx: GfxMode, perf: Record<PerfKey, boolean>): string {
-  return [`gfx=${gfx}`, ...PERF_KEYS.map((k) => `${k}=${perf[k] ? 1 : 0}`)].join(';')
+export function helperOptions(gfx: GfxMode, perf: Record<PerfKey, boolean>, hidpi?: HighDpi): string {
+  const parts = [`gfx=${gfx}`, ...PERF_KEYS.map((k) => `${k}=${perf[k] ? 1 : 0}`)]
+  if (hidpi?.on) parts.push(`dsf=${hidpi.desktopScale}`, `devsf=${hidpi.deviceScale}`)
+  return parts.join(';')
 }
 
 // ---- modifiers ----

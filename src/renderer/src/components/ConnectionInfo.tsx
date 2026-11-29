@@ -41,6 +41,8 @@ export function ConnectionInfoDialog() {
     ['Окно (CSS px)', m ? `${m.viewW}×${m.viewH}` : '—'],
     ['Масштаб', m ? `${m.pixelExact ? '1:1 (пиксель в пиксель)' : `${(scale * 100).toFixed(0)}% (вписано)`}` : '—'],
     ['DPI', m ? `${Math.round(m.dpr * 96)} (Retina ×${m.dpr})` : '—'],
+    ['High DPI', m ? (m.highDpi ? `вкл, масштаб Windows ${m.desktopScale}%` : 'выкл') : '—'],
+    ['Масштаб на сервере (отправлено)', info.desktopScale ? `${info.desktopScale}% / device ${info.deviceScale}%` : '—'],
     ['Режим графики', gfx ? `${GFX_LABEL[gfx.value]}${gfx.source === 'global' ? ' — по умолчанию' : gfx.source === 'folder' ? ' — от папки' : ''}` : '—'],
     ['Графический конвейер', info.graphicsPipeline ?? '—'],
     ['H.264 предложен', onOff(info.h264Offered)],

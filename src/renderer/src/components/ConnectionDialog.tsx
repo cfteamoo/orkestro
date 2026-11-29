@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ConnectionNode, TermTheme, GfxMode, PerfKey, ModKey, ModTarget, VpnMode } from '@shared/model'
+import type { ConnectionNode, TermTheme, GfxMode, PerfKey, ModKey, ModTarget, VpnMode, RdpScale } from '@shared/model'
 import { PERF_KEYS, MOD_KEYS } from '@shared/model'
 import type { VpnService } from '@shared/vpn'
 import { resolveGfx } from '@shared/rdp'
@@ -7,7 +7,7 @@ import { useStore } from '../store'
 import { Modal, Card, Row, SegTabs, InheritedSelect, Select } from './ui'
 import { NodeIcon, EyeIcon, EyeOffIcon, CopyIcon } from '../icons'
 import { useIconColor } from '../theme'
-import { GFX_OPTIONS, PERF_LABEL, MOD_LABEL, MOD_OPTIONS } from './SettingsDialog'
+import { GFX_OPTIONS, PERF_LABEL, MOD_LABEL, MOD_OPTIONS, SCALE_OPTIONS } from './SettingsDialog'
 
 type TabId = 'general' | 'login' | 'display' | 'keyboard' | 'vpn'
 
@@ -203,6 +203,27 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                   inheritedLabel={gfxLabel(inheritedGfx)}
                   onChange={(v) => set('gfx', v)}
                   options={GFX_OPTIONS}
+                />
+              </Row>
+            </Card>
+            <Card title="Retina">
+              <Row label="High DPI (Retina)">
+                <InheritedSelect<'on' | 'off'>
+                  value={draft.highDpi ?? 'default'}
+                  inheritedLabel={settings.rdpHighDpi ? 'On' : 'Off'}
+                  onChange={(v) => set('highDpi', v === 'default' ? undefined : v)}
+                  options={[
+                    { value: 'on', label: 'On' },
+                    { value: 'off', label: 'Off' }
+                  ]}
+                />
+              </Row>
+              <Row label="Масштаб Windows" hint="Для режима High DPI">
+                <InheritedSelect<string>
+                  value={draft.scale ? String(draft.scale) : 'default'}
+                  inheritedLabel={`${settings.rdpScale}%`}
+                  onChange={(v) => set('scale', v === 'default' ? undefined : (Number(v) as RdpScale))}
+                  options={SCALE_OPTIONS}
                 />
               </Row>
             </Card>

@@ -12,7 +12,17 @@ import {
   PTR_BUTTON2,
   PTR_BUTTON3
 } from './rdp-keymap'
-import { macModifier, modifierScancode, resolveMods, WheelAccumulator, isDiscreteWheel, SCROLL_PX, NOTCH } from '@shared/rdp'
+import {
+  macModifier,
+  modifierScancode,
+  resolveMods,
+  resolveHighDpi,
+  remoteSizeFor,
+  WheelAccumulator,
+  isDiscreteWheel,
+  SCROLL_PX,
+  NOTCH
+} from '@shared/rdp'
 
 const BUTTON: Record<number, number> = { 0: PTR_BUTTON1, 1: PTR_BUTTON3, 2: PTR_BUTTON2 }
 
@@ -24,6 +34,8 @@ export interface RdpMetrics {
   viewH: number
   dpr: number
   pixelExact: boolean
+  highDpi: boolean
+  desktopScale: number
 }
 export const rdpMetrics = new Map<string, RdpMetrics>()
 
@@ -43,6 +55,13 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   const wheelH = useRef(new WheelAccumulator(30))
 
   const scrollSpeed = useStore((s) => s.settings.scrollSpeed)
+  // High DPI (Retina): the server gets device pixels and a Windows scale factor.
+  const hidpi = useStore((s) => {
+    const n = s.nodes.find((x) => x.id === tab.nodeId)
+    return resolveHighDpi(n?.kind === 'rdp' ? n : undefined, s.settings)
+  })
+  const hidpiRef = useRef(hidpi)
+  hidpiRef.current = hidpi
   useEffect(() => {
     wheelV.current.setSpeed(SCROLL_PX[scrollSpeed])
     wheelH.current.setSpeed(SCROLL_PX[scrollSpeed])
@@ -53,8 +72,9 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     const canvas = canvasRef.current!
     const ctx = canvas.getContext('2d', { alpha: false })!
     const box = wrapRef.current!.getBoundingClientRect()
-    const w = Math.max(640, Math.floor(box.width)) & ~1
-    const h = Math.max(480, Math.floor(box.height))
+    const size = remoteSizeFor(Math.max(640, box.width), Math.max(480, box.height), window.devicePixelRatio, hidpiRef.current.on)
+    const w = size.w
+    const h = size.h
 
     const offFrame = window.orkestro.rdp.onFrame((e) => {
       if (e.sessionId !== tab.id) return
@@ -123,6 +143,11 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   useEffect(() => {
     const wrap = wrapRef.current!
     let timer: ReturnType<typeof setTimeout> | null = null
+    const request = (vw: number, vh: number) => {
+      const hd = hidpiRef.current
+      const r = remoteSizeFor(vw, vh, window.devicePixelRatio, hd.on)
+      window.orkestro.rdp.resize(tab.id, r.w, r.h, hd.desktopScale, hd.deviceScale)
+    }
     const ro = new ResizeObserver(() => {
       if (wrap.offsetParent === null) return // hidden tab: don't measure
       const r = wrap.getBoundingClientRect()
@@ -130,18 +155,25 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
       const vh = Math.floor(r.height)
       setView({ w: vw, h: vh })
       if (timer) clearTimeout(timer)
-      timer = setTimeout(() => window.orkestro.rdp.resize(tab.id, vw & ~1, vh), RESIZE_DEBOUNCE_MS)
+      timer = setTimeout(() => request(vw, vh), RESIZE_DEBOUNCE_MS)
     })
     ro.observe(wrap)
+    // High DPI toggled or scale changed: apply right away.
+    const r = wrap.getBoundingClientRect()
+    if (wrap.offsetParent !== null && r.width > 0) request(Math.floor(r.width), Math.floor(r.height))
     return () => {
       ro.disconnect()
       if (timer) clearTimeout(timer)
     }
-  }, [tab.id, tab.seq])
+  }, [tab.id, tab.seq, hidpi.on, hidpi.desktopScale])
 
   // When the remote size matches the tab (±2 px), draw it 1:1: one remote pixel per CSS pixel,
   // i.e. exactly 2×2 device pixels on Retina, without smoothing. Otherwise fit and smooth.
-  const pixelExact = remote.w > 0 && Math.abs(remote.w - view.w) <= 2 && Math.abs(remote.h - view.h) <= 2
+  // In High DPI mode one remote pixel is one device pixel, so the CSS size is remote / dpr.
+  const k = hidpi.on ? window.devicePixelRatio : 1
+  const cssW = remote.w / k
+  const cssH = remote.h / k
+  const pixelExact = remote.w > 0 && Math.abs(cssW - view.w) <= 2 && Math.abs(cssH - view.h) <= 2
   useEffect(() => {
     rdpMetrics.set(tab.id, {
       remoteW: remote.w,
@@ -149,9 +181,11 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
       viewW: view.w,
       viewH: view.h,
       dpr: window.devicePixelRatio,
-      pixelExact
+      pixelExact,
+      highDpi: hidpi.on,
+      desktopScale: hidpi.desktopScale
     })
-  }, [tab.id, remote, view, pixelExact])
+  }, [tab.id, remote, view, pixelExact, hidpi.on, hidpi.desktopScale])
 
   function remoteXY(e: React.MouseEvent): { x: number; y: number } {
     const canvas = canvasRef.current!
@@ -250,7 +284,7 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   }, [])
 
   const canvasStyle: React.CSSProperties = pixelExact
-    ? { width: remote.w, height: remote.h, imageRendering: 'pixelated' }
+    ? { width: cssW, height: cssH, imageRendering: hidpi.on ? 'auto' : 'pixelated' }
     : { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', imageRendering: 'auto' }
 
   return (

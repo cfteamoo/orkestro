@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ToolbarButton, Theme, IconWeight, Density, Contrast, SortMode, TermTheme, GfxMode, ModTarget, ScrollSpeed, PerfKey, ModKey } from '@shared/model'
+import type { ToolbarButton, Theme, IconWeight, Density, Contrast, SortMode, TermTheme, GfxMode, ModTarget, ScrollSpeed, PerfKey, ModKey, RdpScale } from '@shared/model'
 import { PERF_KEYS, MOD_KEYS } from '@shared/model'
 import { ALL_TOOLBAR_BUTTONS } from '@shared/model'
 import type { UpdateInfo } from '@shared/ipc'
@@ -168,6 +168,12 @@ export const GFX_OPTIONS: { value: GfxMode; label: string }[] = [
   { value: 'classic', label: 'Classic (без GFX)' }
 ]
 
+export const SCALE_OPTIONS: { value: string; label: string }[] = [
+  { value: '100', label: '100%' },
+  { value: '150', label: '150%' },
+  { value: '200', label: '200%' }
+]
+
 export const PERF_LABEL: Record<PerfKey, string> = {
   font: 'Сглаживание шрифтов',
   comp: 'Композиция рабочего стола',
@@ -196,6 +202,23 @@ function RdpSettings() {
         <Row label="Режим графики">
           <Select<GfxMode> value={s.rdpGfx} onChange={(rdpGfx) => update({ rdpGfx })} options={GFX_OPTIONS} />
         </Row>
+      </Card>
+      <Card
+        title="Retina"
+        hint="High DPI: сервер получает полное разрешение Retina и масштаб Windows — текст тонкий и резкий, как в приложениях Mac. Нагрузка на сеть выше (пикселей в 4 раза больше). Выключено: картинка чёткая, но крупнее."
+      >
+        <Row label="High DPI (Retina)">
+          <Toggle value={s.rdpHighDpi} onChange={(rdpHighDpi) => update({ rdpHighDpi })} />
+        </Row>
+        {s.rdpHighDpi && (
+          <Row label="Масштаб Windows">
+            <Select<string>
+              value={String(s.rdpScale)}
+              onChange={(v) => update({ rdpScale: Number(v) as RdpScale })}
+              options={SCALE_OPTIONS}
+            />
+          </Row>
+        )}
       </Card>
       <Card title="Производительность" hint="Тип подключения LAN — иначе Windows игнорирует эти флаги. На подключении можно задать своё.">
         {PERF_KEYS.map((k) => (
