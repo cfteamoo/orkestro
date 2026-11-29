@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { TreeNode, Settings, NodeKind, FolderNode, RdpNode, SshNode } from '@shared/model'
 import { DEFAULT_SETTINGS } from '@shared/model'
-import type { VaultInfo, AppInfo, SshStatusEvent } from '@shared/ipc'
+import type { VaultInfo, AppInfo, SshStatusEvent, RdpFileEvent } from '@shared/ipc'
 import { removeNode, moveNode, nextOrder, newId } from '@shared/tree'
 
 export type SessionStatus = 'connecting' | 'ready' | 'closed' | 'error'
@@ -57,6 +57,10 @@ interface State {
   vpnSteps: Record<string, { name: string; done: boolean }>
   /** VPN services currently up because Orkestro started them. */
   activeVpns: string[]
+  /** Clipboard file transfer per RDP session (offer, progress, result). */
+  fileTransfers: Record<string, Exclude<RdpFileEvent, { kind: 'clear' }>>
+
+  setFileTransfer(e: RdpFileEvent): void
 
   init(): Promise<void>
   importRdm(): Promise<void>
@@ -161,6 +165,16 @@ export const useStore = create<State>((set, get) => ({
   infoTabId: null,
   vpnSteps: {},
   activeVpns: [],
+  fileTransfers: {},
+
+  setFileTransfer(e) {
+    set((s) => {
+      const fileTransfers = { ...s.fileTransfers }
+      if (e.kind === 'clear') delete fileTransfers[e.sessionId]
+      else fileTransfers[e.sessionId] = e
+      return { fileTransfers }
+    })
+  },
 
   setVpnStep(sessionId, step) {
     set((s) => {

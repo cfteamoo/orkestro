@@ -27,6 +27,7 @@ export function App() {
     const offStatus = window.orkestro.ssh.onStatus((e) => useStore.getState().setTabStatus(e))
     const offRdpStatus = window.orkestro.rdp.onStatus((e) => useStore.getState().setTabStatus(e))
     const offRdpInfo = window.orkestro.rdp.onInfo((e) => useStore.getState().setTabInfo(e.sessionId, e.text))
+    const offFiles = window.orkestro.rdp.onFiles((e) => useStore.getState().setFileTransfer(e))
     const offVpnStep = window.orkestro.vpn.onStep((e) => useStore.getState().setVpnStep(e.sessionId, e.step))
     const offVpnActive = window.orkestro.vpn.onActive((activeVpns) => useStore.setState({ activeVpns }))
     const offMenu = window.orkestro.app.onMenu((cmd) => {
@@ -60,6 +61,7 @@ export function App() {
       offStatus()
       offRdpStatus()
       offRdpInfo()
+      offFiles()
       offVpnStep()
       offVpnActive()
     }

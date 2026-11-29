@@ -22,11 +22,19 @@ Kept up to date for the owner and for future sessions.
   - UI: window state restored, lower title bar, resizable sidebar with toolbar overflow, Copy
     Username / Copy Password, Properties for connections and folders.
 
+- **1.7 — files through the clipboard, Retina, UI fixes.**
+  - RDP clipboard files both ways (`native/rdp-helper/clipfiles.c`, MS-RDPECLIP file streams):
+    server → Mac downloads into a temp folder (auto up to 10 MB, otherwise Download/Dismiss card)
+    and puts the files on the Mac clipboard (NSFilenamesPboardType); Finder copies → server.
+    Native tests: `native/rdp-helper/test.sh` (also run in the release build).
+  - High DPI (desktop/device scale factor), themed connecting screen shared by RDP and SSH,
+    Duplicate, cleaner context menus, reveal/copy credentials in Properties, auto-hiding scrollbars.
+
 ## Waiting for the owner
 
 - **.rdm passwords** via the RDM master key passphrase: needs a sample export with made-up data
   and the passphrase. The codec hook is `src/main/rdm/codec.ts`; the rest is wired up.
-- **Testing 1.6 on real servers**: clipboard, H.264/RemoteFX, cursor, resize and VPN could only be
-  compiled and unit-tested here, not run against a server.
+- **Testing 1.7 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
+  could only be compiled and unit-tested here, not run against a server.
 - **Local terminal** (node-pty, native; builds on macOS).
 - **Certificate checks** in the RDP helper (currently the server certificate is accepted).

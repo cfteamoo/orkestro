@@ -1,6 +1,7 @@
 // RDP session manager. Each session is a helper process (ork-rdp-helper, FreeRDP).
-// Frames, info, clipboard and cursor messages come from its protocol output; input,
-// resize requests and clipboard text go to its stdin. See native/rdp-helper/helper.c.
+// Frames, info, clipboard, cursor and file-transfer messages come from its protocol
+// output; input, resize requests, clipboard text and files go to its stdin.
+// See native/rdp-helper/helper.c and clipfiles.c.
 
 import { spawn, type ChildProcess } from 'node:child_process'
 import { join } from 'node:path'
@@ -34,6 +35,20 @@ export interface RdpOut {
   info: (sessionId: string, text: string) => void
   clipboard: (sessionId: string, text: string) => void
   cursor: (sessionId: string, c: RdpCursor) => void
+  /** Files copied on the server ("isDir\tsize\tpath" lines). */
+  files: (sessionId: string, list: string) => void
+  fileProgress: (sessionId: string, p: RdpFileProgress) => void
+  /** Server files were downloaded into this folder. */
+  filesDone: (sessionId: string, dir: string) => void
+  filesError: (sessionId: string, message: string) => void
+}
+
+export interface RdpFileProgress {
+  direction: 'download' | 'upload'
+  index: number
+  count: number
+  done: number
+  total: number
 }
 
 interface Session {
@@ -171,6 +186,26 @@ export class RdpManager {
         case 8:
           this.out.cursor(sessionId, { kind: 'cursor-default' })
           break
+        case 10:
+          this.out.files(sessionId, p.toString('utf8'))
+          break
+        case 11:
+          if (len >= 25) {
+            this.out.fileProgress(sessionId, {
+              direction: p.readUInt8(0) === 1 ? 'upload' : 'download',
+              index: p.readUInt32BE(1),
+              count: p.readUInt32BE(5),
+              done: Number(p.readBigUInt64BE(9)),
+              total: Number(p.readBigUInt64BE(17))
+            })
+          }
+          break
+        case 12:
+          this.out.filesDone(sessionId, p.toString('utf8'))
+          break
+        case 13:
+          this.out.filesError(sessionId, p.toString('utf8'))
+          break
         case 9: {
           const text = p.toString('utf8')
           if (text === 'connected') {
@@ -234,6 +269,20 @@ export class RdpManager {
 
   clipboard(sessionId: string, text: string): void {
     this.send(sessionId, msg(6, Buffer.from(text, 'utf8')))
+  }
+
+  /** Download the files announced by the server into dir. */
+  filesDownload(sessionId: string, dir: string): void {
+    this.send(sessionId, msg(7, Buffer.from(dir, 'utf8')))
+  }
+
+  /** Files copied in Finder (absolute paths): offered to the server for pasting. */
+  filesLocal(sessionId: string, paths: string[]): void {
+    this.send(sessionId, msg(8, Buffer.from(paths.join('\n'), 'utf8')))
+  }
+
+  filesDismiss(sessionId: string): void {
+    this.send(sessionId, msg(9, Buffer.alloc(0)))
   }
 
   close(sessionId: string): void {

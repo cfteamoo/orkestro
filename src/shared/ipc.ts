@@ -129,8 +129,28 @@ export interface OrkestroApi {
     onStatus(cb: (e: RdpStatusEvent) => void): () => void
     onInfo(cb: (e: { sessionId: string; text: string }) => void): () => void
     onCursor(cb: (e: RdpCursorEvent) => void): () => void
+    /** Download the large file set copied on the server (small ones download by themselves). */
+    filesDownload(sessionId: string): void
+    filesDismiss(sessionId: string): void
+    onFiles(cb: (e: RdpFileEvent) => void): () => void
   }
 }
+
+interface RdpFileCounts {
+  sessionId: string
+  direction: 'download' | 'upload'
+  label: string
+  done: number
+  total: number
+}
+
+/** Clipboard file transfer state for the UI (one transfer per session). */
+export type RdpFileEvent =
+  | { sessionId: string; kind: 'offer'; label: string; files: number; bytes: number }
+  | (RdpFileCounts & { kind: 'progress' })
+  | (RdpFileCounts & { kind: 'done' })
+  | { sessionId: string; kind: 'error'; message: string }
+  | { sessionId: string; kind: 'clear' }
 
 export interface RdpOpenRequest {
   sessionId: string
@@ -211,6 +231,9 @@ export const IPC = {
   rdpFocus: 'rdp:focus',
   rdpInfo: 'rdp:info',
   rdpCursor: 'rdp:cursor',
+  rdpFilesDownload: 'rdp:files-download',
+  rdpFilesDismiss: 'rdp:files-dismiss',
+  rdpFiles: 'rdp:files',
   vpnList: 'vpn:list',
   vpnDisconnect: 'vpn:disconnect',
   vpnStep: 'vpn:step',

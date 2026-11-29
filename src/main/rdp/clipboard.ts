@@ -1,21 +1,82 @@
-// Clipboard sync between the Mac and RDP sessions (plain text).
+// Clipboard sync between the Mac and RDP sessions: text and files.
 //
 // macOS has no clipboard change notification for apps, so while RDP sessions exist the
-// clipboard is polled once a second. Text copied on the server is written to the Mac
-// clipboard and remembered, so the poll does not send it straight back (no ping-pong).
+// clipboard is polled once a second. Whatever came from the server (text, or downloaded
+// files) is remembered, so the poll does not send it straight back (no ping-pong).
+//
+// Files, server → Mac: the helper announces the files copied on the server. Sets up to
+// AUTO_DOWNLOAD_LIMIT are downloaded right away into a temporary folder; larger ones wait
+// for "Скачать" in the UI. When the download finishes, the files are put on the Mac
+// clipboard (NSFilenamesPboardType), ready to paste in Finder.
+// Files, Mac → server: paths copied in Finder are sent to the helper, which offers them to
+// the server; the server pulls the contents while pasting.
 
 import { clipboard } from 'electron'
-import type { RdpManager } from './manager'
+import { mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import {
+  AUTO_DOWNLOAD_LIMIT,
+  buildFilenamesPlist,
+  describeSet,
+  fileUrlToPath,
+  parseFileList,
+  parseFilenamesPlist,
+  plural,
+  summarize,
+  type FileSetSummary
+} from '@shared/clipfiles'
+import type { RdpFileEvent } from '@shared/ipc'
+import type { RdpFileProgress, RdpManager } from './manager'
 
 const POLL_MS = 1000
+const PROGRESS_MS = 150
+const FILENAMES = 'NSFilenamesPboardType'
+
+type MacClip = { kind: 'files'; paths: string[] } | { kind: 'text'; text: string } | { kind: 'empty' }
+
+function readMac(): MacClip {
+  try {
+    const plist = clipboard.readBuffer(FILENAMES).toString('utf8')
+    const paths = parseFilenamesPlist(plist)
+    if (paths.length) return { kind: 'files', paths }
+    const p = fileUrlToPath(clipboard.read('public.file-url'))
+    if (p) return { kind: 'files', paths: [p] }
+  } catch {
+    /* not macOS or no file formats */
+  }
+  const text = clipboard.readText()
+  return text ? { kind: 'text', text } : { kind: 'empty' }
+}
+
+function signature(c: MacClip): string {
+  if (c.kind === 'files') return 'f:' + c.paths.join('\n')
+  if (c.kind === 'text') return 't:' + c.text
+  return ''
+}
+
+interface Offer {
+  summary: FileSetSummary
+  label: string
+  dir?: string
+}
 
 export class ClipboardSync {
   private timer: NodeJS.Timeout | null = null
   private lastSeen: string
   private lastRemote: string | null = null
+  private localLabel = ''
+  private offers = new Map<string, Offer>()
+  private lastProgress = new Map<string, number>()
+  private seq = 0
 
-  constructor(private rdp: RdpManager) {
-    this.lastSeen = clipboard.readText()
+  constructor(
+    private rdp: RdpManager,
+    private emit: (e: RdpFileEvent) => void,
+    private tempRoot: string
+  ) {
+    this.lastSeen = signature(readMac())
+    // Downloads from a previous run are no longer on the clipboard.
+    this.cleanup()
   }
 
   start(): void {
@@ -30,24 +91,137 @@ export class ClipboardSync {
 
   /** A session finished connecting: give it the current Mac clipboard. */
   sessionReady(sessionId: string): void {
-    const text = clipboard.readText()
-    if (text) this.rdp.clipboard(sessionId, text)
+    const c = readMac()
+    if (c.kind === 'files' && signature(c) !== this.lastRemote) this.sendFiles([sessionId], c.paths)
+    else if (c.kind === 'text') this.rdp.clipboard(sessionId, c.text)
+  }
+
+  sessionClosed(sessionId: string): void {
+    if (this.offers.delete(sessionId)) this.emit({ sessionId, kind: 'clear' })
+    this.lastProgress.delete(sessionId)
   }
 
   /** Text copied on the server. */
-  fromRemote(text: string): void {
-    this.lastRemote = text
-    this.lastSeen = text
+  fromRemote(sessionId: string, text: string): void {
+    // The server clipboard now holds text: an earlier file offer is gone.
+    if (this.offers.has(sessionId) && !this.offers.get(sessionId)!.dir) this.sessionClosed(sessionId)
+    this.lastRemote = 't:' + text
+    this.lastSeen = this.lastRemote
     clipboard.writeText(text)
+  }
+
+  // ---- server → Mac ----
+
+  remoteFiles(sessionId: string, listText: string): void {
+    const list = parseFileList(listText)
+    if (!list.length) return
+    const summary = summarize(list)
+    const offer: Offer = { summary, label: describeSet(summary) }
+    this.offers.set(sessionId, offer)
+    if (summary.bytes <= AUTO_DOWNLOAD_LIMIT) this.download(sessionId)
+    else this.emit({ sessionId, kind: 'offer', label: offer.label, files: summary.files, bytes: summary.bytes })
+  }
+
+  /** "Скачать" in the UI (or automatic for small sets). */
+  download(sessionId: string): void {
+    const offer = this.offers.get(sessionId)
+    if (!offer || offer.dir) return
+    this.cleanup()
+    const dir = join(this.tempRoot, `${Date.now()}-${++this.seq}`)
+    try {
+      mkdirSync(dir, { recursive: true })
+    } catch (e) {
+      this.emit({ sessionId, kind: 'error', message: `Не удалось создать временную папку: ${(e as Error).message}` })
+      return
+    }
+    offer.dir = dir
+    this.emit({ sessionId, kind: 'progress', direction: 'download', label: offer.label, done: 0, total: offer.summary.bytes })
+    this.rdp.filesDownload(sessionId, dir)
+  }
+
+  dismiss(sessionId: string): void {
+    this.offers.delete(sessionId)
+    this.rdp.filesDismiss(sessionId)
+    this.emit({ sessionId, kind: 'clear' })
+  }
+
+  progress(sessionId: string, p: RdpFileProgress): void {
+    const now = Date.now()
+    const finished = p.total > 0 && p.done >= p.total
+    if (!finished && now - (this.lastProgress.get(sessionId) ?? 0) < PROGRESS_MS) return
+    this.lastProgress.set(sessionId, now)
+    if (p.direction === 'download') {
+      const offer = this.offers.get(sessionId)
+      if (!offer?.dir) return
+      this.emit({ sessionId, kind: 'progress', direction: 'download', label: offer.label, done: p.done, total: p.total })
+    } else {
+      const counts = { sessionId, direction: 'upload' as const, label: this.localLabel, done: p.done, total: p.total }
+      this.emit(finished ? { ...counts, kind: 'done' } : { ...counts, kind: 'progress' })
+    }
+  }
+
+  downloaded(sessionId: string, dir: string): void {
+    const offer = this.offers.get(sessionId)
+    this.offers.delete(sessionId)
+    let names: string[]
+    try {
+      const present = new Set(readdirSync(dir))
+      names = (offer?.summary.roots ?? [...present]).filter((n) => present.has(n))
+    } catch {
+      names = []
+    }
+    if (!names.length) {
+      this.emit({ sessionId, kind: 'error', message: 'Файлы не скачались' })
+      return
+    }
+    const paths = names.map((n) => join(dir, n))
+    try {
+      clipboard.writeBuffer(FILENAMES, Buffer.from(buildFilenamesPlist(paths), 'utf8'))
+    } catch (e) {
+      this.emit({ sessionId, kind: 'error', message: `Не удалось положить файлы в буфер: ${(e as Error).message}` })
+      return
+    }
+    this.lastRemote = 'f:' + paths.join('\n')
+    this.lastSeen = signature(readMac())
+    const total = offer?.summary.bytes ?? 0
+    this.emit({ sessionId, kind: 'done', direction: 'download', label: offer?.label ?? names[0]!, done: total, total })
+  }
+
+  failed(sessionId: string, message: string): void {
+    this.offers.delete(sessionId)
+    this.emit({ sessionId, kind: 'error', message })
+  }
+
+  // ---- Mac → server ----
+
+  private sendFiles(ids: string[], paths: string[]): void {
+    const n = paths.length
+    this.localLabel = n === 1 ? basename(paths[0]!) : `${n} ${plural(n, 'элемент', 'элемента', 'элементов')}`
+    for (const id of ids) if (this.rdp.isReady(id)) this.rdp.filesLocal(id, paths)
   }
 
   private poll(): void {
     const ids = this.rdp.sessionIds
     if (ids.length === 0) return this.stop()
-    const text = clipboard.readText()
-    if (text === this.lastSeen) return
-    this.lastSeen = text
-    if (text === this.lastRemote || !text) return
-    for (const id of ids) if (this.rdp.isReady(id)) this.rdp.clipboard(id, text)
+    const c = readMac()
+    const sig = signature(c)
+    if (sig === this.lastSeen) return
+    this.lastSeen = sig
+    if (sig === this.lastRemote || c.kind === 'empty') return
+    if (c.kind === 'files') this.sendFiles(ids, c.paths)
+    else for (const id of ids) if (this.rdp.isReady(id)) this.rdp.clipboard(id, c.text)
+  }
+
+  /** Remove earlier downloads (a new one replaces them on the clipboard); keep ones in progress. */
+  private cleanup(): void {
+    const active = new Set([...this.offers.values()].map((o) => o.dir).filter(Boolean))
+    try {
+      for (const name of readdirSync(this.tempRoot)) {
+        const dir = join(this.tempRoot, name)
+        if (!active.has(dir)) rmSync(dir, { recursive: true, force: true })
+      }
+    } catch {
+      /* nothing there yet */
+    }
   }
 }

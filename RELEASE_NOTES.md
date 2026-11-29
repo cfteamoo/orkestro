@@ -1,3 +1,27 @@
+## Orkestro 1.7 — files through the clipboard, Retina, UI fixes
+
+### RDP
+- **Files through the clipboard, both ways.**
+  - Server → Mac: copy files or folders on the server and paste them in Finder (⌘V). Up to
+    10 MB they download by themselves; for larger sets a card asks Download / Not needed.
+    Progress with speed, Cancel, folders keep their structure.
+  - Mac → server: copy files or folders in Finder and paste them on the server; Windows shows
+    its own copy progress, Orkestro shows how much was sent.
+  - No echo: what came from the server is not sent back to it.
+- **High DPI (Retina)**: the server draws at the Mac's full resolution with Windows scaling
+  100 / 150 / 200 %. Global setting plus per-connection override. Off by default.
+- The connecting screen follows the app theme instead of black; SSH uses the same screen
+  (steps, elapsed time, errors with Reconnect).
+
+### Connections
+- **Duplicate** (⌘D) in the server's right-click menu; the menu no longer offers New Folder /
+  RDP / SSH on a server.
+- Properties: show and copy the password, copy the user name and the address. A saved password
+  is removed by clearing the field and saving (no separate Delete button).
+
+### Interface
+- Scrollbars appear only while scrolling.
+
 ## Orkestro 1.6 — RDP features, VPN per folder, UI improvements
 
 ### RDP
