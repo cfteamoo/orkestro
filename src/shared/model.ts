@@ -154,6 +154,8 @@ export interface Settings {
   listTextRendering: ListTextRendering
   listIconSize: ListIconSize
   iconColorMode: IconColorMode
+  /** Icon colors by type (palette index; -1 = system accent), used when iconColorMode = 'type'. */
+  typeColors: Record<NodeKind, number>
   /** Sidebar toolbar button size, and labels under the icons. */
   toolbarSize: ToolbarSize
   toolbarLabels: boolean
@@ -207,6 +209,7 @@ export const DEFAULT_SETTINGS: Settings = {
   listTextRendering: 'macos',
   listIconSize: 18,
   iconColorMode: 'single',
+  typeColors: { folder: 0, rdp: 4, ssh: 6 },
   toolbarSize: 'small',
   toolbarLabels: false,
   toolbar: ['new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'settings'],

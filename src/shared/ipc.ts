@@ -43,6 +43,7 @@ export type MenuCommand =
   | 'import-rdm'
   | 'export-rdm'
   | 'send-cad'
+  | 'export-share'
 
 export interface ImportSummary {
   ok: boolean
@@ -65,6 +66,9 @@ export interface RdmPicked {
   canceled?: boolean
   error?: string
   protectedFile?: boolean
+  /** An .orkestro-share file: its password is needed (unlockShare). */
+  needPassword?: boolean
+  wrongPassword?: boolean
   token?: string
   fileName?: string
   /** Folder paths in the file (segments). */
@@ -129,6 +133,10 @@ export interface OrkestroApi {
     import(token: string, targetParentId: string | null, checked: string[] | null): Promise<ImportSummary>
     /** Export the whole tree (null) or these folders. */
     export(folderIds: string[] | null, defaultName?: string): Promise<ExportSummary>
+    /** Decrypt a picked .orkestro-share file. */
+    unlockShare(token: string, password: string): Promise<RdmPicked>
+    /** Export for another Orkestro, encrypted with a password. */
+    exportShare(folderIds: string[] | null, password: string, defaultName?: string): Promise<ExportSummary>
   }
   ssh: {
     /** Open a session. username/password are one-time values if the connection has none. */
@@ -198,6 +206,8 @@ export interface RdpOpenRequest {
   width: number
   height: number
   username?: string
+  /** Domain typed in the connect prompt (else the saved one). */
+  domain?: string
   password?: string
 }
 
@@ -252,6 +262,8 @@ export const IPC = {
   vaultDisableMaster: 'vault:disable-master',
   updatesCheck: 'updates:check',
   rdmPick: 'rdm:pick',
+  rdmUnlockShare: 'rdm:unlock-share',
+  rdmExportShare: 'rdm:export-share',
   rdmImport: 'rdm:import',
   rdmExport: 'rdm:export',
   sshOpen: 'ssh:open',

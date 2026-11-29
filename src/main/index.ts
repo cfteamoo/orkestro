@@ -7,7 +7,7 @@ import { VaultStore, WrongPasswordError } from './vault/store'
 import { checkForUpdates, displayVersion } from './updates'
 import { buildMenu } from './menu'
 import { loadWindowState, initialSize, trackWindowState } from './windowState'
-import { pickRdm, importPicked, exportRdmFile } from './rdm/service'
+import { pickRdm, importPicked, exportRdmFile, unlockShare, exportShareFile } from './rdm/service'
 import { SshManager } from './ssh/manager'
 import { VpnController, listVpns } from './vpn'
 import { resolveVpn } from '@shared/vpn'
@@ -85,6 +85,13 @@ function rebuildMenu(): void {
 /** Interface language from the settings: menu and main-process messages follow it. */
 function applyLang(settings: Settings): void {
   if (setLang(settings.language)) rebuildMenu()
+  // Items macOS adds itself (AutoFill, Dictation, Emoji) use the app's language from its
+  // defaults; it is read at launch, so they switch after a restart.
+  try {
+    systemPreferences.setUserDefault('AppleLanguages', 'array', [settings.language === 'ru' ? 'ru' : 'en'])
+  } catch {
+    /* not macOS */
+  }
 }
 
 function applyTheme(settings: Settings): void {
@@ -263,6 +270,10 @@ function registerIpc(): void {
     importPicked(vault, token, target, checked)
   )
   ipcMain.handle(IPC.rdmExport, (_e, folderIds: string[] | null, name?: string) => exportRdmFile(vault, win, folderIds, name))
+  ipcMain.handle(IPC.rdmUnlockShare, (_e, token: string, password: string) => unlockShare(token, password))
+  ipcMain.handle(IPC.rdmExportShare, (_e, folderIds: string[] | null, password: string, name?: string) =>
+    exportShareFile(vault, win, folderIds, password, name)
+  )
 
   ipcMain.handle(IPC.sshOpen, async (_e, req: SshOpenRequest) => {
     if (!ssh) return { ok: false, error: T().main.windowClosed }
@@ -314,9 +325,9 @@ function registerIpc(): void {
     if (!rdp) return { ok: false, error: T().main.windowClosed }
     let username = req.username || node.username
     if (!username) return { ok: false, error: T().main.needUser }
-    // DOMAIN\user: if the Domain field is empty, split it into domain and user.
-    let domain = node.domain || ''
-    if (!domain && username.includes('\\')) {
+    // Domain from the connect prompt, else the saved one; DOMAIN\user in the username wins.
+    let domain = req.domain ?? (node.domain || '')
+    if (username.includes('\\')) {
       const i = username.indexOf('\\')
       domain = username.slice(0, i)
       username = username.slice(i + 1)

@@ -67,7 +67,8 @@ export function migrate(obj: Record<string, unknown>): VaultFile {
     ...DEFAULT_SETTINGS,
     ...savedSettings,
     rdpPerf: { ...DEFAULT_SETTINGS.rdpPerf, ...(savedSettings.rdpPerf ?? {}) },
-    rdpMods: { ...DEFAULT_SETTINGS.rdpMods, ...(savedSettings.rdpMods ?? {}) }
+    rdpMods: { ...DEFAULT_SETTINGS.rdpMods, ...(savedSettings.rdpMods ?? {}) },
+    typeColors: { ...DEFAULT_SETTINGS.typeColors, ...(savedSettings.typeColors ?? {}) }
   }
   // Before 1.10 the row height was "density": regular = 28 px.
   if (savedSettings.listRowHeight === undefined && savedSettings.density === 'regular') settings.listRowHeight = 28

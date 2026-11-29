@@ -22,8 +22,11 @@ export interface Tab {
 
 export interface PendingConnect {
   nodeId: string
+  kind: 'rdp' | 'ssh'
   name: string
-  needUsername: boolean
+  /** Saved values shown in the prompt (editable for this connection only). */
+  username: string
+  domain: string
   needPassword: boolean
 }
 
@@ -66,11 +69,16 @@ interface State {
   init(): Promise<void>
   /** Import dialog for an .rdm file (target folder preset, null = root). */
   importFlow: { picked: RdmPicked; target: string | null } | null
-  exportOpen: boolean
+  /** Export dialog: format and, from a folder's menu, the folders checked in advance. */
+  exportFlow: { format: 'rdm' | 'share'; folderIds?: string[]; name?: string } | null
   importRdm(target?: string | null): Promise<void>
   runImport(target: string | null, checked: string[] | null): Promise<void>
+  /** Password of a picked .orkestro-share file; returns an error text or null. */
+  unlockImport(password: string): Promise<string | null>
   exportRdm(): void
+  exportShare(folderId?: string): void
   runExport(folderIds: string[] | null, name?: string): Promise<void>
+  runExportShare(folderIds: string[] | null, password: string, name?: string): Promise<void>
   /** Export one folder with everything in it. */
   exportFolder(folderId: string): void
   dismissNotice(): void
@@ -85,9 +93,11 @@ interface State {
   openOrFocusSsh(nodeId: string): void
   openAnotherSsh(nodeId: string): void
   openRdp(nodeId: string): void
-  connectWith(username: string, password: string): void
+  connectWith(username: string, password: string, domain?: string): void
   cancelConnect(): void
   setActiveTab(id: string): void
+  /** Move a tab before another one (null = to the end). Home always stays first. */
+  moveTab(id: string, beforeId: string | null): void
   closeTab(id: string): void
   setTabStatus(e: SshStatusEvent): void
   liveNodeIds(): Set<string>
@@ -119,8 +129,9 @@ function persist(nodes: TreeNode[]): void {
 }
 
 /** One-time username/password for a session (from the connect prompt). The view takes and removes them. */
-const pendingCreds = new Map<string, { username?: string; password?: string }>()
-export function takeCreds(sessionId: string): { username?: string; password?: string } {
+type Creds = { username?: string; password?: string; domain?: string }
+const pendingCreds = new Map<string, Creds>()
+export function takeCreds(sessionId: string): Creds {
   const c = pendingCreds.get(sessionId) ?? {}
   pendingCreds.delete(sessionId)
   return c
@@ -130,7 +141,7 @@ function startSessionTab(
   set: (p: Partial<State>) => void,
   get: () => State,
   node: SshNode | RdpNode,
-  creds: { username?: string; password?: string }
+  creds: Creds
 ): void {
   const id = newId()
   pendingCreds.set(id, creds)
@@ -175,7 +186,7 @@ export const useStore = create<State>((set, get) => ({
   activeVpns: [],
   fileTransfers: {},
   importFlow: null,
-  exportOpen: false,
+  exportFlow: null,
 
   setFileTransfer(e) {
     set((s) => {
@@ -237,6 +248,18 @@ export const useStore = create<State>((set, get) => ({
 
   setActiveTab: (activeTab) => set({ activeTab }),
 
+  moveTab(id, beforeId) {
+    if (id === 'home' || id === beforeId) return
+    const tabs = get().tabs
+    const tab = tabs.find((t) => t.id === id)
+    if (!tab) return
+    const rest = tabs.filter((t) => t.id !== id)
+    let i = beforeId ? rest.findIndex((t) => t.id === beforeId) : rest.length
+    if (i < 0) i = rest.length
+    i = Math.max(1, i) // after Home
+    set({ tabs: [...rest.slice(0, i), tab, ...rest.slice(i)] })
+  },
+
   liveNodeIds() {
     const ids = new Set<string>()
     for (const t of get().tabs) if (t.nodeId && t.status !== 'closed' && t.status !== 'error') ids.add(t.nodeId)
@@ -253,10 +276,18 @@ export const useStore = create<State>((set, get) => ({
   openAnotherSsh(nodeId) {
     const node = get().nodes.find((n) => n.id === nodeId)
     if (!node || node.kind !== 'ssh') return
-    const needUsername = !node.username
     const needPassword = !node.password
-    if (needUsername || needPassword) {
-      return set({ pendingConnect: { nodeId, name: node.name || node.host, needUsername, needPassword } })
+    if (!node.username || needPassword) {
+      return set({
+        pendingConnect: {
+          nodeId,
+          kind: node.kind,
+          name: node.name || node.host,
+          username: node.username,
+          domain: '',
+          needPassword
+        }
+      })
     }
     startSessionTab(set, get, node, {})
   },
@@ -266,21 +297,33 @@ export const useStore = create<State>((set, get) => ({
     if (existing) return set({ activeTab: existing.id })
     const node = get().nodes.find((n) => n.id === nodeId)
     if (!node || node.kind !== 'rdp') return
-    const needUsername = !node.username
     const needPassword = !node.password
-    if (needUsername || needPassword) {
-      return set({ pendingConnect: { nodeId, name: node.name || node.host, needUsername, needPassword } })
+    if (!node.username || needPassword) {
+      return set({
+        pendingConnect: {
+          nodeId,
+          kind: node.kind,
+          name: node.name || node.host,
+          username: node.username,
+          domain: node.kind === 'rdp' ? node.domain : '',
+          needPassword
+        }
+      })
     }
     startSessionTab(set, get, node, {})
   },
 
-  connectWith(username, password) {
+  connectWith(username, password, domain) {
     const pc = get().pendingConnect
     if (!pc) return
     const node = get().nodes.find((n) => n.id === pc.nodeId)
     set({ pendingConnect: null })
     if (!node || (node.kind !== 'ssh' && node.kind !== 'rdp')) return
-    startSessionTab(set, get, node, { username: username || undefined, password: password || undefined })
+    startSessionTab(set, get, node, {
+      username: username || undefined,
+      password: password || undefined,
+      domain: node.kind === 'rdp' ? domain : undefined
+    })
   },
 
   cancelConnect: () => set({ pendingConnect: null }),
@@ -337,12 +380,40 @@ export const useStore = create<State>((set, get) => ({
     set({ notice: { title: L.importDone, lines, tone: warn ? 'warn' : 'ok' } })
   },
 
+  async unlockImport(password) {
+    const flow = get().importFlow
+    if (!flow?.picked.token) return null
+    const r = await api().rdm.unlockShare(flow.picked.token, password)
+    const L = strings(get().settings.language).rdm
+    if (r.wrongPassword) return L.wrongPassword
+    if (!r.ok) return r.error ?? L.importFailed
+    set({ importFlow: { picked: r, target: flow.target } })
+    return null
+  },
+
   exportRdm() {
-    set({ exportOpen: true })
+    set({ exportFlow: { format: 'rdm' } })
+  },
+
+  exportShare(folderId) {
+    const { nodes } = get()
+    const folder = folderId ? nodes.find((n) => n.id === folderId) : undefined
+    if (!folder) return set({ exportFlow: { format: 'share' } })
+    const ids = [folder.id, ...[...descendantIds(nodes, folder.id)].filter((id) => nodes.find((n) => n.id === id)?.kind === 'folder')]
+    set({ exportFlow: { format: 'share', folderIds: ids, name: folder.name } })
+  },
+
+  async runExportShare(folderIds, password, name) {
+    set({ exportFlow: null })
+    const r = await api().rdm.exportShare(folderIds, password, name)
+    if (r.canceled) return
+    const L = strings(get().settings.language).rdm
+    if (!r.ok) return set({ notice: { title: L.exportFailed, lines: [r.error ?? L.exportFailed], tone: 'error' } })
+    set({ notice: { title: L.exportDone, lines: [L.savedShare(r.passwordsWritten ?? 0)], tone: 'ok' } })
   },
 
   async runExport(folderIds, name) {
-    set({ exportOpen: false })
+    set({ exportFlow: null })
     const r = await api().rdm.export(folderIds, name)
     if (r.canceled) return
     const L = strings(get().settings.language).rdm

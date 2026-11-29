@@ -1,9 +1,8 @@
 // System Settings-style elements: grouped cards, rows with controls on the right, hints.
 //
 // Row layout (the same in every dialog): label and hint on the left; on the right a control
-// column of one fixed width, so every field starts and ends on the same line. Small icon buttons
-// (copy, show password) go into a reserved slot after the column — reserved in every row of the
-// dialog, so a row with icons is no narrower than one without.
+// column of one fixed width, flush with the card's right edge, so every field starts and ends on
+// the same line. Small icon buttons (copy, show password) sit inside the field at its right end.
 import { createContext, useContext, useEffect } from 'react'
 import { ResetIcon } from '../icons'
 import { useT } from '../i18n'
@@ -66,11 +65,9 @@ export function Card({ title, hint, children }: { title?: string; hint?: string;
 export interface RowLayout {
   /** Width of the control column in px. */
   control: number
-  /** Width reserved for icon buttons after the column (0 = none in this dialog). */
-  actions: number
 }
 
-const RowLayoutContext = createContext<RowLayout>({ control: 240, actions: 0 })
+const RowLayoutContext = createContext<RowLayout>({ control: 250 })
 
 /** Sets the row layout for a dialog (control column width, icon slot). */
 export function RowLayoutProvider({ layout, children }: { layout: RowLayout; children: React.ReactNode }) {
@@ -81,13 +78,16 @@ export function Row({
   label,
   hint,
   actions,
+  actionsCount = 1,
   end,
   children
 }: {
   label: string
   hint?: string
-  /** Icon buttons shown in the reserved slot after the control column. */
+  /** Icon buttons shown inside the field, at its right end. */
   actions?: React.ReactNode
+  /** How many icon buttons are in `actions` (room kept for them inside the field). */
+  actionsCount?: number
   /** Put the controls at the right end of the column (buttons, toggles). */
   end?: boolean
   children: React.ReactNode
@@ -110,13 +110,18 @@ export function Row({
         className={`relative flex shrink-0 items-center gap-2 ${end ? 'justify-end' : 'justify-start'}`}
         style={{ width: layout.control }}
       >
-        {children}
+        {actions ? (
+          <div className="relative flex w-full items-center">
+            {/* The field keeps room on the right for its buttons. */}
+            <div className="w-full" style={{ ['--field-actions' as string]: `${actionsCount * 24 + 8}px` }}>
+              {children}
+            </div>
+            <div className="absolute right-[3px] top-1/2 flex -translate-y-1/2 items-center">{actions}</div>
+          </div>
+        ) : (
+          children
+        )}
       </div>
-      {layout.actions > 0 && (
-        <div className="-ml-2 flex shrink-0 items-center justify-end gap-1" style={{ width: layout.actions }}>
-          {actions}
-        </div>
-      )}
     </div>
   )
 }

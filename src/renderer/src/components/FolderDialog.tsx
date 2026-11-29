@@ -41,7 +41,7 @@ export function FolderDialog({ node }: { node: FolderNode }) {
         <FolderIcon size={28} color={iconColor('folder')} />
         <div className="truncate text-[15px] font-semibold">{draft.name}</div>
       </div>
-      <RowLayoutProvider layout={{ control: 280, actions: 0 }}>
+      <RowLayoutProvider layout={{ control: 310 }}>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1">
           <Card>
             <Row label={L.conn.name}>

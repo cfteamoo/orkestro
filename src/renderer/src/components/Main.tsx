@@ -17,6 +17,13 @@ export function Main() {
   const { setActiveTab, closeTab } = useStore.getState()
   const L = useT()
   const [tabMenu, setTabMenu] = useState<{ x: number; y: number; tab: Tab } | null>(null)
+  // Tab drag: which tab is dragged, and where it would land (before this tab / at the end).
+  const dragTab = useRef<string | null>(null)
+  const [dropAt, setDropAt] = useState<{ id: string | null; side: 'before' | 'after' } | null>(null)
+  const finishDrag = () => {
+    dragTab.current = null
+    setDropAt(null)
+  }
 
   // Copy username / password first, then Reconnect and Connection Info, then Close.
   const tabMenuItems = (t: Tab): MenuEntry[] => {
@@ -47,6 +54,30 @@ export function Main() {
             <div
               key={t.id}
               title={err ?? t.title}
+              draggable={t.kind !== 'home'}
+              onDragStart={(e) => {
+                dragTab.current = t.id
+                e.dataTransfer.effectAllowed = 'move'
+                e.dataTransfer.setData('text/plain', t.title)
+              }}
+              onDragEnd={finishDrag}
+              onDragOver={(e) => {
+                if (!dragTab.current) return
+                e.preventDefault()
+                const r = e.currentTarget.getBoundingClientRect()
+                const side = t.kind === 'home' || e.clientX > r.left + r.width / 2 ? 'after' : 'before'
+                setDropAt({ id: t.id, side })
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                const id = dragTab.current
+                if (id && dropAt) {
+                  const i = tabs.findIndex((x) => x.id === dropAt.id)
+                  const before = dropAt.side === 'before' ? dropAt.id : (tabs[i + 1]?.id ?? null)
+                  if (before !== id) useStore.getState().moveTab(id, before)
+                }
+                finishDrag()
+              }}
               onMouseDown={() => setActiveTab(t.id)}
               onContextMenu={(e) => {
                 e.preventDefault()
@@ -73,6 +104,12 @@ export function Main() {
                 )}
               </span>
               <span className="truncate">{t.title}</span>
+              {dropAt?.id === t.id && (
+                <span
+                  className="pointer-events-none absolute top-[3px] bottom-[3px] w-[2px] rounded"
+                  style={{ background: 'var(--accent)', [dropAt.side === 'before' ? 'left' : 'right']: -3 }}
+                />
+              )}
             </div>
           )
         })}
@@ -179,8 +216,11 @@ function HomeView() {
               return (
                 <div
                   key={n.id}
-                  onClick={() => select(n.id)}
-                  onDoubleClick={() => openResult(n.id)}
+                  onClick={(e) => {
+                    select(n.id)
+                    // Every second click in a row opens (quick repeated double clicks aren't lost).
+                    if (e.detail >= 2 && e.detail % 2 === 0) openResult(n.id)
+                  }}
                   className="flex items-center gap-3 rounded-[6px] px-3 py-[6px] hover:bg-[var(--hover)]"
                 >
                   <NodeIcon kind={n.kind} size={18} color={iconColor(n.kind)} />

@@ -35,7 +35,9 @@ const api: OrkestroApi = {
   rdm: {
     pick: () => ipcRenderer.invoke(IPC.rdmPick),
     import: (token, target, checked) => ipcRenderer.invoke(IPC.rdmImport, token, target, checked),
-    export: (folderIds, name) => ipcRenderer.invoke(IPC.rdmExport, folderIds, name)
+    export: (folderIds, name) => ipcRenderer.invoke(IPC.rdmExport, folderIds, name),
+    unlockShare: (token, password) => ipcRenderer.invoke(IPC.rdmUnlockShare, token, password),
+    exportShare: (folderIds, password, name) => ipcRenderer.invoke(IPC.rdmExportShare, folderIds, password, name)
   },
   ssh: {
     open: (req) => ipcRenderer.invoke(IPC.sshOpen, req),

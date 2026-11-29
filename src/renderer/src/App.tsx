@@ -23,7 +23,7 @@ export function App() {
   const settingsOpen = useStore((s) => s.settingsOpen)
   const aboutOpen = useStore((s) => s.aboutOpen)
   const importFlow = useStore((s) => s.importFlow)
-  const exportOpen = useStore((s) => s.exportOpen)
+  const exportFlow = useStore((s) => s.exportFlow)
   const L = useT()
 
   useEffect(() => {
@@ -51,6 +51,7 @@ export function App() {
         case 'delete': return sel && confirmDelete(sel, s.nodes) && s.remove(sel.id)
         case 'import-rdm': return void s.importRdm()
         case 'export-rdm': return s.exportRdm()
+        case 'export-share': return s.exportShare()
         case 'send-cad': {
           const t = s.tabs.find((x) => x.id === s.activeTab)
           if (t?.kind !== 'rdp' || t.status !== 'ready') return s.showToast(tr().tools.notRdp)
@@ -126,8 +127,8 @@ export function App() {
       <ConnectPrompt />
       <Toast />
       <ConnectionInfoDialog />
-      {importFlow && <RdmImportDialog key={importFlow.picked.token} />}
-      {exportOpen && <RdmExportDialog />}
+      {importFlow && <RdmImportDialog key={`${importFlow.picked.token}-${!!importFlow.picked.needPassword}`} />}
+      {exportFlow && <RdmExportDialog />}
     </div>
   )
 }
@@ -136,11 +137,13 @@ function ConnectPrompt() {
   const pc = useStore((s) => s.pendingConnect)
   const L = useT()
   const [username, setUsername] = useState('')
+  const [domain, setDomain] = useState('')
   const [password, setPassword] = useState('')
   useEffect(() => {
-    setUsername('')
+    setUsername(pc?.username ?? '')
+    setDomain(pc?.domain ?? '')
     setPassword('')
-  }, [pc?.nodeId])
+  }, [pc])
   if (!pc) return null
   return (
     <Modal width={360} onClose={() => useStore.getState().cancelConnect()}>
@@ -148,25 +151,34 @@ function ConnectPrompt() {
         className="px-6 pb-5 pt-6"
         onSubmit={(e) => {
           e.preventDefault()
-          useStore.getState().connectWith(username, password)
+          useStore.getState().connectWith(username, password, domain)
         }}
       >
         <div className="mb-3 text-[15px] font-semibold">{pc.name}</div>
         <p className="mb-3 text-[12px]" style={{ color: 'var(--text-2)' }}>
           {L.prompt.note}
         </p>
-        {pc.needUsername && (
+        {/* Saved values are filled in; the cursor goes to the first empty field. */}
+        <input
+          autoFocus={!pc.username}
+          className="mac-field mb-2 w-full"
+          placeholder={L.prompt.username}
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+        />
+        {pc.kind === 'rdp' && (
           <input
-            autoFocus
             className="mac-field mb-2 w-full"
-            placeholder={L.prompt.username}
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            placeholder={L.prompt.domain}
+            // DOMAIN\user in the username wins: the domain field is greyed out then.
+            disabled={username.includes('\\')}
+            value={username.includes('\\') ? username.slice(0, username.indexOf('\\')) : domain}
+            onChange={(e) => setDomain(e.target.value)}
           />
         )}
         {pc.needPassword && (
           <input
-            autoFocus={!pc.needUsername}
+            autoFocus={!!pc.username}
             type="password"
             className="mac-field mb-2 w-full"
             placeholder={L.prompt.password}

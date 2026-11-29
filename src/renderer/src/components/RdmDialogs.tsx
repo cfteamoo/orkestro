@@ -114,9 +114,10 @@ export function RdmImportDialog() {
   if (!flow) return null
   const close = () => useStore.setState({ importFlow: null })
   const p = flow.picked
+  if (p.needPassword) return <UnlockStep fileName={p.fileName ?? ''} onClose={close} />
   return (
     <Modal width={560} onClose={close}>
-      <RowLayoutProvider layout={{ control: 280, actions: 0 }}>
+      <RowLayoutProvider layout={{ control: 310 }}>
         <div className="px-5 pb-1 pt-4">
           <div className="text-[15px] font-semibold">{L.rdm.importTitle}</div>
           <div className="text-[11px]" style={{ color: 'var(--text-2)' }}>
@@ -160,44 +161,118 @@ export function RdmImportDialog() {
   )
 }
 
+/** Step 1 for an .orkestro-share file: its password. */
+function UnlockStep({ fileName, onClose }: { fileName: string; onClose: () => void }) {
+  const L = useT()
+  const [pw, setPw] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  return (
+    <Modal width={420} onClose={onClose}>
+      <form
+        className="px-6 pb-5 pt-5"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          setBusy(true)
+          setErr(await useStore.getState().unlockImport(pw))
+          setBusy(false)
+        }}
+      >
+        <div className="text-[15px] font-semibold">{L.rdm.unlockTitle}</div>
+        <div className="mb-3 text-[11px]" style={{ color: 'var(--text-2)' }}>
+          {fileName}
+        </div>
+        <p className="mb-3 text-[12px]" style={{ color: 'var(--text-2)' }}>
+          {L.rdm.unlockNote}
+        </p>
+        <input
+          autoFocus
+          type="password"
+          className="mac-field w-full"
+          placeholder={L.rdm.sharePassword}
+          value={pw}
+          onChange={(e) => {
+            setPw(e.target.value)
+            setErr(null)
+          }}
+        />
+        {err && (
+          <div className="mt-2 text-[12px]" style={{ color: '#ff3b30' }}>
+            {err}
+          </div>
+        )}
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" className="mac-button" onClick={onClose}>
+            {L.common.cancel}
+          </button>
+          <button type="submit" className="mac-button primary" disabled={busy || !pw}>
+            {L.rdm.unlock}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 export function RdmExportDialog() {
   const L = useT()
-  const open = useStore((s) => s.exportOpen)
+  const flow = useStore((s) => s.exportFlow)
   const nodes = useStore((s) => s.nodes)
-  const [mode, setMode] = useState<'all' | 'selected'>('all')
-  const [checked, setChecked] = useState<Set<string>>(new Set())
+  const share = flow?.format === 'share'
+  const [mode, setMode] = useState<'all' | 'selected'>(flow?.folderIds ? 'selected' : 'all')
+  const [checked, setChecked] = useState<Set<string>>(new Set(flow?.folderIds ?? []))
+  const [pw, setPw] = useState('')
+  const [pw2, setPw2] = useState('')
   const items = useMemo<Item[]>(
     () => nodes.filter((n) => n.kind === 'folder').map((n) => ({ id: n.id, name: n.name, parentId: n.parentId })),
     [nodes]
   )
-  if (!open) return null
-  const close = () => useStore.setState({ exportOpen: false })
+  if (!flow) return null
+  const close = () => useStore.setState({ exportFlow: null })
+  const pwError = !share ? null : pw.length < 6 ? L.rdm.shareTooShort : pw !== pw2 ? L.rdm.shareMismatch : null
+  const folderIds = mode === 'all' ? null : [...checked]
   return (
     <Modal width={560} onClose={close}>
-      <div className="px-5 pb-1 pt-4 text-[15px] font-semibold">{L.rdm.exportTitle}</div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3">
-        <Card title={L.rdm.exportWhat}>
-          <div className="flex justify-center px-3 py-2">
-            <SegTabs<'all' | 'selected'>
-              value={mode}
-              onChange={setMode}
-              tabs={[
-                { value: 'all', label: L.rdm.exportAll },
-                { value: 'selected', label: L.rdm.exportSelected }
-              ]}
-            />
-          </div>
-          {mode === 'selected' && <FolderChecklist items={items} checked={checked} onChange={setChecked} />}
-        </Card>
-      </div>
+      <div className="px-5 pb-1 pt-4 text-[15px] font-semibold">{share ? L.rdm.exportShareTitle : L.rdm.exportTitle}</div>
+      <RowLayoutProvider layout={{ control: 310 }}>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3">
+          <Card title={L.rdm.exportWhat}>
+            <div className="flex justify-center px-3 py-2">
+              <SegTabs<'all' | 'selected'>
+                value={mode}
+                onChange={setMode}
+                tabs={[
+                  { value: 'all', label: L.rdm.exportAll },
+                  { value: 'selected', label: L.rdm.exportSelected }
+                ]}
+              />
+            </div>
+            {mode === 'selected' && <FolderChecklist items={items} checked={checked} onChange={setChecked} />}
+          </Card>
+          {share && (
+            <Card hint={L.rdm.shareHint}>
+              <Row label={L.rdm.sharePassword} hint={pw && pwError ? pwError : undefined}>
+                <input type="password" className="mac-field w-full" value={pw} onChange={(e) => setPw(e.target.value)} />
+              </Row>
+              <Row label={L.rdm.sharePasswordAgain}>
+                <input type="password" className="mac-field w-full" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+              </Row>
+            </Card>
+          )}
+        </div>
+      </RowLayoutProvider>
       <div className="flex justify-end gap-2 px-5 py-4">
         <button className="mac-button" onClick={close}>
           {L.common.cancel}
         </button>
         <button
           className="mac-button primary"
-          disabled={mode === 'selected' && checked.size === 0}
-          onClick={() => void useStore.getState().runExport(mode === 'all' ? null : [...checked])}
+          disabled={(mode === 'selected' && checked.size === 0) || !!pwError}
+          onClick={() =>
+            void (share
+              ? useStore.getState().runExportShare(folderIds, pw, flow.name)
+              : useStore.getState().runExport(folderIds, flow.name))
+          }
         >
           {L.rdm.exportButton}
         </button>

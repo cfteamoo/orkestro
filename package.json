@@ -1,6 +1,6 @@
 {
   "name": "orkestro",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "Orkestro — менеджер подключений для macOS",
   "author": "cfteamoo",
   "private": true,
@@ -19,6 +19,7 @@
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/xterm": "^5.5.0",
     "fast-xml-parser": "^4.5.7",
+    "lucide-react": "^1.84.0",
     "ssh2": "^1.17.0"
   },
   "devDependencies": {
