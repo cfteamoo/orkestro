@@ -1,29 +1,40 @@
-// Orkestro RDP helper — вспомогательный процесс (вариант B).
+// Orkestro RDP helper (one process per RDP session).
 //
-// Подключается к RDP-серверу через FreeRDP 3.x с программным GDI (картинка в BGRA32),
-// шлёт изменившиеся плитки картинки в stdout, принимает ввод из stdin.
-// Orkestro (main) запускает этот процесс на сессию, рисует кадры на canvas во вкладке,
-// ввод шлёт обратно. Так мы полностью владеем картинкой, масштабом, колесом и т.д.
+// Connects to an RDP server with FreeRDP 3.x using software GDI (BGRA32 framebuffer),
+// streams changed tiles to the parent process and receives input from it. The parent
+// (Orkestro main process) draws the frames on a canvas inside a tab. Owning the pixels
+// lets Orkestro control scaling, the mouse wheel, the cursor and the clipboard itself.
 //
-// Протокол (двоичный, длины и координаты — big-endian):
-//   helper → stdout:  [u8 type][u32 len][payload]
-//     1 SIZE : u16 width, u16 height
-//     2 TILE : u16 x, u16 y, u16 w, u16 h, затем w*h*4 байт BGRA
-//     9 LOG  : utf8-текст
-//   stdin → helper:   [u8 type][u32 len][payload]
-//     1 MOUSE  : u16 flags(PTR_FLAGS), u16 x, u16 y
-//     2 KEY    : u16 flags(KBD_FLAGS), u16 scancode
+// Protocol (binary, lengths and coordinates big-endian):
+//   helper → parent:  [u8 type][u32 len][payload]   (written to a dedicated fd, see g_proto_fd)
+//     1 SIZE   : u16 width, u16 height
+//     2 TILE   : u16 x, u16 y, u16 w, u16 h, then w*h*4 bytes BGRA
+//     3 INFO   : utf8 "key=value" lines (for Connection info)
+//     4 CLIP   : utf8 text copied on the server
+//     5 CURNEW : u32 id, u16 w, u16 h, u16 hotX, u16 hotY, then w*h*4 bytes BGRA
+//     6 CURSET : u32 id
+//     7 CURHIDE: (empty)
+//     8 CURDEF : (empty)
+//     9 LOG    : utf8 text ("connected", "error: ...", "closed", ...)
+//   parent → helper (stdin): [u8 type][u32 len][payload]
+//     1 MOUSE  : u16 flags (PTR_FLAGS_*), u16 x, u16 y
+//     2 KEY    : u16 flags (KBD_FLAGS_*), u16 scancode
+//     3 RESIZE : u16 width, u16 height   (applied via the Display Control channel)
 //     4 UNICODE: u16 flags, u16 code
-//     5 WHEEL  : s16 delta (знак — направление; модуль — величина)
+//     5 WHEEL  : s16 delta (120 = one notch; positive = up/right), u8 horizontal
+//     6 CLIP   : utf8 text copied on the Mac
 //
-// Пароль берётся из переменной окружения ORK_RDP_PW (не через argv, чтобы не светить в ps).
+// Arguments: host port user domain width height
+// Environment:
+//   ORK_RDP_PW   — password (kept out of argv so it does not show up in ps)
+//   ORK_RDP_OPTS — "gfx=auto|noh264|classic;font=1;comp=1;themes=1;wallpaper=1;menuanim=1;fulldrag=1"
 
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <libgen.h>
 #include <limits.h>
-#include <fcntl.h>
-#include <poll.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,26 +43,78 @@
 
 #include <freerdp/freerdp.h>
 #include <freerdp/client.h>
+#include <freerdp/client/channels.h>
+#include <freerdp/client/cliprdr.h>
+#include <freerdp/client/disp.h>
+#include <freerdp/client/rdpgfx.h>
+#include <freerdp/channels/cliprdr.h>
+#include <freerdp/channels/disp.h>
+#include <freerdp/channels/rdpgfx.h>
+#include <freerdp/codec/color.h>
+#include <freerdp/event.h>
 #include <freerdp/gdi/gdi.h>
+#include <freerdp/gdi/gfx.h>
+#include <freerdp/graphics.h>
 #include <freerdp/input.h>
+#include <winpr/string.h>
 #include <winpr/synch.h>
+#include <winpr/user.h>
 
-// Клиентский API FreeRDP 3 требует, чтобы контекст начинался с rdpClientContext
-// (внутри него первым полем идёт rdpContext). Иначе FreeRDP пишет за пределы структуры.
+// The FreeRDP 3 client API requires the context to start with rdpClientContext
+// (which itself starts with rdpContext); otherwise FreeRDP writes past the struct.
 typedef struct {
   rdpClientContext common;
 } orkContext;
 
-// ---- вывод в stdout (двоичный, с префиксом длины) ----
+// ---- options ----
+
+typedef struct {
+  char gfx[16]; // auto | noh264 | classic
+  int font, comp, themes, wallpaper, menuanim, fulldrag; // 1 = on, 0 = off
+} Options;
+
+static Options g_opt = {"auto", 1, 1, 1, 1, 1, 1};
+
+static void parse_options(const char* s) {
+  if (!s) return;
+  char buf[512];
+  snprintf(buf, sizeof(buf), "%s", s);
+  for (char* tok = strtok(buf, ";"); tok; tok = strtok(NULL, ";")) {
+    char* eq = strchr(tok, '=');
+    if (!eq) continue;
+    *eq = 0;
+    const char* k = tok;
+    const char* v = eq + 1;
+    int on = (v[0] == '1');
+    if (!strcmp(k, "gfx")) snprintf(g_opt.gfx, sizeof(g_opt.gfx), "%s", v);
+    else if (!strcmp(k, "font")) g_opt.font = on;
+    else if (!strcmp(k, "comp")) g_opt.comp = on;
+    else if (!strcmp(k, "themes")) g_opt.themes = on;
+    else if (!strcmp(k, "wallpaper")) g_opt.wallpaper = on;
+    else if (!strcmp(k, "menuanim")) g_opt.menuanim = on;
+    else if (!strcmp(k, "fulldrag")) g_opt.fulldrag = on;
+  }
+}
+
+// ---- output to the parent (binary, length-prefixed) ----
+
+// The protocol goes to a dedicated fd (a copy of the original stdout). stdout itself is
+// redirected to stderr so that library output (printf, FreeRDP logging) cannot corrupt it.
+static int g_proto_fd = STDOUT_FILENO;
+// FreeRDP calls back from several threads (channels, graphics pipeline): serialize writes.
+static pthread_mutex_t g_out_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static void put_be16(uint8_t* p, uint16_t v) {
   p[0] = (uint8_t)(v >> 8);
   p[1] = (uint8_t)v;
 }
 
-// Протокол идёт в отдельный дескриптор (копия исходного stdout). Сам stdout перенаправлен
-// в stderr, чтобы любой вывод библиотек (printf, журнал FreeRDP) не портил двоичный поток.
-static int g_proto_fd = STDOUT_FILENO;
+static void put_be32(uint8_t* p, uint32_t v) {
+  p[0] = (uint8_t)(v >> 24);
+  p[1] = (uint8_t)(v >> 16);
+  p[2] = (uint8_t)(v >> 8);
+  p[3] = (uint8_t)v;
+}
 
 static int write_all(const void* buf, size_t len) {
   const uint8_t* p = (const uint8_t*)buf;
@@ -70,12 +133,10 @@ static int write_all(const void* buf, size_t len) {
 static void send_msg(uint8_t type, const void* payload, uint32_t len) {
   uint8_t hdr[5];
   hdr[0] = type;
-  hdr[1] = (uint8_t)(len >> 24);
-  hdr[2] = (uint8_t)(len >> 16);
-  hdr[3] = (uint8_t)(len >> 8);
-  hdr[4] = (uint8_t)len;
-  if (write_all(hdr, 5) != 0) return;
-  if (len) write_all(payload, len);
+  put_be32(hdr + 1, len);
+  pthread_mutex_lock(&g_out_lock);
+  if (write_all(hdr, 5) == 0 && len) write_all(payload, len);
+  pthread_mutex_unlock(&g_out_lock);
 }
 
 static void send_log(const char* s) { send_msg(9, s, (uint32_t)strlen(s)); }
@@ -87,13 +148,13 @@ static void send_size(uint16_t w, uint16_t h) {
   send_msg(1, p, 4);
 }
 
-// Плитка картинки: заголовок + пиксели BGRA, построчно из framebuffer.
+// One tile: header + BGRA pixels copied row by row from the framebuffer.
 static void send_tile(rdpGdi* gdi, int x, int y, int w, int h) {
   if (w <= 0 || h <= 0) return;
   if (x < 0) { w += x; x = 0; }
   if (y < 0) { h += y; y = 0; }
-  if (x + w > gdi->width) w = gdi->width - x;
-  if (y + h > gdi->height) h = gdi->height - y;
+  if (x + w > (int)gdi->width) w = (int)gdi->width - x;
+  if (y + h > (int)gdi->height) h = (int)gdi->height - y;
   if (w <= 0 || h <= 0) return;
 
   uint32_t bytes = (uint32_t)w * (uint32_t)h * 4u;
@@ -115,7 +176,49 @@ static void send_tile(rdpGdi* gdi, int x, int y, int w, int h) {
   free(buf);
 }
 
-// ---- коллбэки FreeRDP ----
+// ---- Connection info ----
+
+static int g_gfx_active = 0;
+static int g_retried_autodetect = 0;
+
+static void send_info(rdpContext* context) {
+  rdpSettings* s = context->settings;
+  char buf[1024];
+  snprintf(buf, sizeof(buf),
+           "desktop=%ux%u\n"
+           "colorDepth=%u\n"
+           "connectionType=%u\n"
+           "retriedWithAutodetect=%d\n"
+           "networkAutoDetect=%d\n"
+           "graphicsMode=%s\n"
+           "graphicsPipeline=%s\n"
+           "h264Offered=%d\n"
+           "remoteFx=%d\n"
+           "performanceFlags=0x%08x\n"
+           "fontSmoothing=%d\n"
+           "desktopComposition=%d\n"
+           "visualStyles=%d\n"
+           "wallpaper=%d\n"
+           "menuAnimations=%d\n"
+           "fullWindowDrag=%d\n",
+           freerdp_settings_get_uint32(s, FreeRDP_DesktopWidth),
+           freerdp_settings_get_uint32(s, FreeRDP_DesktopHeight),
+           freerdp_settings_get_uint32(s, FreeRDP_ColorDepth),
+           freerdp_settings_get_uint32(s, FreeRDP_ConnectionType), g_retried_autodetect,
+           freerdp_settings_get_bool(s, FreeRDP_NetworkAutoDetect), g_opt.gfx,
+           g_gfx_active ? "active" : (freerdp_settings_get_bool(s, FreeRDP_SupportGraphicsPipeline) ? "offered" : "off"),
+           freerdp_settings_get_bool(s, FreeRDP_GfxH264), freerdp_settings_get_bool(s, FreeRDP_RemoteFxCodec),
+           freerdp_settings_get_uint32(s, FreeRDP_PerformanceFlags),
+           freerdp_settings_get_bool(s, FreeRDP_AllowFontSmoothing),
+           freerdp_settings_get_bool(s, FreeRDP_AllowDesktopComposition),
+           !freerdp_settings_get_bool(s, FreeRDP_DisableThemes),
+           !freerdp_settings_get_bool(s, FreeRDP_DisableWallpaper),
+           !freerdp_settings_get_bool(s, FreeRDP_DisableMenuAnims),
+           !freerdp_settings_get_bool(s, FreeRDP_DisableFullWindowDrag));
+  send_msg(3, buf, (uint32_t)strlen(buf));
+}
+
+// ---- paint callbacks ----
 
 static BOOL ork_begin_paint(rdpContext* context) {
   rdpGdi* gdi = context->gdi;
@@ -128,7 +231,6 @@ static BOOL ork_end_paint(rdpContext* context) {
   rdpGdi* gdi = context->gdi;
   HGDI_WND hwnd = gdi->primary->hdc->hwnd;
   int n = hwnd->ninvalid;
-  if (n <= 0) return TRUE;
   for (int i = 0; i < n; i++) {
     HGDI_RGN r = &hwnd->cinvalid[i];
     send_tile(gdi, r->x, r->y, r->w, r->h);
@@ -142,11 +244,314 @@ static BOOL ork_desktop_resize(rdpContext* context) {
   rdpGdi* gdi = context->gdi;
   UINT32 w = freerdp_settings_get_uint32(context->settings, FreeRDP_DesktopWidth);
   UINT32 h = freerdp_settings_get_uint32(context->settings, FreeRDP_DesktopHeight);
-  gdi_resize(gdi, w, h);
+  if (!gdi_resize(gdi, w, h)) return FALSE;
   send_size((uint16_t)w, (uint16_t)h);
   send_tile(gdi, 0, 0, (int)w, (int)h);
+  send_info(context);
   return TRUE;
 }
+
+// ---- remote cursor ----
+
+typedef struct {
+  rdpPointer pointer;
+  UINT32 id;
+} orkPointer;
+
+static UINT32 g_next_pointer_id = 1;
+
+static BOOL ork_pointer_new(rdpContext* context, rdpPointer* pointer) {
+  orkPointer* p = (orkPointer*)pointer;
+  p->id = g_next_pointer_id++;
+  UINT32 w = pointer->width, h = pointer->height;
+  if (w == 0 || h == 0 || w > 512 || h > 512) return TRUE;
+
+  uint32_t bytes = w * h * 4;
+  uint8_t* buf = (uint8_t*)calloc(1, 16 + bytes);
+  if (!buf) return FALSE;
+  put_be32(buf, p->id);
+  put_be16(buf + 4, (uint16_t)w);
+  put_be16(buf + 6, (uint16_t)h);
+  put_be16(buf + 8, (uint16_t)pointer->xPos);
+  put_be16(buf + 10, (uint16_t)pointer->yPos);
+  if (!freerdp_image_copy_from_pointer_data(buf + 12, PIXEL_FORMAT_BGRA32, w * 4, 0, 0, w, h, pointer->xorMaskData,
+                                            pointer->lengthXorMask, pointer->andMaskData, pointer->lengthAndMask,
+                                            pointer->xorBpp, &context->gdi->palette)) {
+    free(buf);
+    return TRUE; // keep the session alive; the local cursor stays
+  }
+  send_msg(5, buf, 12 + bytes);
+  free(buf);
+  return TRUE;
+}
+
+static void ork_pointer_free(rdpContext* context, rdpPointer* pointer) {
+  (void)context;
+  (void)pointer;
+}
+
+static BOOL ork_pointer_set(rdpContext* context, rdpPointer* pointer) {
+  (void)context;
+  uint8_t b[4];
+  put_be32(b, ((orkPointer*)pointer)->id);
+  send_msg(6, b, 4);
+  return TRUE;
+}
+
+static BOOL ork_pointer_set_null(rdpContext* context) {
+  (void)context;
+  send_msg(7, NULL, 0);
+  return TRUE;
+}
+
+static BOOL ork_pointer_set_default(rdpContext* context) {
+  (void)context;
+  send_msg(8, NULL, 0);
+  return TRUE;
+}
+
+static BOOL ork_pointer_set_position(rdpContext* context, UINT32 x, UINT32 y) {
+  (void)context;
+  (void)x;
+  (void)y;
+  return TRUE;
+}
+
+static void register_pointer(rdpContext* context) {
+  rdpPointer pointer;
+  memset(&pointer, 0, sizeof(pointer));
+  pointer.size = sizeof(orkPointer);
+  pointer.New = ork_pointer_new;
+  pointer.Free = ork_pointer_free;
+  pointer.Set = ork_pointer_set;
+  pointer.SetNull = ork_pointer_set_null;
+  pointer.SetDefault = ork_pointer_set_default;
+  pointer.SetPosition = ork_pointer_set_position;
+  graphics_register_pointer(context->graphics, &pointer);
+}
+
+// ---- clipboard (text, both directions) ----
+
+static CliprdrClientContext* g_clip = NULL;
+static pthread_mutex_t g_clip_lock = PTHREAD_MUTEX_INITIALIZER;
+static char* g_local_text = NULL; // last text copied on the Mac (owned by g_clip_lock)
+static int g_clip_ready = 0;
+
+static UINT clip_send_format_list(CliprdrClientContext* clip) {
+  CLIPRDR_FORMAT fmt = {.formatId = CF_UNICODETEXT, .formatName = NULL};
+  CLIPRDR_FORMAT_LIST list;
+  memset(&list, 0, sizeof(list));
+  list.common.msgType = CB_FORMAT_LIST;
+  pthread_mutex_lock(&g_clip_lock);
+  int have = g_local_text != NULL;
+  pthread_mutex_unlock(&g_clip_lock);
+  list.numFormats = have ? 1 : 0;
+  list.formats = have ? &fmt : NULL;
+  return clip->ClientFormatList(clip, &list);
+}
+
+static UINT clip_monitor_ready(CliprdrClientContext* clip, const CLIPRDR_MONITOR_READY* mr) {
+  (void)mr;
+  CLIPRDR_GENERAL_CAPABILITY_SET general;
+  memset(&general, 0, sizeof(general));
+  general.capabilitySetType = CB_CAPSTYPE_GENERAL;
+  general.capabilitySetLength = CB_CAPSTYPE_GENERAL_LEN;
+  general.version = CB_CAPS_VERSION_2;
+  general.generalFlags = CB_USE_LONG_FORMAT_NAMES;
+  CLIPRDR_CAPABILITIES caps;
+  memset(&caps, 0, sizeof(caps));
+  caps.common.msgType = CB_CLIP_CAPS;
+  caps.cCapabilitiesSets = 1;
+  caps.capabilitySets = (CLIPRDR_CAPABILITY_SET*)&general;
+  UINT rc = clip->ClientCapabilities(clip, &caps);
+  if (rc != CHANNEL_RC_OK) return rc;
+  g_clip_ready = 1;
+  return clip_send_format_list(clip);
+}
+
+static UINT clip_server_caps(CliprdrClientContext* clip, const CLIPRDR_CAPABILITIES* caps) {
+  (void)clip;
+  (void)caps;
+  return CHANNEL_RC_OK;
+}
+
+static UINT clip_server_format_list(CliprdrClientContext* clip, const CLIPRDR_FORMAT_LIST* list) {
+  CLIPRDR_FORMAT_LIST_RESPONSE resp;
+  memset(&resp, 0, sizeof(resp));
+  resp.common.msgType = CB_FORMAT_LIST_RESPONSE;
+  resp.common.msgFlags = CB_RESPONSE_OK;
+  UINT rc = clip->ClientFormatListResponse(clip, &resp);
+  if (rc != CHANNEL_RC_OK) return rc;
+  for (UINT32 i = 0; i < list->numFormats; i++) {
+    if (list->formats[i].formatId == CF_UNICODETEXT) {
+      CLIPRDR_FORMAT_DATA_REQUEST req;
+      memset(&req, 0, sizeof(req));
+      req.common.msgType = CB_FORMAT_DATA_REQUEST;
+      req.requestedFormatId = CF_UNICODETEXT;
+      return clip->ClientFormatDataRequest(clip, &req);
+    }
+  }
+  return CHANNEL_RC_OK;
+}
+
+static UINT clip_server_format_list_response(CliprdrClientContext* clip, const CLIPRDR_FORMAT_LIST_RESPONSE* r) {
+  (void)clip;
+  (void)r;
+  return CHANNEL_RC_OK;
+}
+
+// The server pastes: answer with the Mac text in UTF-16LE.
+static UINT clip_server_data_request(CliprdrClientContext* clip, const CLIPRDR_FORMAT_DATA_REQUEST* req) {
+  CLIPRDR_FORMAT_DATA_RESPONSE resp;
+  memset(&resp, 0, sizeof(resp));
+  resp.common.msgType = CB_FORMAT_DATA_RESPONSE;
+  WCHAR* wide = NULL;
+  size_t wlen = 0;
+  if (req->requestedFormatId == CF_UNICODETEXT) {
+    pthread_mutex_lock(&g_clip_lock);
+    if (g_local_text) wide = ConvertUtf8ToWCharAlloc(g_local_text, &wlen);
+    pthread_mutex_unlock(&g_clip_lock);
+  }
+  if (wide) {
+    resp.common.msgFlags = CB_RESPONSE_OK;
+    resp.common.dataLen = (UINT32)((wlen + 1) * sizeof(WCHAR));
+    resp.requestedFormatData = (const BYTE*)wide;
+  } else {
+    resp.common.msgFlags = CB_RESPONSE_FAIL;
+  }
+  UINT rc = clip->ClientFormatDataResponse(clip, &resp);
+  free(wide);
+  return rc;
+}
+
+// The server copied: forward the text to the Mac.
+static UINT clip_server_data_response(CliprdrClientContext* clip, const CLIPRDR_FORMAT_DATA_RESPONSE* resp) {
+  (void)clip;
+  if (resp->common.msgFlags != CB_RESPONSE_OK || !resp->requestedFormatData || resp->common.dataLen < 2)
+    return CHANNEL_RC_OK;
+  size_t outlen = 0;
+  char* utf8 = ConvertWCharNToUtf8Alloc((const WCHAR*)resp->requestedFormatData, resp->common.dataLen / sizeof(WCHAR),
+                                        &outlen);
+  if (utf8) {
+    send_msg(4, utf8, (uint32_t)strlen(utf8));
+    free(utf8);
+  }
+  return CHANNEL_RC_OK;
+}
+
+static void clip_init(CliprdrClientContext* clip) {
+  g_clip = clip;
+  clip->MonitorReady = clip_monitor_ready;
+  clip->ServerCapabilities = clip_server_caps;
+  clip->ServerFormatList = clip_server_format_list;
+  clip->ServerFormatListResponse = clip_server_format_list_response;
+  clip->ServerFormatDataRequest = clip_server_data_request;
+  clip->ServerFormatDataResponse = clip_server_data_response;
+}
+
+static void clip_set_local_text(const char* text, size_t len) {
+  pthread_mutex_lock(&g_clip_lock);
+  free(g_local_text);
+  g_local_text = (char*)malloc(len + 1);
+  if (g_local_text) {
+    memcpy(g_local_text, text, len);
+    g_local_text[len] = 0;
+  }
+  pthread_mutex_unlock(&g_clip_lock);
+  if (g_clip && g_clip_ready) clip_send_format_list(g_clip);
+}
+
+// ---- dynamic resize (Display Control channel) ----
+
+static DispClientContext* g_disp = NULL;
+static int g_disp_ready = 0;
+static pthread_mutex_t g_disp_lock = PTHREAD_MUTEX_INITIALIZER;
+static UINT32 g_want_w = 0, g_want_h = 0;
+static rdpContext* g_context = NULL;
+
+static void disp_apply_locked(void) {
+  if (!g_disp || !g_disp_ready || !g_want_w || !g_want_h || !g_context) return;
+  UINT32 cw = freerdp_settings_get_uint32(g_context->settings, FreeRDP_DesktopWidth);
+  UINT32 ch = freerdp_settings_get_uint32(g_context->settings, FreeRDP_DesktopHeight);
+  UINT32 w = g_want_w & ~1u; // width must be even
+  UINT32 h = g_want_h;
+  if (w < 200) w = 200;
+  if (h < 200) h = 200;
+  if (w > 8192) w = 8192;
+  if (h > 8192) h = 8192;
+  if ((cw > w ? cw - w : w - cw) <= 2 && (ch > h ? ch - h : h - ch) <= 2) return;
+
+  DISPLAY_CONTROL_MONITOR_LAYOUT layout;
+  memset(&layout, 0, sizeof(layout));
+  layout.Flags = DISPLAY_CONTROL_MONITOR_PRIMARY;
+  layout.Width = w;
+  layout.Height = h;
+  layout.Orientation = ORIENTATION_LANDSCAPE;
+  layout.DesktopScaleFactor = 100;
+  layout.DeviceScaleFactor = 100;
+  if (g_disp->SendMonitorLayout(g_disp, 1, &layout) != CHANNEL_RC_OK) send_log("info: resize request rejected");
+}
+
+static UINT disp_caps(DispClientContext* disp, UINT32 maxMonitors, UINT32 a, UINT32 b) {
+  (void)disp;
+  (void)maxMonitors;
+  (void)a;
+  (void)b;
+  pthread_mutex_lock(&g_disp_lock);
+  g_disp_ready = 1;
+  disp_apply_locked();
+  pthread_mutex_unlock(&g_disp_lock);
+  return CHANNEL_RC_OK;
+}
+
+static void request_resize(UINT32 w, UINT32 h) {
+  pthread_mutex_lock(&g_disp_lock);
+  g_want_w = w;
+  g_want_h = h;
+  disp_apply_locked();
+  pthread_mutex_unlock(&g_disp_lock);
+}
+
+// ---- channel events ----
+
+static void on_channel_connected(void* ctx, const ChannelConnectedEventArgs* e) {
+  rdpContext* context = (rdpContext*)ctx;
+  if (strcmp(e->name, RDPGFX_DVC_CHANNEL_NAME) == 0) {
+    gdi_graphics_pipeline_init(context->gdi, (RdpgfxClientContext*)e->pInterface);
+    g_gfx_active = 1;
+    send_info(context);
+  } else if (strcmp(e->name, CLIPRDR_SVC_CHANNEL_NAME) == 0) {
+    clip_init((CliprdrClientContext*)e->pInterface);
+  } else if (strcmp(e->name, DISP_DVC_CHANNEL_NAME) == 0) {
+    DispClientContext* disp = (DispClientContext*)e->pInterface;
+    pthread_mutex_lock(&g_disp_lock);
+    g_disp = disp;
+    disp->DisplayControlCaps = disp_caps;
+    pthread_mutex_unlock(&g_disp_lock);
+  } else {
+    freerdp_client_OnChannelConnectedEventHandler(ctx, e);
+  }
+}
+
+static void on_channel_disconnected(void* ctx, const ChannelDisconnectedEventArgs* e) {
+  rdpContext* context = (rdpContext*)ctx;
+  if (strcmp(e->name, RDPGFX_DVC_CHANNEL_NAME) == 0) {
+    gdi_graphics_pipeline_uninit(context->gdi, (RdpgfxClientContext*)e->pInterface);
+    g_gfx_active = 0;
+  } else if (strcmp(e->name, CLIPRDR_SVC_CHANNEL_NAME) == 0) {
+    g_clip = NULL;
+    g_clip_ready = 0;
+  } else if (strcmp(e->name, DISP_DVC_CHANNEL_NAME) == 0) {
+    pthread_mutex_lock(&g_disp_lock);
+    g_disp = NULL;
+    g_disp_ready = 0;
+    pthread_mutex_unlock(&g_disp_lock);
+  } else {
+    freerdp_client_OnChannelDisconnectedEventHandler(ctx, e);
+  }
+}
+
+// ---- connection callbacks ----
 
 static BOOL ork_post_connect(freerdp* instance) {
   if (!gdi_init(instance, PIXEL_FORMAT_BGRA32)) return FALSE;
@@ -157,29 +562,63 @@ static BOOL ork_post_connect(freerdp* instance) {
   update->BeginPaint = ork_begin_paint;
   update->EndPaint = ork_end_paint;
   update->DesktopResize = ork_desktop_resize;
+  register_pointer(context);
 
   send_size((uint16_t)gdi->width, (uint16_t)gdi->height);
-  send_tile(gdi, 0, 0, gdi->width, gdi->height);
+  send_tile(gdi, 0, 0, (int)gdi->width, (int)gdi->height);
+  send_info(context);
   send_log("connected");
   return TRUE;
 }
 
 static BOOL ork_pre_connect(freerdp* instance) {
-  rdpSettings* s = instance->context->settings;
+  rdpContext* context = instance->context;
+  rdpSettings* s = context->settings;
   freerdp_settings_set_bool(s, FreeRDP_SoftwareGdi, TRUE);
   freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 32);
-  // Шаг 1: без GFX-конвейера (H.264/RemoteFX) — простой путь через GDI. Режимы графики — позже.
-  freerdp_settings_set_bool(s, FreeRDP_SupportGraphicsPipeline, FALSE);
-  freerdp_settings_set_bool(s, FreeRDP_RemoteFxCodec, FALSE);
+
+  // Channels: clipboard, resize on the fly; no audio/device redirection.
+  freerdp_settings_set_bool(s, FreeRDP_RedirectClipboard, TRUE);
+  freerdp_settings_set_bool(s, FreeRDP_SupportDisplayControl, TRUE);
+  freerdp_settings_set_bool(s, FreeRDP_DynamicResolutionUpdate, TRUE);
+  freerdp_settings_set_bool(s, FreeRDP_AudioPlayback, FALSE);
+  freerdp_settings_set_bool(s, FreeRDP_AudioCapture, FALSE);
+  freerdp_settings_set_bool(s, FreeRDP_DeviceRedirection, FALSE);
+
+  // Graphics mode.
+  if (!strcmp(g_opt.gfx, "classic")) {
+    freerdp_settings_set_bool(s, FreeRDP_SupportGraphicsPipeline, FALSE);
+    freerdp_settings_set_bool(s, FreeRDP_RemoteFxCodec, FALSE);
+  } else {
+    BOOL h264 = strcmp(g_opt.gfx, "noh264") != 0;
+    freerdp_settings_set_bool(s, FreeRDP_SupportGraphicsPipeline, TRUE);
+    freerdp_settings_set_bool(s, FreeRDP_GfxH264, h264);
+    freerdp_settings_set_bool(s, FreeRDP_GfxAVC444, h264);
+    freerdp_settings_set_bool(s, FreeRDP_GfxAVC444v2, h264);
+    freerdp_settings_set_bool(s, FreeRDP_GfxProgressive, TRUE);
+    freerdp_settings_set_bool(s, FreeRDP_RemoteFxCodec, TRUE);
+  }
+
+  // Performance flags (explicit values; Windows ignores them unless the connection type is LAN).
+  freerdp_settings_set_bool(s, FreeRDP_AllowFontSmoothing, g_opt.font);
+  freerdp_settings_set_bool(s, FreeRDP_AllowDesktopComposition, g_opt.comp);
+  freerdp_settings_set_bool(s, FreeRDP_DisableThemes, !g_opt.themes);
+  freerdp_settings_set_bool(s, FreeRDP_DisableWallpaper, !g_opt.wallpaper);
+  freerdp_settings_set_bool(s, FreeRDP_DisableMenuAnims, !g_opt.menuanim);
+  freerdp_settings_set_bool(s, FreeRDP_DisableFullWindowDrag, !g_opt.fulldrag);
+  freerdp_performance_flags_make(s);
+
+  if (PubSub_SubscribeChannelConnected(context->pubSub, on_channel_connected) < 0) return FALSE;
+  if (PubSub_SubscribeChannelDisconnected(context->pubSub, on_channel_disconnected) < 0) return FALSE;
   return TRUE;
 }
 
-// Для шага 1 принимаем сертификат сервера. Проверку сертификата добавим позже.
+// Step 1: accept the server certificate. Proper certificate checks come later.
 static DWORD ork_verify_cert(freerdp* instance, const char* host, UINT16 port, const char* common_name,
                              const char* subject, const char* issuer, const char* fingerprint, DWORD flags) {
   (void)instance; (void)host; (void)port; (void)common_name;
   (void)subject; (void)issuer; (void)fingerprint; (void)flags;
-  return 1; // принять на эту сессию
+  return 1; // accept for this session
 }
 
 static DWORD ork_verify_changed_cert(freerdp* instance, const char* host, UINT16 port, const char* common_name,
@@ -190,46 +629,74 @@ static DWORD ork_verify_changed_cert(freerdp* instance, const char* host, UINT16
   return 1;
 }
 
-// ---- разбор ввода из stdin ----
+static BOOL client_new(freerdp* instance, rdpContext* context) {
+  (void)context;
+  instance->PreConnect = ork_pre_connect;
+  instance->PostConnect = ork_post_connect;
+  instance->LoadChannels = freerdp_client_load_channels;
+  instance->VerifyCertificateEx = ork_verify_cert;
+  instance->VerifyChangedCertificateEx = ork_verify_changed_cert;
+  return TRUE;
+}
+
+static void client_free(freerdp* instance, rdpContext* context) {
+  (void)instance;
+  (void)context;
+}
+
+// ---- input from the parent ----
 
 static uint16_t rd_be16(const uint8_t* p) { return (uint16_t)((p[0] << 8) | p[1]); }
 
 typedef struct {
-  uint8_t buf[65536];
+  uint8_t buf[1 << 20]; // clipboard text can be large
   size_t have;
 } InBuf;
 
-// Обработать все полные сообщения, накопленные в in. Возвращает FALSE, если сигнал на выход.
-static BOOL process_input(rdpContext* context, InBuf* in) {
+// Mouse wheel: rotation is a 9-bit two's complement value in the low bits of the flags
+// (bit 8 = PTR_FLAGS_WHEEL_NEGATIVE). Encoding the magnitude instead (as some clients do)
+// makes downward steps ~13% larger than upward ones.
+static void send_wheel(rdpInput* input, int delta, int horizontal) {
+  UINT16 base = horizontal ? PTR_FLAGS_HWHEEL : PTR_FLAGS_WHEEL;
+  while (delta != 0) {
+    int step = delta > 120 ? 120 : (delta < -120 ? -120 : delta);
+    freerdp_input_send_mouse_event(input, (UINT16)(base | ((UINT16)step & 0x1FF)), 0, 0);
+    delta -= step;
+  }
+}
+
+static void process_input(rdpContext* context, InBuf* in) {
   size_t off = 0;
   while (in->have - off >= 5) {
     const uint8_t* m = in->buf + off;
     uint8_t type = m[0];
     uint32_t len = ((uint32_t)m[1] << 24) | ((uint32_t)m[2] << 16) | ((uint32_t)m[3] << 8) | m[4];
-    if (in->have - off - 5 < len) break; // ждём остаток
+    if (len > sizeof(in->buf) - 5) { // malformed: drop everything
+      in->have = 0;
+      return;
+    }
+    if (in->have - off - 5 < len) break; // wait for the rest
     const uint8_t* p = m + 5;
     rdpInput* input = context->input;
     switch (type) {
-      case 1: // MOUSE
+      case 1:
         if (len >= 6) freerdp_input_send_mouse_event(input, rd_be16(p), rd_be16(p + 2), rd_be16(p + 4));
         break;
-      case 2: // KEY
+      case 2:
         if (len >= 4) freerdp_input_send_keyboard_event(input, rd_be16(p), rd_be16(p + 2));
         break;
-      case 4: // UNICODE
+      case 3:
+        if (len >= 4) request_resize(rd_be16(p), rd_be16(p + 2));
+        break;
+      case 4:
         if (len >= 4) freerdp_input_send_unicode_keyboard_event(input, rd_be16(p), rd_be16(p + 2));
         break;
-      case 5: { // WHEEL
-        if (len >= 2) {
-          int16_t delta = (int16_t)rd_be16(p);
-          UINT16 flags = PTR_FLAGS_WHEEL;
-          if (delta < 0) { flags |= PTR_FLAGS_WHEEL_NEGATIVE; }
-          UINT16 mag = (UINT16)(delta < 0 ? -delta : delta);
-          if (mag > 0xFF) mag = 0xFF;
-          freerdp_input_send_mouse_event(input, flags | mag, 0, 0);
-        }
+      case 5:
+        if (len >= 3) send_wheel(input, (int16_t)rd_be16(p), p[2]);
         break;
-      }
+      case 6:
+        clip_set_local_text((const char*)p, len);
+        break;
       default:
         break;
     }
@@ -239,13 +706,12 @@ static BOOL process_input(rdpContext* context, InBuf* in) {
     memmove(in->buf, in->buf + off, in->have - off);
     in->have -= off;
   }
-  return TRUE;
 }
 
-// ---- OpenSSL: модуль legacy (MD4 для NTLM/NLA) ----
-// В OpenSSL 3+ MD4 живёт в отдельном модуле legacy. Модуль лежит рядом с helper в libs/ossl-modules;
-// указываем OpenSSL этот путь и подгружаем провайдер (с сохранением провайдера по умолчанию).
-// Функции берём через dlsym из уже загруженной libcrypto — без отдельной линковки и заголовков.
+// ---- OpenSSL: legacy provider (MD4 for NTLM/NLA) ----
+// In OpenSSL 3+ MD4 lives in the separate "legacy" module, shipped next to the helper in
+// libs/ossl-modules. Point OpenSSL at it and load the provider (keeping the default one).
+// The functions are resolved with dlsym from the already loaded libcrypto: no extra link flags.
 static void setup_openssl(const char* argv0) {
   char exe[PATH_MAX];
   if (realpath(argv0, exe)) {
@@ -259,7 +725,7 @@ static void setup_openssl(const char* argv0) {
     fprintf(stderr, "orkestro: OpenSSL legacy provider not loaded (MD4/NTLM may fail)\n");
 }
 
-// Самопроверка для сборки: helper со своими библиотеками должен уметь MD4.
+// Build self-test: with the bundled libraries the helper must be able to use MD4.
 static int selftest(const char* argv0) {
   setup_openssl(argv0);
   typedef void* (*fetch_fn)(void*, const char*, const char*);
@@ -276,17 +742,70 @@ static int selftest(const char* argv0) {
   return 0;
 }
 
-static BOOL client_new(freerdp* instance, rdpContext* context) {
-  (void)context;
-  instance->PreConnect = ork_pre_connect;
-  instance->PostConnect = ork_post_connect;
-  instance->VerifyCertificateEx = ork_verify_cert;
-  instance->VerifyChangedCertificateEx = ork_verify_changed_cert;
-  return TRUE;
+// ---- connect ----
+
+static const char *g_host, *g_user, *g_domain, *g_pw;
+static int g_port, g_width, g_height;
+
+static rdpContext* make_context(UINT32 connectionType) {
+  RDP_CLIENT_ENTRY_POINTS cep;
+  memset(&cep, 0, sizeof(cep));
+  cep.Version = RDP_CLIENT_INTERFACE_VERSION;
+  cep.Size = sizeof(cep);
+  cep.ContextSize = sizeof(orkContext);
+  cep.ClientNew = client_new;
+  cep.ClientFree = client_free;
+
+  rdpContext* context = freerdp_client_context_new(&cep);
+  if (!context) return NULL;
+  rdpSettings* s = context->settings;
+  freerdp_settings_set_string(s, FreeRDP_ServerHostname, g_host);
+  freerdp_settings_set_uint32(s, FreeRDP_ServerPort, (UINT32)g_port);
+  freerdp_settings_set_string(s, FreeRDP_Username, g_user);
+  if (g_domain && g_domain[0]) freerdp_settings_set_string(s, FreeRDP_Domain, g_domain);
+  if (g_pw && g_pw[0]) freerdp_settings_set_string(s, FreeRDP_Password, g_pw);
+  freerdp_settings_set_uint32(s, FreeRDP_DesktopWidth, (UINT32)(g_width & ~1));
+  freerdp_settings_set_uint32(s, FreeRDP_DesktopHeight, (UINT32)g_height);
+  // LAN: otherwise Windows ignores the performance flags. Bandwidth auto-detect stays on
+  // (Windows Server 2012 breaks without it).
+  freerdp_settings_set_uint32(s, FreeRDP_ConnectionType, connectionType);
+  freerdp_settings_set_bool(s, FreeRDP_NetworkAutoDetect, TRUE);
+  return context;
 }
 
-static void client_free(freerdp* instance, rdpContext* context) {
-  (void)instance; (void)context;
+static void send_error(rdpContext* context) {
+  UINT32 code = freerdp_get_last_error(context);
+  char msg[512];
+  snprintf(msg, sizeof(msg), "error: %s (%s, 0x%08x)", freerdp_get_last_error_string(code),
+           freerdp_get_last_error_name(code), code);
+  send_log(msg);
+}
+
+// Retry once with connection type auto-detect if the server rejected the connection during
+// setup — but not for network, name resolution or credential errors.
+static int retryable(UINT32 code) {
+  if (code == FREERDP_ERROR_AUTHENTICATION_FAILED) return 0;
+  if ((code & 0xFFFF0000u) == 0x00020000u) {
+    switch (code & 0xFFFFu) {
+      case ERRCONNECT_DNS_NAME_NOT_FOUND:
+      case ERRCONNECT_CONNECT_FAILED:
+      case ERRCONNECT_AUTHENTICATION_FAILED:
+      case ERRCONNECT_CONNECT_CANCELLED:
+      case ERRCONNECT_PASSWORD_EXPIRED:
+      case ERRCONNECT_ACCOUNT_DISABLED:
+      case ERRCONNECT_PASSWORD_MUST_CHANGE:
+      case ERRCONNECT_LOGON_FAILURE:
+      case ERRCONNECT_WRONG_PASSWORD:
+      case ERRCONNECT_ACCOUNT_RESTRICTION:
+      case ERRCONNECT_ACCOUNT_LOCKED_OUT:
+      case ERRCONNECT_LOGON_TYPE_NOT_GRANTED:
+      case ERRCONNECT_NO_OR_MISSING_CREDENTIALS:
+        return 0;
+      default:
+        return 1;
+    }
+  }
+  return 1;
 }
 
 int main(int argc, char** argv) {
@@ -301,52 +820,49 @@ int main(int argc, char** argv) {
     send_log("usage: helper host port user domain width height");
     return 2;
   }
-  const char* host = argv[1];
-  int port = atoi(argv[2]);
-  const char* user = argv[3];
-  const char* domain = argv[4];
-  int width = atoi(argv[5]);
-  int height = atoi(argv[6]);
-  const char* pw = getenv("ORK_RDP_PW");
+  g_host = argv[1];
+  g_port = atoi(argv[2]);
+  g_user = argv[3];
+  g_domain = argv[4];
+  g_width = atoi(argv[5]);
+  g_height = atoi(argv[6]);
+  g_pw = getenv("ORK_RDP_PW");
+  parse_options(getenv("ORK_RDP_OPTS"));
 
-  RDP_CLIENT_ENTRY_POINTS cep;
-  memset(&cep, 0, sizeof(cep));
-  cep.Version = RDP_CLIENT_INTERFACE_VERSION;
-  cep.Size = sizeof(cep);
-  cep.ContextSize = sizeof(orkContext);
-  cep.ClientNew = client_new;
-  cep.ClientFree = client_free;
-
-  rdpContext* context = freerdp_client_context_new(&cep);
+  rdpContext* context = make_context(CONNECTION_TYPE_LAN);
   if (!context) {
-    send_log("context_new failed");
+    send_log("error: could not create the FreeRDP context");
     return 1;
   }
-
-  rdpSettings* s = context->settings;
-  freerdp_settings_set_string(s, FreeRDP_ServerHostname, host);
-  freerdp_settings_set_uint32(s, FreeRDP_ServerPort, (UINT32)port);
-  freerdp_settings_set_string(s, FreeRDP_Username, user);
-  if (domain && domain[0]) freerdp_settings_set_string(s, FreeRDP_Domain, domain);
-  if (pw && pw[0]) freerdp_settings_set_string(s, FreeRDP_Password, pw);
-  freerdp_settings_set_uint32(s, FreeRDP_DesktopWidth, (UINT32)width);
-  freerdp_settings_set_uint32(s, FreeRDP_DesktopHeight, (UINT32)height);
-
-  freerdp* instance = context->instance;
-  if (!freerdp_connect(instance)) {
+  g_context = context;
+  if (!freerdp_connect(context->instance)) {
     UINT32 code = freerdp_get_last_error(context);
-    char msg[512];
-    snprintf(msg, sizeof(msg), "error: %s (%s, 0x%08x)", freerdp_get_last_error_string(code),
-             freerdp_get_last_error_name(code), code);
-    send_log(msg);
+    if (!retryable(code)) {
+      send_error(context);
+      freerdp_client_context_free(context);
+      return 1;
+    }
+    fprintf(stderr, "orkestro: connect failed (0x%08x), retrying with connection type auto-detect\n", code);
+    g_context = NULL;
     freerdp_client_context_free(context);
-    return 1;
+    g_retried_autodetect = 1;
+    context = make_context(CONNECTION_TYPE_AUTODETECT);
+    if (!context) {
+      send_log("error: could not create the FreeRDP context");
+      return 1;
+    }
+    g_context = context;
+    if (!freerdp_connect(context->instance)) {
+      send_error(context);
+      freerdp_client_context_free(context);
+      return 1;
+    }
   }
 
-  // stdin — неблокирующий; опрашиваем вместе с событиями FreeRDP.
+  // stdin is non-blocking and polled together with the FreeRDP event handles.
   int flags = fcntl(STDIN_FILENO, F_GETFL, 0);
   fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK);
-  InBuf in;
+  static InBuf in;
   in.have = 0;
 
   BOOL running = TRUE;
@@ -357,28 +873,23 @@ int main(int argc, char** argv) {
     WaitForMultipleObjects(count, handles, FALSE, 8);
 
     if (!freerdp_check_event_handles(context)) {
-      UINT32 code = freerdp_get_last_error(context);
-      if (code == FREERDP_ERROR_SUCCESS) break;
-      char msg[512];
-      snprintf(msg, sizeof(msg), "error: %s (%s, 0x%08x)", freerdp_get_last_error_string(code),
-               freerdp_get_last_error_name(code), code);
-      send_log(msg);
+      if (freerdp_get_last_error(context) != FREERDP_ERROR_SUCCESS) send_error(context);
       break;
     }
     if (freerdp_shall_disconnect_context(context)) break;
 
-    // чтение ввода
     ssize_t n = read(STDIN_FILENO, in.buf + in.have, sizeof(in.buf) - in.have);
     if (n > 0) {
       in.have += (size_t)n;
       process_input(context, &in);
     } else if (n == 0) {
-      running = FALSE; // stdin закрыт — Orkestro закрыл сессию
+      running = FALSE; // stdin closed: Orkestro closed the session
     }
   }
 
-  freerdp_disconnect(instance);
-  gdi_free(instance);
+  freerdp_disconnect(context->instance);
+  gdi_free(context->instance);
+  g_context = NULL;
   freerdp_client_context_free(context);
   send_log("closed");
   return 0;
