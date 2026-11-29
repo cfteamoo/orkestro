@@ -5,8 +5,9 @@ import {
   SCHEMA_VERSION,
   type TreeNode,
   type Settings,
+  type ToolbarButton,
   DEFAULT_SETTINGS,
-  TOOLBAR_V2_BUTTONS,
+  TOOLBAR_ADDED,
   TOOLBAR_VERSION
 } from '@shared/model'
 import type { KdfParams } from './crypto'
@@ -78,8 +79,11 @@ export function migrate(obj: Record<string, unknown>): VaultFile {
   // Before 1.10 the row height was "density": regular = 28 px.
   if (savedSettings.listRowHeight === undefined && savedSettings.density === 'regular') settings.listRowHeight = 28
   // Toolbars saved before v2 don't know the new buttons: append them once.
-  if (savedSettings.toolbar && (savedSettings.toolbarVersion ?? 1) < TOOLBAR_VERSION) {
-    settings.toolbar = [...savedSettings.toolbar, ...TOOLBAR_V2_BUTTONS.filter((b) => !savedSettings.toolbar!.includes(b))]
+  const savedVersion = savedSettings.toolbarVersion ?? 1
+  if (savedSettings.toolbar && savedVersion < TOOLBAR_VERSION) {
+    const added: ToolbarButton[] = []
+    for (let v = savedVersion + 1; v <= TOOLBAR_VERSION; v++) added.push(...(TOOLBAR_ADDED[v] ?? []))
+    settings.toolbar = [...savedSettings.toolbar, ...added.filter((b) => !savedSettings.toolbar!.includes(b))]
     settings.toolbarVersion = TOOLBAR_VERSION
   }
 

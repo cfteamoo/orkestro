@@ -14,7 +14,7 @@ describe('settings migration', () => {
       nodes: [],
       settings: { toolbar: ['new-rdp', 'settings'] }
     })
-    expect(file.settings.toolbar).toEqual(['new-rdp', 'settings', 'properties', 'copy-user', 'copy-pass'])
+    expect(file.settings.toolbar).toEqual(['new-rdp', 'settings', 'properties', 'copy-user', 'copy-pass', 'collapse'])
     expect(file.settings.toolbarVersion).toBe(TOOLBAR_VERSION)
   })
 
@@ -27,7 +27,10 @@ describe('settings migration', () => {
       nodes: [],
       settings: { toolbar: ['new-rdp'], toolbarVersion: 2 }
     })
-    expect(file.settings.toolbar).toEqual(['new-rdp'])
+    // Only buttons added after v2 come in (Collapse All); removed ones stay removed.
+    expect(file.settings.toolbar).toEqual(['new-rdp', 'collapse'])
+    const v3 = migrate({ app: 'orkestro', schema: 1, kdf: null, sentinel, nodes: [], settings: { toolbar: ['new-rdp'], toolbarVersion: 3 } })
+    expect(v3.settings.toolbar).toEqual(['new-rdp'])
   })
 
   it('fills new settings with defaults', () => {

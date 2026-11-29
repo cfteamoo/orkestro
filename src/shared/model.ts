@@ -136,12 +136,16 @@ export type ToolbarButton =
   | 'delete'
   | 'sort'
   | 'settings'
+  | 'collapse'
 export const ALL_TOOLBAR_BUTTONS: ToolbarButton[] = [
-  'new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'delete', 'sort', 'settings'
+  'new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'delete', 'sort', 'settings', 'collapse'
 ]
-/** Buttons added in toolbar version 2; appended to toolbars saved by older versions. */
-export const TOOLBAR_V2_BUTTONS: ToolbarButton[] = ['properties', 'copy-user', 'copy-pass']
-export const TOOLBAR_VERSION = 2
+/** Buttons added in each toolbar version; appended once to toolbars saved by older versions. */
+export const TOOLBAR_ADDED: Record<number, ToolbarButton[]> = {
+  2: ['properties', 'copy-user', 'copy-pass'],
+  3: ['collapse']
+}
+export const TOOLBAR_VERSION = 3
 
 export const SIDEBAR_MIN = 220
 export const SIDEBAR_MAX = 520
@@ -229,7 +233,7 @@ export const DEFAULT_SETTINGS: Settings = {
   typeColors: { folder: 0, rdp: 4, ssh: 6 },
   toolbarSize: 'small',
   toolbarLabels: false,
-  toolbar: ['new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'settings'],
+  toolbar: ['new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'settings', 'collapse'],
   toolbarVersion: TOOLBAR_VERSION,
   sidebarWidth: 280,
   terminalTheme: 'app',

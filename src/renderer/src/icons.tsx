@@ -23,6 +23,7 @@ import {
   Eye,
   EyeOff,
   Folder,
+  FolderMinus,
   House,
   KeyRound,
   Monitor,
@@ -60,6 +61,8 @@ export const PlusIcon = make(Plus)
 export const TrashIcon = make(Trash2)
 export const GearIcon = make(Settings)
 export const SortIcon = make(ArrowDownAZ)
+/** Collapse all folders. */
+export const CollapseIcon = make(FolderMinus)
 export const SearchIcon = make(Search)
 export const HomeIcon = make(House)
 export const CloseIcon = make(X)
@@ -81,24 +84,35 @@ export const ChevronIcon = ({ open, ...p }: P & { open: boolean }) => (
 )
 
 /**
- * A connection that is open or being opened: the icon is filled with the "live" green. RDP: the
- * whole monitor; SSH: the square, with the >_ in white. Same geometry as Lucide's Monitor and
- * SquareTerminal.
+ * A connection that is open or being opened: green outline with a light green tint inside, so
+ * the icon keeps its shape and its line style. Same geometry as Lucide's Monitor and SquareTerminal.
  */
+const LIVE_STROKE = '#28b14c'
+const LIVE_TINT = 'rgba(48, 209, 88, 0.18)'
+
 function LiveIcon({ kind, size = 18, weight = 'regular' }: P & { kind: 'rdp' | 'ssh' }) {
   const sw = STROKE[weight]
-  const live = 'var(--live)'
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={LIVE_STROKE}
+      strokeWidth={sw}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       {kind === 'rdp' ? (
-        <g stroke={live} strokeWidth={sw}>
-          <rect x="2" y="3" width="20" height="14" rx="2" fill={live} />
+        <>
+          <rect x="2" y="3" width="20" height="14" rx="2" fill={LIVE_TINT} />
           <path d="M8 21h8M12 17v4" />
-        </g>
+        </>
       ) : (
         <>
-          <rect x="3" y="3" width="18" height="18" rx="2" fill={live} stroke={live} strokeWidth={sw} />
-          <path d="m7 11 2-2-2-2M11 13h4" stroke="#fff" strokeWidth={Math.max(sw, 1.8)} />
+          <rect x="3" y="3" width="18" height="18" rx="2" fill={LIVE_TINT} />
+          <path d="m7 11 2-2-2-2M11 13h4" />
         </>
       )}
     </svg>

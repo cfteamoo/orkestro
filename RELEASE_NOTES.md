@@ -1,3 +1,13 @@
+## Orkestro 1.13 — Collapse All, calmer live icons, tidier settings
+
+- **Collapse All Folders** button in the toolbar (folder with a minus): folds every folder,
+  subfolders included. Added once to existing toolbars; can be hidden or moved in Settings.
+- **Open connections** now show a green outline with a light green tint instead of a solid fill,
+  so the icon keeps its shape.
+- **Picture scale** slider: 100 % sits in the middle (50 % ← 100 % → 200 %), the labels line up.
+- Settings: **Toolbar** is second, **Terminal** is now **SSH**; in RDP, Clipboard and sound and
+  Security come last.
+
 ## Orkestro 1.12 — RDP display, sound and security options, live icons
 
 ### RDP

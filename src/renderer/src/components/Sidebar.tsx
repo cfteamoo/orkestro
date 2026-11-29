@@ -5,7 +5,7 @@ import { useStore } from '../store'
 import { useT } from '../i18n'
 import { Tree, confirmDelete } from './Tree'
 import { ContextMenu } from './ContextMenu'
-import { RdpIcon, SshIcon, FolderIcon, TrashIcon, SortIcon, GearIcon, EditIcon, UserIcon, KeyIcon, MoreIcon } from '../icons'
+import { RdpIcon, SshIcon, FolderIcon, TrashIcon, SortIcon, GearIcon, EditIcon, UserIcon, KeyIcon, MoreIcon, CollapseIcon } from '../icons'
 
 /** Toolbar icons; labels come from the dictionary (L.toolbar). */
 export const TOOLBAR_ICON: Record<ToolbarButton, (p: { size: number }) => React.ReactNode> = {
@@ -17,7 +17,8 @@ export const TOOLBAR_ICON: Record<ToolbarButton, (p: { size: number }) => React.
   'copy-pass': (p) => <KeyIcon {...p} />,
   delete: (p) => <TrashIcon {...p} />,
   sort: (p) => <SortIcon {...p} />,
-  settings: (p) => <GearIcon {...p} />
+  settings: (p) => <GearIcon {...p} />,
+  collapse: (p) => <CollapseIcon {...p} />
 }
 
 /** Buttons that act on the selected connection (disabled when a folder or nothing is selected). */
@@ -49,6 +50,8 @@ export function runToolbar(btn: ToolbarButton): void {
       return s.updateSettings({ sort: s.settings.sort === 'az' ? 'manual' : 'az' })
     case 'settings':
       return s.setSettingsOpen(true)
+    case 'collapse':
+      return s.collapseAll()
   }
 }
 

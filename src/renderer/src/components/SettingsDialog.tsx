@@ -34,7 +34,7 @@ import { ICON_PALETTE } from '../icons'
 
 type Section = 'general' | 'appearance' | 'rdp' | 'terminal' | 'vpn' | 'toolbar' | 'security' | 'updates'
 
-const SECTIONS: Section[] = ['general', 'appearance', 'rdp', 'terminal', 'vpn', 'toolbar', 'security', 'updates']
+const SECTIONS: Section[] = ['general', 'toolbar', 'appearance', 'rdp', 'terminal', 'vpn', 'security', 'updates']
 
 export function SettingsDialog() {
   const L = useT()
@@ -281,12 +281,15 @@ function RdpSettings() {
         <Row label={L.settings.resolution}>
           <Select<RdpResolution> value={s.rdpResolution} onChange={(rdpResolution) => update({ rdpResolution })} options={resolutionOptions(L)} />
         </Row>
+        {/* Symmetric scale: 50 % at the left, 100 % in the middle, 200 % at the right. */}
         <SliderRow
           label={L.settings.zoom}
           value={s.rdpZoom}
-          min={50}
-          max={200}
-          step={5}
+          min={0}
+          max={100}
+          step={1}
+          toTrack={(z) => (Math.log2(z / 50) / 2) * 100}
+          fromTrack={(p) => Math.min(200, Math.max(50, Math.round((50 * 2 ** (p / 50)) / 5) * 5))}
           marks={[L.settings.zoomSmaller, '100%', L.settings.zoomLarger]}
           hint={L.settings.zoomHint}
           format={(v) => `${v}%`}
@@ -303,19 +306,6 @@ function RdpSettings() {
       <Card title="Retina" hint={L.settings.retinaHint}>
         <Row label="High DPI (Retina)" end>
           <Toggle value={s.rdpHighDpi} onChange={(rdpHighDpi) => update({ rdpHighDpi })} />
-        </Row>
-      </Card>
-      <Card title={L.settings.clipSound}>
-        <Row label={L.settings.clipboard} end>
-          <Toggle value={s.rdpClipboard} onChange={(rdpClipboard) => update({ rdpClipboard })} />
-        </Row>
-        <Row label={L.settings.sound}>
-          <Select<RdpSound> value={s.rdpSound} onChange={(rdpSound) => update({ rdpSound })} options={soundOptions(L)} />
-        </Row>
-      </Card>
-      <Card title={L.settings.sections.security}>
-        <Row label={L.settings.nla} hint={L.settings.nlaHint} end>
-          <Toggle value={s.rdpNla} onChange={(rdpNla) => update({ rdpNla })} />
         </Row>
       </Card>
       <Card title={L.settings.performance} hint={L.settings.performanceHint}>
@@ -347,6 +337,19 @@ function RdpSettings() {
               { value: 'fast', label: L.settings.speeds.fast }
             ]}
           />
+        </Row>
+      </Card>
+      <Card title={L.settings.clipSound}>
+        <Row label={L.settings.clipboard} end>
+          <Toggle value={s.rdpClipboard} onChange={(rdpClipboard) => update({ rdpClipboard })} />
+        </Row>
+        <Row label={L.settings.sound}>
+          <Select<RdpSound> value={s.rdpSound} onChange={(rdpSound) => update({ rdpSound })} options={soundOptions(L)} />
+        </Row>
+      </Card>
+      <Card title={L.settings.sections.security}>
+        <Row label={L.settings.nla} hint={L.settings.nlaHint} end>
+          <Toggle value={s.rdpNla} onChange={(rdpNla) => update({ rdpNla })} />
         </Row>
       </Card>
     </>

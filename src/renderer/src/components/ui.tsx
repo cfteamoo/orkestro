@@ -136,7 +136,9 @@ export function SliderRow({
   marks,
   hint,
   format,
-  onChange
+  onChange,
+  toTrack,
+  fromTrack
 }: {
   label: string
   value: number
@@ -148,7 +150,11 @@ export function SliderRow({
   hint?: string
   format: (v: number) => string
   onChange: (v: number) => void
+  /** Non-linear scales: value → track position (min..max of the track) and back. */
+  toTrack?: (v: number) => number
+  fromTrack?: (p: number) => number
 }) {
+  const pos = toTrack ? toTrack(value) : value
   return (
     <div className="px-3 py-[10px] [&+&]:border-t" style={{ borderColor: 'var(--separator)' }}>
       <div className="flex items-center justify-between">
@@ -162,8 +168,8 @@ export function SliderRow({
         min={min}
         max={max}
         step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        value={pos}
+        onChange={(e) => onChange(fromTrack ? fromTrack(Number(e.target.value)) : Number(e.target.value))}
       />
       {marks && (
         <div className="flex justify-between text-[11px]" style={{ color: 'var(--text-2)' }}>

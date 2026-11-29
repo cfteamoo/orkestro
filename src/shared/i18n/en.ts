@@ -106,6 +106,7 @@ export const en = {
     delete: 'Delete',
     sort: 'Sort: A–Z / manual',
     settings: 'Settings',
+    collapse: 'Collapse All Folders',
     more: 'More',
     resize: 'Drag to change the width'
   },
@@ -119,7 +120,8 @@ export const en = {
     'copy-pass': 'Password',
     delete: 'Delete',
     sort: 'Sort',
-    settings: 'Settings'
+    settings: 'Settings',
+    collapse: 'Collapse'
   },
 
   toast: {
@@ -251,7 +253,7 @@ export const en = {
       appearance: 'Appearance',
       list: 'Connection List',
       rdp: 'RDP',
-      terminal: 'Terminal',
+      terminal: 'SSH',
       vpn: 'VPN',
       toolbar: 'Toolbar',
       security: 'Security',

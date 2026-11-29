@@ -58,11 +58,15 @@ Kept up to date for the owner and for future sessions.
   options globally and per connection; filled green icons for open/opening connections; menu
   order; login prompt with labels and domain last.
 
+- **1.13 — Collapse All, calmer live icons, tidier settings.** Toolbar v3 adds `collapse`
+  (migration appends buttons per version), live icon = green outline + tint, symmetric log scale
+  for the picture-scale slider, settings order.
+
 ## Waiting for the owner
 
 - **.rdm files exported with a password** (Devolutions Crypto container): detected and explained,
   not imported. Exports without a password work with passwords.
-- **Testing 1.12 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
+- **Testing 1.13 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
   could only be compiled and unit-tested here, not run against a server.
 - **RDP local devices (later)**: smart card / e-signature token redirection (default off, global and per
   connection); COM ports only if FreeRDP on macOS supports them.

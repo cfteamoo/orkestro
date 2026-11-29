@@ -121,6 +121,8 @@ interface State {
   remove(id: string): void
   move(id: string, parentId: string | null, beforeId: string | null): void
   toggleFolder(id: string, collapsed?: boolean): void
+  /** Collapse every folder; a selection inside moves to its top-level folder. */
+  collapseAll(): void
   updateSettings(patch: Partial<Settings>): void
 }
 
@@ -545,6 +547,16 @@ export const useStore = create<State>((set, get) => ({
     if (next === prev) return
     set({ nodes: expandAncestors(next, parentId) })
     persist(get().nodes)
+  },
+
+  collapseAll() {
+    const { nodes, selectedId } = get()
+    const next = nodes.map((n) => (n.kind === 'folder' && !n.collapsed ? { ...n, collapsed: true } : n))
+    // The selection would disappear inside a collapsed folder: move it to its top-level folder.
+    let sel = selectedId ? nodes.find((n) => n.id === selectedId) : undefined
+    while (sel?.parentId) sel = nodes.find((n) => n.id === sel!.parentId)
+    set({ nodes: next, selectedId: sel ? sel.id : selectedId })
+    persist(next)
   },
 
   toggleFolder(id, collapsed) {

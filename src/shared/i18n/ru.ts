@@ -115,6 +115,7 @@ export const ru: Strings = {
     delete: 'Удалить',
     sort: 'Сортировка: A–Z / вручную',
     settings: 'Настройки',
+    collapse: 'Свернуть все папки',
     more: 'Ещё',
     resize: 'Потяните, чтобы изменить ширину'
   },
@@ -128,7 +129,8 @@ export const ru: Strings = {
     'copy-pass': 'Пароль',
     delete: 'Удалить',
     sort: 'Порядок',
-    settings: 'Настройки'
+    settings: 'Настройки',
+    collapse: 'Свернуть'
   },
 
   toast: {
@@ -259,7 +261,7 @@ export const ru: Strings = {
       appearance: 'Внешний вид',
       list: 'Список подключений',
       rdp: 'RDP',
-      terminal: 'Терминал',
+      terminal: 'SSH',
       vpn: 'VPN',
       toolbar: 'Панель инструментов',
       security: 'Безопасность',
