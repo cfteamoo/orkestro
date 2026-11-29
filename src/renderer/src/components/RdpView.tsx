@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { SessionOverlay } from './SessionOverlay'
 import { FileTransfer } from './FileTransfer'
 import type { Tab } from '../store'
@@ -57,10 +57,10 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
 
   const scrollSpeed = useStore((s) => s.settings.scrollSpeed)
   // High DPI (Retina): the server gets device pixels and a Windows scale factor.
-  const hidpi = useStore((s) => {
-    const n = s.nodes.find((x) => x.id === tab.nodeId)
-    return resolveHighDpi(n?.kind === 'rdp' ? n : undefined, s.settings)
-  })
+  // Selectors return stored values only: a new object per call would re-render forever.
+  const node = useStore((s) => s.nodes.find((x) => x.id === tab.nodeId))
+  const settings = useStore((s) => s.settings)
+  const hidpi = useMemo(() => resolveHighDpi(node?.kind === 'rdp' ? node : undefined, settings), [node, settings])
   const hidpiRef = useRef(hidpi)
   hidpiRef.current = hidpi
   useEffect(() => {

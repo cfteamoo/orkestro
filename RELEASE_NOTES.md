@@ -1,3 +1,10 @@
+## Orkestro 1.8 — fix for RDP white screen
+
+- **Fixed**: opening an RDP connection turned the whole window white (1.7). The High DPI
+  setting was re-read as a new value on every render, which made the view re-render forever.
+- Settings → RDP → Retina: **Windows scale** is always shown; while High DPI is off it is dimmed
+  with a hint. Default stays 200 %.
+
 ## Orkestro 1.7 — files through the clipboard, Retina, UI fixes
 
 ### RDP
