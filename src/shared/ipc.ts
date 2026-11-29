@@ -85,6 +85,8 @@ export interface OrkestroApi {
     encrypt(plaintext: string): Promise<import('./model').Secret>
     /** Decrypt a connection's password in main and put it on the clipboard (never reaches the UI). */
     copyPassword(nodeId: string): Promise<{ ok: boolean; error?: string }>
+    /** Decrypt a stored password to show it in the properties dialog (eye icon). */
+    reveal(secret: import('./model').Secret): Promise<string | null>
     enableMasterPassword(password: string): Promise<void>
     disableMasterPassword(): Promise<void>
   }
@@ -177,6 +179,7 @@ export const IPC = {
   showVault: 'app:show-vault',
   copyText: 'app:copy-text',
   vaultCopyPassword: 'vault:copy-password',
+  vaultReveal: 'vault:reveal',
   menu: 'app:menu',
   accentChanged: 'app:accent-changed',
   vaultOpen: 'vault:open',

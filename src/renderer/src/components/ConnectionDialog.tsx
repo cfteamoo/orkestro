@@ -5,7 +5,7 @@ import type { VpnService } from '@shared/vpn'
 import { resolveGfx } from '@shared/rdp'
 import { useStore } from '../store'
 import { Modal, Card, Row, SegTabs, InheritedSelect, Select } from './ui'
-import { NodeIcon } from '../icons'
+import { NodeIcon, EyeIcon, EyeOffIcon, CopyIcon } from '../icons'
 import { useIconColor } from '../theme'
 import { GFX_OPTIONS, PERF_LABEL, MOD_LABEL, MOD_OPTIONS } from './SettingsDialog'
 
@@ -28,7 +28,9 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
   const [tab, setTab] = useState<TabId>('general')
   const [draft, setDraft] = useState<ConnectionNode>(node)
   const [newPassword, setNewPassword] = useState('')
-  const [clearPassword, setClearPassword] = useState(false)
+  /** The password field was edited or revealed: its content is what gets saved (empty = no password). */
+  const [pwTouched, setPwTouched] = useState(false)
+  const [pwVisible, setPwVisible] = useState(false)
   const [saving, setSaving] = useState(false)
   const [vpns, setVpns] = useState<VpnService[] | null>(null)
 
@@ -43,8 +45,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
   async function save() {
     setSaving(true)
     let password = draft.password
-    if (clearPassword) password = null
-    if (newPassword) password = await window.orkestro.vault.encrypt(newPassword)
+    if (pwTouched) password = newPassword ? await window.orkestro.vault.encrypt(newPassword) : null
     const name = draft.name.trim() || draft.host.trim() || (draft.kind === 'rdp' ? 'RDP' : 'SSH')
     updateNode({ ...draft, name, password } as ConnectionNode)
     if (isDraft) commitDraft()
@@ -52,6 +53,25 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
   }
 
   const portDefault = draft.kind === 'rdp' ? 3389 : 22
+
+  const copy = (text: string, what: string) => {
+    if (!text) return useStore.getState().showToast(`${what}: пусто`)
+    void window.orkestro.app.copyText(text).then(() => useStore.getState().showToast(`${what} скопирован`))
+  }
+
+  const currentPassword = async (): Promise<string> => {
+    if (pwTouched) return newPassword
+    if (!draft.password) return ''
+    return (await window.orkestro.vault.reveal(draft.password)) ?? ''
+  }
+
+  const toggleReveal = async () => {
+    if (!pwVisible && !pwTouched && draft.password) {
+      setNewPassword(await currentPassword())
+      setPwTouched(true)
+    }
+    setPwVisible((v) => !v)
+  }
 
   // Inherited values for "Default (…)".
   const inheritedGfx = draft.parentId ? resolveGfx(nodes, draft.parentId, settings).value : settings.rdpGfx
@@ -102,7 +122,10 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
               <input autoFocus className="mac-field w-[280px]" value={draft.name} placeholder="По адресу" onChange={(e) => set('name', e.target.value)} />
             </Row>
             <Row label="Адрес" hint="Имя компьютера или IP">
-              <input className="mac-field w-[280px]" value={draft.host} placeholder="server.local" onChange={(e) => set('host', e.target.value.trim())} />
+              <input className="mac-field w-[252px]" value={draft.host} placeholder="server.local" onChange={(e) => set('host', e.target.value.trim())} />
+              <IconButton title="Скопировать адрес" onClick={() => copy(draft.host, 'Адрес')}>
+                <CopyIcon size={14} />
+              </IconButton>
             </Row>
             <Row label="Порт">
               <input
@@ -136,30 +159,37 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
           <Card hint="Если логин или пароль не заданы, Orkestro спросит их при подключении.">
             <Row label="Пользователь">
               <input
-                className="mac-field w-[280px]"
+                className="mac-field w-[252px]"
                 value={draft.username}
                 placeholder={draft.kind === 'rdp' ? 'DOMAIN\\user или user' : 'root'}
                 onChange={(e) => set('username', e.target.value)}
               />
+              <IconButton title="Скопировать пользователя" onClick={() => copy(draft.username, 'Пользователь')}>
+                <CopyIcon size={14} />
+              </IconButton>
             </Row>
             {draft.kind === 'rdp' && (
               <Row label="Домен" hint="Можно оставить пустым и писать DOMAIN\user">
                 <input className="mac-field w-[280px]" value={draft.domain} onChange={(e) => set('domain', e.target.value)} />
               </Row>
             )}
-            <Row label="Пароль" hint={draft.password && !clearPassword ? 'Сохранён (зашифрован)' : 'Не сохранён'}>
-              {draft.password && !clearPassword && !newPassword && (
-                <button className="mac-button" onClick={() => setClearPassword(true)}>
-                  Удалить
-                </button>
-              )}
+            <Row label="Пароль" hint={pwTouched ? (newPassword ? undefined : 'Будет удалён при сохранении') : draft.password ? 'Сохранён (зашифрован)' : 'Не сохранён'}>
               <input
-                type="password"
-                className="mac-field w-[180px]"
+                type={pwVisible ? 'text' : 'password'}
+                className="mac-field w-[224px]"
                 value={newPassword}
-                placeholder={draft.password && !clearPassword ? '••••••••' : ''}
-                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder={!pwTouched && draft.password ? '••••••••' : ''}
+                onChange={(e) => {
+                  setNewPassword(e.target.value)
+                  setPwTouched(true)
+                }}
               />
+              <IconButton title={pwVisible ? 'Скрыть пароль' : 'Показать пароль'} onClick={() => void toggleReveal()}>
+                {pwVisible ? <EyeOffIcon size={14} /> : <EyeIcon size={14} />}
+              </IconButton>
+              <IconButton title="Скопировать пароль" onClick={() => void currentPassword().then((p) => copy(p, 'Пароль'))}>
+                <CopyIcon size={14} />
+              </IconButton>
             </Row>
           </Card>
         )}
@@ -276,5 +306,19 @@ export function VpnSelect({
         </option>
       ))}
     </select>
+  )
+}
+
+function IconButton({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      onClick={onClick}
+      className="flex h-[24px] w-[24px] items-center justify-center rounded-[5px] hover:bg-[var(--hover)]"
+      style={{ color: 'var(--text-2)' }}
+    >
+      {children}
+    </button>
   )
 }

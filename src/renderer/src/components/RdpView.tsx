@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { SessionOverlay } from './SessionOverlay'
 import type { Tab } from '../store'
 import { takeCreds, useStore } from '../store'
 import {
@@ -253,8 +254,8 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     : { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', imageRendering: 'auto' }
 
   return (
-    <div ref={wrapRef} className="relative flex h-full w-full items-center justify-center overflow-hidden" style={{ background: '#111' }}>
-      <RdpOverlay tab={tab} />
+    <div ref={wrapRef} className="relative flex h-full w-full items-center justify-center overflow-hidden" style={{ background: 'var(--content)' }}>
+      <SessionOverlay tab={tab} />
       <canvas
         ref={canvasRef}
         tabIndex={0}
@@ -273,74 +274,6 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
         className="outline-none"
         style={canvasStyle}
       />
-    </div>
-  )
-}
-
-/** Connection state over the picture: connecting (with seconds), error with log, closed. */
-function RdpOverlay({ tab }: { tab: Tab }) {
-  const [elapsed, setElapsed] = useState(0)
-  const host = useStore((s) => {
-    const n = s.nodes.find((x) => x.id === tab.nodeId)
-    return n && n.kind !== 'folder' ? n.host : ''
-  })
-  const vpnStep = useStore((s) => s.vpnSteps[tab.id])
-
-  useEffect(() => {
-    if (tab.status !== 'connecting') return
-    const start = Date.now()
-    setElapsed(0)
-    const t = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 500)
-    return () => clearInterval(t)
-  }, [tab.status, tab.seq])
-
-  if (tab.status === 'ready') return null
-
-  return (
-    <div className="absolute inset-0 z-10 flex items-center justify-center p-8" style={{ background: 'rgba(17,17,17,0.92)' }}>
-      {tab.status === 'connecting' && (
-        <div className="flex flex-col items-center gap-3 text-[13px]" style={{ color: '#d1d1d6' }}>
-          <svg className="spinner" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-            <path d="M12 3a9 9 0 1 0 9 9" />
-          </svg>
-          {vpnStep ? (
-            <>
-              <div style={{ color: vpnStep.done ? '#8e8e93' : '#d1d1d6' }}>
-                {vpnStep.done ? '✓' : '1.'} VPN «{vpnStep.name}»{vpnStep.done ? '' : '…'}
-              </div>
-              <div style={{ color: vpnStep.done ? '#d1d1d6' : '#8e8e93' }}>2. Сервер {host}{vpnStep.done ? '…' : ''}</div>
-            </>
-          ) : (
-            <div>Подключение к {host || 'серверу'}…</div>
-          )}
-          <div style={{ color: '#8e8e93' }}>{elapsed} с</div>
-        </div>
-      )}
-      {(tab.status === 'error' || tab.status === 'closed') && (
-        <div className="flex max-w-[640px] flex-col gap-3" style={{ color: '#d1d1d6' }}>
-          <div className="text-[15px] font-semibold" style={{ color: tab.status === 'error' ? '#ff6961' : '#d1d1d6' }}>
-            {tab.status === 'error' ? 'Не удалось подключиться' : 'Сессия завершена'}
-          </div>
-          {tab.statusMessage && (
-            <pre
-              className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-[8px] p-3 text-[11px]"
-              style={{ background: '#1c1c1e', userSelect: 'text', fontFamily: 'ui-monospace, Menlo, monospace' }}
-            >
-              {tab.statusMessage}
-            </pre>
-          )}
-          <div className="flex gap-2">
-            <button className="mac-button primary" onClick={() => useStore.getState().reconnectTab(tab.id)}>
-              Переподключить
-            </button>
-            {tab.statusMessage && (
-              <button className="mac-button" onClick={() => void window.orkestro.app.copyText(tab.statusMessage ?? '')}>
-                Скопировать текст
-              </button>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   )
 }
