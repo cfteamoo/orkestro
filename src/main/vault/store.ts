@@ -3,7 +3,8 @@
 
 import { promises as fs } from 'node:fs'
 import { dirname, join, basename } from 'node:path'
-import type { TreeNode, Settings, Secret } from '@shared/model'
+import type { TreeNode, Settings, Secret, BackupFrequency } from '@shared/model'
+import type { BackupInfo, BackupKind } from '@shared/ipc'
 import { DEFAULT_SETTINGS, SCHEMA_VERSION } from '@shared/model'
 import {
   newKey,
@@ -31,7 +32,24 @@ export interface VaultPaths {
 
 export type VaultStatus = 'locked' | 'unlocked'
 
+/** Backups made before a new app version (and before a restore): the last 5 are kept. */
 export const BACKUPS_KEPT = 5
+
+
+const BACKUP_RE = /^Connections-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z)-(.+)\.orkestro$/
+const DAY = 24 * 60 * 60 * 1000
+
+/** "2026-11-29T12-00-00-000Z" → ms. */
+function stampTime(stamp: string): number {
+  const iso = stamp.replace(/^(\d{4}-\d{2}-\d{2}T\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/, '$1:$2:$3.$4Z')
+  return Date.parse(iso)
+}
+
+function backupKind(label: string): { kind: BackupKind; version?: string } {
+  if (label === 'auto' || label === 'manual' || label === 'restore') return { kind: label }
+  if (label.startsWith('before-')) return { kind: 'update', version: label.slice(7) }
+  return { kind: 'manual' }
+}
 
 export class WrongPasswordError extends Error {
   constructor() {
@@ -192,23 +210,78 @@ export class VaultStore {
     return copy
   }
 
-  async backup(label: string): Promise<string> {
+  /**
+   * Copy the file into the backup folder. label: 'auto' | 'manual' | 'restore' | 'before-<version>'.
+   * keep: how many automatic/manual backups to keep (update and restore copies: BACKUPS_KEPT).
+   */
+  async backup(label: string, keep = 7): Promise<string> {
     await fs.mkdir(this.paths.backupDir, { recursive: true })
     const stamp = new Date().toISOString().replace(/[:.]/g, '-')
     const safe = label.replace(/[^\w.-]/g, '_')
     const dest = join(this.paths.backupDir, `Connections-${stamp}-${safe}.orkestro`)
     await fs.copyFile(this.paths.vault, dest)
-    await this.pruneBackups()
+    await this.pruneBackups(keep)
     return dest
   }
 
-  private async pruneBackups(): Promise<void> {
-    const entries = (await fs.readdir(this.paths.backupDir))
-      .filter((f) => f.endsWith('.orkestro'))
-      .sort()
-    const extra = entries.length - BACKUPS_KEPT
-    for (let i = 0; i < extra; i++) {
-      await fs.rm(join(this.paths.backupDir, entries[i]!), { force: true })
+  /** Backups, newest first. */
+  async listBackups(): Promise<BackupInfo[]> {
+    let names: string[]
+    try {
+      names = await fs.readdir(this.paths.backupDir)
+    } catch {
+      return []
+    }
+    const out: BackupInfo[] = []
+    for (const name of names) {
+      const m = BACKUP_RE.exec(name)
+      if (!m) continue
+      const time = stampTime(m[1]!)
+      if (Number.isNaN(time)) continue
+      let size = 0
+      try {
+        size = (await fs.stat(join(this.paths.backupDir, name))).size
+      } catch {
+        continue
+      }
+      out.push({ name, time, size, ...backupKind(m[2]!) })
+    }
+    return out.sort((a, b) => b.time - a.time)
+  }
+
+  /**
+   * Automatic backup when it is due: daily / weekly since the newest automatic or manual backup,
+   * or 'launch' (the caller runs it once per app start). Returns the path, or null.
+   */
+  async autoBackupIfDue(frequency: BackupFrequency, keep: number, now = Date.now()): Promise<string | null> {
+    if (!(await exists(this.paths.vault))) return null
+    if (frequency !== 'launch') {
+      const last = (await this.listBackups()).find((b) => b.kind === 'auto' || b.kind === 'manual')
+      const interval = frequency === 'weekly' ? 7 * DAY : DAY
+      if (last && now - last.time < interval) return null
+    }
+    return this.backup('auto', keep)
+  }
+
+  /**
+   * Restore a backup: the current file is backed up first ('restore'), then replaced and reopened.
+   * Returns the new status (locked when the backup has a master password).
+   */
+  async restoreBackup(name: string): Promise<VaultStatus> {
+    if (!BACKUP_RE.test(name) || basename(name) !== name) throw new Error('invalid backup name')
+    const src = join(this.paths.backupDir, name)
+    parseVaultFile(await fs.readFile(src, 'utf8')) // must be a readable Orkestro file
+    if (await exists(this.paths.vault)) await this.backup('restore')
+    await writeAtomic(this.paths.vault, await fs.readFile(src))
+    return this.open()
+  }
+
+  private async pruneBackups(keep: number): Promise<void> {
+    const all = await this.listBackups() // newest first
+    const regular = all.filter((b) => b.kind === 'auto' || b.kind === 'manual')
+    const other = all.filter((b) => b.kind === 'update' || b.kind === 'restore')
+    for (const b of [...regular.slice(Math.max(1, keep)), ...other.slice(BACKUPS_KEPT)]) {
+      await fs.rm(join(this.paths.backupDir, b.name), { force: true })
     }
   }
 

@@ -91,4 +91,36 @@ describe('VaultStore', () => {
     }
     expect(readdirSync(paths.backupDir).length).toBe(BACKUPS_KEPT)
   })
+
+  it('automatic backups: due once a day, kept separately from update copies', async () => {
+    const s = new VaultStore(paths)
+    await s.open()
+    await s.backupIfNewVersion('1.0.0')
+    const now = Date.now()
+    expect(await s.autoBackupIfDue('daily', 3, now)).not.toBeNull()
+    expect(await s.autoBackupIfDue('daily', 3, now + 60_000)).toBeNull() // same day
+    expect(await s.autoBackupIfDue('weekly', 3, now + 2 * 86_400_000)).toBeNull()
+    for (let i = 0; i < 5; i++) {
+      await new Promise((r) => setTimeout(r, 5))
+      await s.backup('manual', 3)
+    }
+    const list = await s.listBackups()
+    expect(list.filter((b) => b.kind === 'auto' || b.kind === 'manual')).toHaveLength(3)
+    expect(list.filter((b) => b.kind === 'update').map((b) => b.version)).toEqual(['1.0.0'])
+    expect(list[0]!.time).toBeGreaterThanOrEqual(list[list.length - 1]!.time) // newest first
+  })
+
+  it('restore brings back the old file and keeps a copy of the current one', async () => {
+    const s = new VaultStore(paths)
+    await s.open()
+    await s.save([rdp('old', s.encrypt('p1'))])
+    await s.backup('manual')
+    await s.save([rdp('new', null)])
+    const name = (await s.listBackups())[0]!.name
+    expect(await s.restoreBackup(name)).toBe('unlocked')
+    expect(s.getNodes().map((n) => n.id)).toEqual(['old'])
+    expect(s.decrypt((s.getNodes()[0] as RdpNode).password!)).toBe('p1')
+    expect((await s.listBackups()).some((b) => b.kind === 'restore')).toBe(true)
+    await expect(s.restoreBackup('../Connections.orkestro')).rejects.toThrow()
+  })
 })

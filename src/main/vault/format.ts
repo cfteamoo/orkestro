@@ -69,6 +69,8 @@ export function migrate(obj: Record<string, unknown>): VaultFile {
     rdpPerf: { ...DEFAULT_SETTINGS.rdpPerf, ...(savedSettings.rdpPerf ?? {}) },
     rdpMods: { ...DEFAULT_SETTINGS.rdpMods, ...(savedSettings.rdpMods ?? {}) }
   }
+  // Before 1.10 the row height was "density": regular = 28 px.
+  if (savedSettings.listRowHeight === undefined && savedSettings.density === 'regular') settings.listRowHeight = 28
   // Toolbars saved before v2 don't know the new buttons: append them once.
   if (savedSettings.toolbar && (savedSettings.toolbarVersion ?? 1) < TOOLBAR_VERSION) {
     settings.toolbar = [...savedSettings.toolbar, ...TOOLBAR_V2_BUTTONS.filter((b) => !savedSettings.toolbar!.includes(b))]

@@ -42,6 +42,7 @@ export type MenuCommand =
   | 'rename'
   | 'import-rdm'
   | 'export-rdm'
+  | 'send-cad'
 
 export interface ImportSummary {
   ok: boolean
@@ -52,9 +53,24 @@ export interface ImportSummary {
   folders?: number
   rdp?: number
   ssh?: number
+  /** Existing connections updated (same name and address in the same folder). */
+  updated?: number
   passwordsImported?: number
   passwordsFailed?: number
   skipped?: { name: string; type: string }[]
+}
+
+export interface RdmPicked {
+  ok: boolean
+  canceled?: boolean
+  error?: string
+  protectedFile?: boolean
+  token?: string
+  fileName?: string
+  /** Folder paths in the file (segments). */
+  folders?: string[][]
+  rdp?: number
+  ssh?: number
 }
 
 export interface ExportSummary {
@@ -63,6 +79,18 @@ export interface ExportSummary {
   error?: string
   path?: string
   passwordsWritten?: number
+}
+
+export type BackupKind = 'auto' | 'manual' | 'update' | 'restore'
+
+export interface BackupInfo {
+  name: string
+  kind: BackupKind
+  /** App version for 'update' backups. */
+  version?: string
+  /** ms since epoch. */
+  time: number
+  size: number
 }
 
 export interface OrkestroApi {
@@ -95,8 +123,12 @@ export interface OrkestroApi {
     check(): Promise<UpdateInfo>
   }
   rdm: {
-    import(): Promise<ImportSummary>
-    export(): Promise<ExportSummary>
+    /** Choose and read an .rdm file; returns its folders for the import dialog. */
+    pick(): Promise<RdmPicked>
+    /** Import the picked file into a folder (null = root); checked = file folder paths or null for all. */
+    import(token: string, targetParentId: string | null, checked: string[] | null): Promise<ImportSummary>
+    /** Export the whole tree (null) or these folders. */
+    export(folderIds: string[] | null, defaultName?: string): Promise<ExportSummary>
   }
   ssh: {
     /** Open a session. username/password are one-time values if the connection has none. */
@@ -113,6 +145,13 @@ export interface OrkestroApi {
     disconnect(name: string): Promise<void>
     onStep(cb: (e: { sessionId: string; step: { name: string; done: boolean } | null }) => void): () => void
     onActive(cb: (names: string[]) => void): () => void
+  }
+  backups: {
+    list(): Promise<{ dir: string; items: BackupInfo[] }>
+    now(): Promise<void>
+    /** Restore a backup by file name (the current file is backed up first). */
+    restore(name: string): Promise<{ ok: boolean; error?: string }>
+    showInFinder(): Promise<void>
   }
   rdp: {
     open(req: RdpOpenRequest): Promise<{ ok: boolean; error?: string }>
@@ -212,6 +251,7 @@ export const IPC = {
   vaultEnableMaster: 'vault:enable-master',
   vaultDisableMaster: 'vault:disable-master',
   updatesCheck: 'updates:check',
+  rdmPick: 'rdm:pick',
   rdmImport: 'rdm:import',
   rdmExport: 'rdm:export',
   sshOpen: 'ssh:open',
@@ -220,6 +260,10 @@ export const IPC = {
   sshClose: 'ssh:close',
   sshData: 'ssh:data',
   sshStatus: 'ssh:status',
+  backupsList: 'backups:list',
+  backupsNow: 'backups:now',
+  backupsRestore: 'backups:restore',
+  backupsShow: 'backups:show',
   rdpOpen: 'rdp:open',
   rdpMouse: 'rdp:mouse',
   rdpKey: 'rdp:key',

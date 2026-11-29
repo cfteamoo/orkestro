@@ -102,8 +102,18 @@ export type Theme = 'system' | 'light' | 'dark'
 export type IconWeight = 'regular' | 'bold' | 'heavy'
 export type SortMode = 'az' | 'manual'
 
+/** Kept for reading old files: replaced by listRowHeight (compact = 24, regular = 28). */
 export type Density = 'compact' | 'regular'
 export type Contrast = 'high' | 'normal'
+export type ListFontWeight = 'regular' | 'medium' | 'semibold'
+export type ListLetterSpacing = 'normal' | 'tight' | 'tighter'
+export type ListRowHeight = 22 | 24 | 28
+export type ListTextRendering = 'macos' | 'thin'
+export type ListIconSize = 16 | 18 | 20
+/** single = every icon in one color; type = folders, RDP and SSH each have their own. */
+export type IconColorMode = 'single' | 'type'
+export type ToolbarSize = 'small' | 'medium' | 'large'
+export type BackupFrequency = 'daily' | 'weekly' | 'launch'
 
 /** Sidebar toolbar buttons. */
 export type ToolbarButton =
@@ -136,6 +146,17 @@ export interface Settings {
   sort: SortMode
   density: Density
   contrast: Contrast
+  /** Connection list text size, px (11–15). */
+  listFontSize: number
+  listFontWeight: ListFontWeight
+  listLetterSpacing: ListLetterSpacing
+  listRowHeight: ListRowHeight
+  listTextRendering: ListTextRendering
+  listIconSize: ListIconSize
+  iconColorMode: IconColorMode
+  /** Sidebar toolbar button size, and labels under the icons. */
+  toolbarSize: ToolbarSize
+  toolbarLabels: boolean
   /** Visible toolbar buttons, in order. */
   toolbar: ToolbarButton[]
   /** Toolbar layout version (used to append newly added buttons once). */
@@ -162,6 +183,11 @@ export interface Settings {
   vpnDisconnectOnQuit: boolean
   /** Check for updates on launch. */
   checkUpdates: boolean
+  /** Automatic backups of the connections file (Settings → Security → Backup). */
+  backupEnabled: boolean
+  backupFrequency: BackupFrequency
+  /** Automatic/manual backups kept. */
+  backupKeep: number
   /** Master password enabled (the key is derived from it and never stored). */
   masterPassword: boolean
 }
@@ -174,6 +200,15 @@ export const DEFAULT_SETTINGS: Settings = {
   sort: 'az',
   density: 'compact',
   contrast: 'high',
+  listFontSize: 13,
+  listFontWeight: 'regular',
+  listLetterSpacing: 'normal',
+  listRowHeight: 24,
+  listTextRendering: 'macos',
+  listIconSize: 18,
+  iconColorMode: 'single',
+  toolbarSize: 'small',
+  toolbarLabels: false,
   toolbar: ['new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'settings'],
   toolbarVersion: TOOLBAR_VERSION,
   sidebarWidth: 280,
@@ -187,6 +222,9 @@ export const DEFAULT_SETTINGS: Settings = {
   vpnDisconnectAfterLast: true,
   vpnDisconnectOnQuit: true,
   checkUpdates: true,
+  backupEnabled: true,
+  backupFrequency: 'daily',
+  backupKeep: 7,
   masterPassword: false
 }
 

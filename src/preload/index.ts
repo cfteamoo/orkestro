@@ -33,8 +33,9 @@ const api: OrkestroApi = {
     check: () => ipcRenderer.invoke(IPC.updatesCheck)
   },
   rdm: {
-    import: () => ipcRenderer.invoke(IPC.rdmImport),
-    export: () => ipcRenderer.invoke(IPC.rdmExport)
+    pick: () => ipcRenderer.invoke(IPC.rdmPick),
+    import: (token, target, checked) => ipcRenderer.invoke(IPC.rdmImport, token, target, checked),
+    export: (folderIds, name) => ipcRenderer.invoke(IPC.rdmExport, folderIds, name)
   },
   ssh: {
     open: (req) => ipcRenderer.invoke(IPC.sshOpen, req),
@@ -49,6 +50,12 @@ const api: OrkestroApi = {
     disconnect: (name) => ipcRenderer.invoke(IPC.vpnDisconnect, name),
     onStep: (cb) => on(IPC.vpnStep, cb),
     onActive: (cb) => on(IPC.vpnActive, cb)
+  },
+  backups: {
+    list: () => ipcRenderer.invoke(IPC.backupsList),
+    now: () => ipcRenderer.invoke(IPC.backupsNow),
+    restore: (name) => ipcRenderer.invoke(IPC.backupsRestore, name),
+    showInFinder: () => ipcRenderer.invoke(IPC.backupsShow)
   },
   rdp: {
     open: (req) => ipcRenderer.invoke(IPC.rdpOpen, req),

@@ -63,9 +63,14 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
           : [])
       ]
     },
-    { role: 'windowMenu' },
+    {
+      label: M.tools,
+      submenu: [{ label: M.sendCad, click: () => send('send-cad') }]
+    },
+    { role: 'windowMenu', label: M.window },
     {
       role: 'help',
+      label: M.help,
       submenu: [
         { label: M.about, click: () => send('about') },
         { label: M.github, click: () => void shell.openExternal(REPO_URL) }

@@ -4,7 +4,7 @@ import { PERF_KEYS, MOD_KEYS } from '@shared/model'
 import type { VpnService } from '@shared/vpn'
 import { resolveGfx } from '@shared/rdp'
 import { useStore } from '../store'
-import { Modal, Card, Row, SegTabs, InheritedSelect, Select } from './ui'
+import { Modal, Card, Row, SegTabs, InheritedSelect, Select, RowLayoutProvider } from './ui'
 import { NodeIcon, EyeIcon, EyeOffIcon, CopyIcon } from '../icons'
 import { useIconColor } from '../theme'
 import { gfxOptions, perfLabel, MOD_LABEL, modOptions, SCALE_OPTIONS } from './SettingsDialog'
@@ -35,7 +35,10 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
   const [vpns, setVpns] = useState<VpnService[] | null>(null)
 
   useEffect(() => {
-    void window.orkestro.vpn.list().then(setVpns).catch(() => setVpns([]))
+    void window.orkestro.vpn
+      .list()
+      .then(setVpns)
+      .catch(() => setVpns([]))
   }, [])
 
   const set = (k: string, v: unknown) => setDraft((d) => ({ ...d, [k]: v }) as ConnectionNode)
@@ -101,7 +104,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
   return (
     <Modal width={600} height={540} onClose={close}>
       <div className="flex items-center gap-3 px-5 pb-3 pt-4">
-        <NodeIcon kind={draft.kind} size={28} color={iconColor} />
+        <NodeIcon kind={draft.kind} size={28} color={iconColor(draft.kind)} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold">
             {isDraft ? (draft.kind === 'rdp' ? L.conn.newRdp : L.conn.newSsh) : draft.name}
@@ -115,176 +118,213 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
         <SegTabs<TabId> value={tab} onChange={setTab} tabs={tabs} />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1">
-        {tab === 'general' && (
-          <Card>
-            <Row label={L.conn.name}>
-              <input autoFocus className="mac-field w-[280px]" value={draft.name} placeholder={L.conn.namePlaceholder} onChange={(e) => set('name', e.target.value)} />
-            </Row>
-            <Row label={L.conn.address} hint={L.conn.addressHint}>
-              <input className="mac-field w-[252px]" value={draft.host} placeholder="server.local" onChange={(e) => set('host', e.target.value.trim())} />
-              <IconButton title={L.conn.copyAddress} onClick={() => copy(draft.host, L.conn.addressWhat)}>
-                <CopyIcon size={14} />
-              </IconButton>
-            </Row>
-            <Row label={L.conn.port}>
-              <input
-                className="mac-field w-[90px] text-right"
-                inputMode="numeric"
-                value={draft.port}
-                onChange={(e) => {
-                  const v = Number.parseInt(e.target.value.replace(/\D/g, ''), 10)
-                  set('port', Number.isFinite(v) ? Math.min(v, 65535) : portDefault)
-                }}
-              />
-            </Row>
-            {draft.kind === 'ssh' && (
-              <Row label={L.conn.termTheme}>
-                <InheritedSelect<TermTheme>
-                  value={draft.termTheme ?? 'default'}
-                  inheritedLabel={L.settings.termThemes[settings.terminalTheme]}
-                  onChange={(v) => set('termTheme', v)}
-                  options={[
-                    { value: 'app', label: L.settings.termThemes.app },
-                    { value: 'dark', label: L.settings.termThemes.dark },
-                    { value: 'light', label: L.settings.termThemes.light }
-                  ]}
+      <RowLayoutProvider layout={{ control: 280, actions: 52 }}>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1">
+          {tab === 'general' && (
+            <Card>
+              <Row label={L.conn.name}>
+                <input
+                  autoFocus
+                  className="mac-field w-full"
+                  value={draft.name}
+                  placeholder={L.conn.namePlaceholder}
+                  onChange={(e) => set('name', e.target.value)}
                 />
               </Row>
-            )}
-          </Card>
-        )}
-
-        {tab === 'login' && (
-          <Card hint={L.conn.loginHint}>
-            <Row label={L.conn.user}>
-              <input
-                className="mac-field w-[252px]"
-                value={draft.username}
-                placeholder={draft.kind === 'rdp' ? L.conn.userPlaceholderRdp : 'root'}
-                onChange={(e) => set('username', e.target.value)}
-              />
-              <IconButton title={L.conn.copyUser} onClick={() => copy(draft.username, L.conn.userWhat)}>
-                <CopyIcon size={14} />
-              </IconButton>
-            </Row>
-            {draft.kind === 'rdp' && (
-              <Row label={L.conn.domain} hint={L.conn.domainHint}>
-                <input className="mac-field w-[280px]" value={draft.domain} onChange={(e) => set('domain', e.target.value)} />
+              <Row
+                label={L.conn.address}
+                hint={L.conn.addressHint}
+                actions={
+                  <IconButton title={L.conn.copyAddress} onClick={() => copy(draft.host, L.conn.addressWhat)}>
+                    <CopyIcon size={14} />
+                  </IconButton>
+                }
+              >
+                <input
+                  className="mac-field w-full"
+                  value={draft.host}
+                  placeholder="server.local"
+                  onChange={(e) => set('host', e.target.value.trim())}
+                />
               </Row>
-            )}
-            <Row label={L.conn.password} hint={pwTouched ? (newPassword ? undefined : L.conn.pwWillDelete) : draft.password ? L.conn.pwSaved : L.conn.pwNotSaved}>
-              <input
-                type={pwVisible ? 'text' : 'password'}
-                className="mac-field w-[224px]"
-                value={newPassword}
-                placeholder={!pwTouched && draft.password ? '••••••••' : ''}
-                onChange={(e) => {
-                  setNewPassword(e.target.value)
-                  setPwTouched(true)
-                }}
-              />
-              <IconButton title={pwVisible ? L.conn.hidePw : L.conn.showPw} onClick={() => void toggleReveal()}>
-                {pwVisible ? <EyeOffIcon size={14} /> : <EyeIcon size={14} />}
-              </IconButton>
-              <IconButton title={L.conn.copyPw} onClick={() => void currentPassword().then((p) => copy(p, L.conn.pwWhat))}>
-                <CopyIcon size={14} />
-              </IconButton>
-            </Row>
-          </Card>
-        )}
+              <Row label={L.conn.port}>
+                <input
+                  className="mac-field w-[90px]"
+                  inputMode="numeric"
+                  value={draft.port}
+                  onChange={(e) => {
+                    const v = Number.parseInt(e.target.value.replace(/\D/g, ''), 10)
+                    set('port', Number.isFinite(v) ? Math.min(v, 65535) : portDefault)
+                  }}
+                />
+              </Row>
+              {draft.kind === 'ssh' && (
+                <Row label={L.conn.termTheme}>
+                  <InheritedSelect<TermTheme>
+                    value={draft.termTheme ?? 'default'}
+                    inheritedLabel={L.settings.termThemes[settings.terminalTheme]}
+                    onChange={(v) => set('termTheme', v)}
+                    options={[
+                      { value: 'app', label: L.settings.termThemes.app },
+                      { value: 'dark', label: L.settings.termThemes.dark },
+                      { value: 'light', label: L.settings.termThemes.light }
+                    ]}
+                  />
+                </Row>
+              )}
+            </Card>
+          )}
 
-        {tab === 'display' && draft.kind === 'rdp' && (
-          <>
-            <Card title={L.settings.graphics}>
-              <Row label={L.settings.graphicsMode}>
-                <InheritedSelect<GfxMode>
-                  value={draft.gfx ?? 'default'}
-                  inheritedLabel={L.settings.gfx[inheritedGfx]}
-                  onChange={(v) => set('gfx', v)}
-                  options={gfxOptions(L)}
+          {tab === 'login' && (
+            <Card hint={L.conn.loginHint}>
+              <Row
+                label={L.conn.user}
+                actions={
+                  <IconButton title={L.conn.copyUser} onClick={() => copy(draft.username, L.conn.userWhat)}>
+                    <CopyIcon size={14} />
+                  </IconButton>
+                }
+              >
+                <input
+                  className="mac-field w-full"
+                  value={draft.username}
+                  placeholder={draft.kind === 'rdp' ? L.conn.userPlaceholderRdp : 'root'}
+                  onChange={(e) => set('username', e.target.value)}
+                />
+              </Row>
+              {draft.kind === 'rdp' && (
+                <Row label={L.conn.domain} hint={L.conn.domainHint}>
+                  <input className="mac-field w-full" value={draft.domain} onChange={(e) => set('domain', e.target.value)} />
+                </Row>
+              )}
+              <Row
+                label={L.conn.password}
+                hint={
+                  pwTouched
+                    ? newPassword
+                      ? undefined
+                      : L.conn.pwWillDelete
+                    : draft.password
+                      ? L.conn.pwSaved
+                      : L.conn.pwNotSaved
+                }
+                actions={
+                  <>
+                    <IconButton title={pwVisible ? L.conn.hidePw : L.conn.showPw} onClick={() => void toggleReveal()}>
+                      {pwVisible ? <EyeOffIcon size={14} /> : <EyeIcon size={14} />}
+                    </IconButton>
+                    <IconButton title={L.conn.copyPw} onClick={() => void currentPassword().then((p) => copy(p, L.conn.pwWhat))}>
+                      <CopyIcon size={14} />
+                    </IconButton>
+                  </>
+                }
+              >
+                <input
+                  type={pwVisible ? 'text' : 'password'}
+                  className="mac-field w-full"
+                  value={newPassword}
+                  placeholder={!pwTouched && draft.password ? '••••••••' : ''}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value)
+                    setPwTouched(true)
+                  }}
                 />
               </Row>
             </Card>
-            <Card title="Retina">
-              <Row label="High DPI (Retina)">
-                <InheritedSelect<'on' | 'off'>
-                  value={draft.highDpi ?? 'default'}
-                  inheritedLabel={settings.rdpHighDpi ? L.common.on : L.common.off}
-                  onChange={(v) => set('highDpi', v === 'default' ? undefined : v)}
-                  options={onOff}
-                />
-              </Row>
-              <Row label={L.settings.windowsScale} hint={L.settings.windowsScaleHint}>
-                <InheritedSelect<string>
-                  value={draft.scale ? String(draft.scale) : 'default'}
-                  inheritedLabel={`${settings.rdpScale}%`}
-                  onChange={(v) => set('scale', v === 'default' ? undefined : (Number(v) as RdpScale))}
-                  options={SCALE_OPTIONS}
-                />
-              </Row>
-            </Card>
-            <Card title={L.settings.performance}>
-              {PERF_KEYS.map((k: PerfKey) => (
-                <Row key={k} label={perfLabel(L, k)}>
+          )}
+
+          {tab === 'display' && draft.kind === 'rdp' && (
+            <>
+              <Card title={L.settings.graphics}>
+                <Row label={L.settings.graphicsMode}>
+                  <InheritedSelect<GfxMode>
+                    value={draft.gfx ?? 'default'}
+                    inheritedLabel={L.settings.gfx[inheritedGfx]}
+                    onChange={(v) => set('gfx', v)}
+                    options={gfxOptions(L)}
+                  />
+                </Row>
+              </Card>
+              <Card title="Retina">
+                <Row label="High DPI (Retina)">
                   <InheritedSelect<'on' | 'off'>
-                    value={draft.perf?.[k] ?? 'default'}
-                    inheritedLabel={settings.rdpPerf[k] ? L.common.on : L.common.off}
-                    onChange={(v) => {
-                      const perf = { ...(draft.perf ?? {}) }
-                      if (v === 'default') delete perf[k]
-                      else perf[k] = v
-                      set('perf', perf)
-                    }}
+                    value={draft.highDpi ?? 'default'}
+                    inheritedLabel={settings.rdpHighDpi ? L.common.on : L.common.off}
+                    onChange={(v) => set('highDpi', v === 'default' ? undefined : v)}
                     options={onOff}
+                  />
+                </Row>
+                <Row label={L.settings.windowsScale} hint={L.settings.windowsScaleHint}>
+                  <InheritedSelect<string>
+                    value={draft.scale ? String(draft.scale) : 'default'}
+                    inheritedLabel={`${settings.rdpScale}%`}
+                    onChange={(v) => set('scale', v === 'default' ? undefined : (Number(v) as RdpScale))}
+                    options={SCALE_OPTIONS}
+                  />
+                </Row>
+              </Card>
+              <Card title={L.settings.performance}>
+                {PERF_KEYS.map((k: PerfKey) => (
+                  <Row key={k} label={perfLabel(L, k)}>
+                    <InheritedSelect<'on' | 'off'>
+                      value={draft.perf?.[k] ?? 'default'}
+                      inheritedLabel={settings.rdpPerf[k] ? L.common.on : L.common.off}
+                      onChange={(v) => {
+                        const perf = { ...(draft.perf ?? {}) }
+                        if (v === 'default') delete perf[k]
+                        else perf[k] = v
+                        set('perf', perf)
+                      }}
+                      options={onOff}
+                    />
+                  </Row>
+                ))}
+              </Card>
+            </>
+          )}
+
+          {tab === 'keyboard' && draft.kind === 'rdp' && (
+            <Card hint={L.conn.keyboardHint}>
+              {MOD_KEYS.map((k: ModKey) => (
+                <Row key={k} label={MOD_LABEL[k]}>
+                  <InheritedSelect<ModTarget>
+                    value={draft.mods?.[k] ?? 'default'}
+                    inheritedLabel={modLabel(settings.rdpMods[k])}
+                    onChange={(v) => {
+                      const mods = { ...(draft.mods ?? {}) }
+                      if (v === 'default') delete mods[k]
+                      else mods[k] = v
+                      set('mods', mods)
+                    }}
+                    options={modOptions(L)}
                   />
                 </Row>
               ))}
             </Card>
-          </>
-        )}
+          )}
 
-        {tab === 'keyboard' && draft.kind === 'rdp' && (
-          <Card hint={L.conn.keyboardHint}>
-            {MOD_KEYS.map((k: ModKey) => (
-              <Row key={k} label={MOD_LABEL[k]}>
-                <InheritedSelect<ModTarget>
-                  value={draft.mods?.[k] ?? 'default'}
-                  inheritedLabel={modLabel(settings.rdpMods[k])}
-                  onChange={(v) => {
-                    const mods = { ...(draft.mods ?? {}) }
-                    if (v === 'default') delete mods[k]
-                    else mods[k] = v
-                    set('mods', mods)
-                  }}
-                  options={modOptions(L)}
+          {tab === 'vpn' && (
+            <Card hint={L.conn.vpnHint}>
+              <Row label="VPN">
+                <Select<VpnMode>
+                  value={draft.vpnMode ?? 'folder'}
+                  onChange={(v) => set('vpnMode', v)}
+                  options={[
+                    { value: 'folder', label: L.conn.vpnFolder(folderVpn) },
+                    { value: 'none', label: L.conn.vpnNone },
+                    { value: 'custom', label: L.conn.vpnCustom }
+                  ]}
                 />
               </Row>
-            ))}
-          </Card>
-        )}
-
-        {tab === 'vpn' && (
-          <Card hint={L.conn.vpnHint}>
-            <Row label="VPN">
-              <Select<VpnMode>
-                value={draft.vpnMode ?? 'folder'}
-                onChange={(v) => set('vpnMode', v)}
-                options={[
-                  { value: 'folder', label: L.conn.vpnFolder(folderVpn) },
-                  { value: 'none', label: L.conn.vpnNone },
-                  { value: 'custom', label: L.conn.vpnCustom }
-                ]}
-              />
-            </Row>
-            {draft.vpnMode === 'custom' && (
-              <Row label={L.conn.vpnService} hint={vpns && vpns.length === 0 ? L.conn.noVpns : undefined}>
-                <VpnSelect services={vpns} value={draft.vpn ?? ''} onChange={(v) => set('vpn', v || undefined)} />
-              </Row>
-            )}
-          </Card>
-        )}
-      </div>
+              {draft.vpnMode === 'custom' && (
+                <Row label={L.conn.vpnService} hint={vpns && vpns.length === 0 ? L.conn.noVpns : undefined}>
+                  <VpnSelect services={vpns} value={draft.vpn ?? ''} onChange={(v) => set('vpn', v || undefined)} />
+                </Row>
+              )}
+            </Card>
+          )}
+        </div>
+      </RowLayoutProvider>
 
       <div className="flex justify-end gap-2 px-5 py-4">
         <button className="mac-button" onClick={close}>
@@ -313,7 +353,7 @@ export function VpnSelect({
   const names = services?.map((s) => s.name) ?? []
   const missing = value && !names.includes(value)
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className="mac-field !pr-6" style={{ minWidth: 220 }}>
+    <select value={value} onChange={(e) => onChange(e.target.value)} className="mac-field w-full !pr-6">
       <option value="">{services === null ? L.common.loading : (emptyLabel ?? L.conn.choose)}</option>
       {missing && <option value={value}>{L.conn.notFound(value)}</option>}
       {names.map((n) => (

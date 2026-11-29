@@ -1,3 +1,33 @@
+## Orkestro 1.10 — import/export by folder, backups, tidy dialogs
+
+### Remote Desktop Manager (.rdm)
+- **File → Import** opens a dialog: where to import (top level or any folder) and what (everything
+  in the file or checked folders).
+- **File → Export**: the whole tree or checked folders.
+- **Right-click a folder**: Export to .rdm (that folder with everything in it), Import from .rdm
+  (into that folder).
+- **No duplicates on re-import**: folders with the same name are reused; a connection with the same
+  name and address in the same folder is updated (username, domain, password, port). The summary
+  shows how many were added and updated.
+
+### Backups
+- **Settings → Security → Backup**: a copy of the connections file once a day, the last 7 kept
+  (also weekly or at every launch; 7 / 14 / 30 kept). List of backups with Restore — the current
+  file is saved first. Back Up Now, Show in Finder. Copies made before an update are kept apart.
+
+### Interface
+- Folder menu: **Add ▸** Folder / RDP Connection / SSH Connection.
+- Connection menu: **Connect** instead of Open.
+- **Tools → Send Ctrl+Alt+Del** to the active RDP session.
+- **Tabs**: inactive tabs are grey chips (darker on hover); the active one stays accent-tinted.
+- **Connection list settings**: text size, weight, letter spacing, contrast, text rendering, row
+  height, icon size, weight and color (one color or by type). Defaults keep the current look.
+- **Toolbar**: small / medium / large, optional labels under the icons.
+- **Dialogs**: one aligned column of fields everywhere, room for the copy/show icons in every row,
+  full-width menus, shorter hints.
+- SSH: no white frame around the terminal — the padding has the terminal's color.
+- The Window and Help menus follow the interface language.
+
 ## Orkestro 1.9 — languages, .rdm passwords, smoother RDP
 
 ### Interface

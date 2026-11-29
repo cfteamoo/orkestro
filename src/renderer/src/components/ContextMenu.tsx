@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 export interface MenuItem {
   label: string
   shortcut?: string
-  onClick: () => void
+  onClick?: () => void
   danger?: boolean
   disabled?: boolean
+  /** Opens a submenu on hover (▸). */
+  submenu?: MenuEntry[]
 }
 export type MenuEntry = MenuItem | 'separator'
 
@@ -17,10 +20,11 @@ interface Props {
 }
 
 /** macOS-style context menu: the highlighted item is solid accent with white text. */
-export function ContextMenu({ x, y, items, onClose }: Props) {
+export function ContextMenu({ x, y, items, onClose, nested }: Props & { nested?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x, y })
   const [hover, setHover] = useState<number | null>(null)
+  const [sub, setSub] = useState<{ index: number; x: number; y: number } | null>(null)
 
   useEffect(() => {
     const el = ref.current
@@ -36,8 +40,10 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
       onClose()
     }
     const down = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose()
+      // Clicks inside any menu (this one or its submenu) don't close it.
+      if (!(e.target as HTMLElement).closest?.('[data-context-menu]')) onClose()
     }
+    if (nested) return // the top menu handles closing
     window.addEventListener('mousedown', down)
     window.addEventListener('keydown', close)
     window.addEventListener('blur', onClose)
@@ -46,11 +52,12 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
       window.removeEventListener('keydown', close)
       window.removeEventListener('blur', onClose)
     }
-  }, [x, y, onClose])
+  }, [x, y, onClose, nested])
 
   return (
     <div
       ref={ref}
+      data-context-menu
       className="fixed z-50 min-w-[200px] rounded-[7px] p-[5px] shadow-xl"
       style={{
         left: pos.x,
@@ -66,12 +73,18 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
         ) : (
           <div
             key={i}
-            onMouseEnter={() => setHover(i)}
-            onMouseLeave={() => setHover(null)}
+            onMouseEnter={(e) => {
+              setHover(i)
+              if (it.submenu && !it.disabled) {
+                const r = e.currentTarget.getBoundingClientRect()
+                setSub({ index: i, x: r.right + 2, y: r.top - 5 })
+              } else setSub(null)
+            }}
+            onMouseLeave={() => !it.submenu && setHover(null)}
             onMouseUp={() => {
-              if (it.disabled) return
+              if (it.disabled || it.submenu) return
               onClose()
-              it.onClick()
+              it.onClick?.()
             }}
             className="flex h-[22px] items-center justify-between gap-6 rounded-[4px] px-2"
             style={{
@@ -81,9 +94,17 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
           >
             <span>{it.label}</span>
             {it.shortcut && <span style={{ opacity: 0.6 }}>{it.shortcut}</span>}
+            {it.submenu && <span style={{ opacity: 0.6 }}>▸</span>}
           </div>
         )
       )}
+      {sub && (() => {
+        const it = items[sub.index]
+        return it && it !== 'separator' && it.submenu ? (
+          // Portal: the menu's backdrop-filter would otherwise position the submenu relative to it.
+          createPortal(<ContextMenu nested x={sub.x} y={sub.y} items={it.submenu} onClose={onClose} />, document.body)
+        ) : null
+      })()}
     </div>
   )
 }

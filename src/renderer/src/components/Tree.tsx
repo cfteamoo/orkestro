@@ -159,14 +159,24 @@ export function Tree() {
     }
     // Empty space: create items only.
     if (!node) return create
-    // Folder: properties, rename, create inside, delete.
+    // Folder: Add ▸ (inside it), properties, rename, .rdm export/import of this folder, delete.
     if (node.kind === 'folder') {
+      const st = useStore.getState()
       return [
-        { label: L.tree.properties, shortcut: '⌘O', onClick: () => openEditor(node.id) },
+        {
+          label: L.tree.add,
+          submenu: [
+            { label: L.tree.addFolder, shortcut: '⇧⌘N', onClick: () => addFolder() },
+            { label: L.tree.addRdp, shortcut: '⌘N', onClick: () => addConnection('rdp') },
+            { label: L.tree.addSsh, shortcut: '⌥⌘N', onClick: () => addConnection('ssh') }
+          ]
+        },
         'separator',
+        { label: L.tree.properties, shortcut: '⌘O', onClick: () => openEditor(node.id) },
         { label: L.tree.rename, shortcut: '↩', onClick: () => setRenaming(node.id) },
         'separator',
-        ...create,
+        { label: L.tree.exportFolder, onClick: () => st.exportFolder(node.id) },
+        { label: L.tree.importFolder, onClick: () => void st.importRdm(node.id) },
         'separator',
         del
       ]
@@ -219,7 +229,7 @@ export function Tree() {
           performDrop(null, 'into')
         }
       }}
-      className="min-h-0 flex-1 overflow-y-auto px-[10px] pb-3 outline-none"
+      className="conn-list min-h-0 flex-1 overflow-y-auto px-[10px] pb-3 outline-none"
     >
       {rows.length === 0 && (
         <div className="px-2 pt-6 text-center" style={{ color: 'var(--text-2)' }}>
@@ -313,9 +323,9 @@ export function Tree() {
             </span>
             <NodeIcon
               kind={node.kind}
-              size={18}
+              size={settings.listIconSize}
               weight={settings.iconWeight}
-              color={active ? '#fff' : iconColor}
+              color={active ? '#fff' : iconColor(node.kind)}
             />
             {renamingId === node.id ? (
               <RenameField
@@ -325,7 +335,7 @@ export function Tree() {
             ) : (
               <span
                 className="min-w-0 flex-1 truncate"
-                style={{ fontWeight: liveIds.has(node.id) ? 600 : undefined }}
+                style={{ fontWeight: liveIds.has(node.id) ? 'max(600, calc(var(--list-weight, 400) + 200))' : undefined }}
               >
                 {node.name || L.common.unnamed}
               </span>

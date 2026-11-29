@@ -43,6 +43,18 @@ export const rdpMetrics = new Map<string, RdpMetrics>()
 
 const RESIZE_DEBOUNCE_MS = 300
 
+/** Tools → Send Ctrl+Alt+Del: the real key combination (it can't be typed on a Mac). */
+export function sendCtrlAltDel(sessionId: string): void {
+  const k = window.orkestro.rdp.key
+  const CTRL = 0x1d, ALT = 0x38, DEL = 0x53
+  k(sessionId, 0, CTRL)
+  k(sessionId, 0, ALT)
+  k(sessionId, KBD_FLAGS_EXTENDED, DEL)
+  k(sessionId, KBD_FLAGS_EXTENDED | KBD_FLAGS_RELEASE, DEL)
+  k(sessionId, KBD_FLAGS_RELEASE, ALT)
+  k(sessionId, KBD_FLAGS_RELEASE, CTRL)
+}
+
 /**
  * CSS cursor from a server cursor image. In High DPI mode the server draws the cursor in device
  * pixels (e.g. 64×64 at 200%), so it is given as a Retina image (image-set at `scale`x): normal
