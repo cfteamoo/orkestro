@@ -25,6 +25,7 @@ const api: OrkestroApi = {
     saveSettings: (s) => ipcRenderer.invoke(IPC.vaultSaveSettings, s),
     encrypt: (pt) => ipcRenderer.invoke(IPC.vaultEncrypt, pt),
     copyPassword: (nodeId) => ipcRenderer.invoke(IPC.vaultCopyPassword, nodeId),
+    reveal: (secret) => ipcRenderer.invoke(IPC.vaultReveal, secret),
     enableMasterPassword: (pw) => ipcRenderer.invoke(IPC.vaultEnableMaster, pw),
     disableMasterPassword: () => ipcRenderer.invoke(IPC.vaultDisableMaster)
   },

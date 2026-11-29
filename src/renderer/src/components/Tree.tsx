@@ -101,6 +101,12 @@ export function Tree() {
             if (confirmDelete(cur, nodes)) remove(cur.id)
           }
           break
+        case 'd':
+          if (e.metaKey && cur && cur.kind !== 'folder') {
+            e.preventDefault()
+            useStore.getState().duplicate(cur.id)
+          }
+          break
         case 'o':
           if (e.metaKey && cur) {
             e.preventDefault()
@@ -142,39 +148,47 @@ export function Tree() {
       { label: 'New SSH Connection', shortcut: '⌥⌘N', onClick: () => addConnection('ssh') },
       { label: 'New Folder', shortcut: '⇧⌘N', onClick: () => addFolder() }
     ]
+    const del: MenuEntry = {
+      label: 'Delete',
+      shortcut: '⌘⌫',
+      danger: true,
+      onClick: () => confirmDelete(node!, nodes) && remove(node!.id)
+    }
+    // Empty space: create items only.
     if (!node) return create
+    // Folder: properties, rename, create inside, delete.
+    if (node.kind === 'folder') {
+      return [
+        { label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) },
+        'separator',
+        { label: 'Rename', shortcut: '↩', onClick: () => setRenaming(node.id) },
+        'separator',
+        ...create,
+        'separator',
+        del
+      ]
+    }
+    // Connection: no create items.
+    const st = useStore.getState()
     return [
       ...(node.kind === 'ssh'
         ? ([
             { label: 'Open', onClick: () => openOrFocusSsh(node.id) },
-            { label: 'Open Another Session', onClick: () => openAnotherSsh(node.id) },
-            { label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) },
-            'separator',
-            { label: 'Copy Username', onClick: () => useStore.getState().copyUsername(node.id) },
-            { label: 'Copy Password', disabled: !node.password, onClick: () => void useStore.getState().copyPassword(node.id) },
-            'separator'
+            { label: 'Open Another Session', onClick: () => openAnotherSsh(node.id) }
           ] as MenuEntry[])
-        : []),
-      ...(node.kind === 'rdp'
-        ? ([
-            { label: 'Open', onClick: () => openRdp(node.id) },
-            { label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) },
-            'separator',
-            { label: 'Copy Username', onClick: () => useStore.getState().copyUsername(node.id) },
-            { label: 'Copy Password', disabled: !node.password, onClick: () => void useStore.getState().copyPassword(node.id) },
-            'separator'
-          ] as MenuEntry[])
-        : []),
-      ...(node.kind === 'folder'
-        ? ([{ label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) }, 'separator'] as MenuEntry[])
-        : []),
+        : ([{ label: 'Open', onClick: () => openRdp(node.id) }] as MenuEntry[])),
+      { label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) },
+      'separator',
+      { label: 'Copy Username', onClick: () => st.copyUsername(node.id) },
+      { label: 'Copy Password', disabled: !node.password, onClick: () => void st.copyPassword(node.id) },
+      'separator',
       { label: 'Rename', shortcut: '↩', onClick: () => setRenaming(node.id) },
+      { label: 'Duplicate', shortcut: '⌘D', onClick: () => st.duplicate(node.id) },
       'separator',
-      ...create,
-      'separator',
-      { label: 'Delete', shortcut: '⌘⌫', danger: true, onClick: () => confirmDelete(node, nodes) && remove(node.id) }
+      del
     ]
   }
+
 
   return (
     <div

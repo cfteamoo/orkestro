@@ -94,6 +94,8 @@ interface State {
   commitDraft(): void
   cancelDraft(): void
   rename(id: string, name: string): void
+  /** Copy a connection with all its settings (password included), placed right after it. */
+  duplicate(id: string): void
   remove(id: string): void
   move(id: string, parentId: string | null, beforeId: string | null): void
   toggleFolder(id: string, collapsed?: boolean): void
@@ -271,7 +273,12 @@ export const useStore = create<State>((set, get) => ({
 
   setTabStatus(e) {
     set((s) => ({
-      tabs: s.tabs.map((t) => (t.id === e.sessionId ? { ...t, status: e.status, statusMessage: e.message } : t))
+      tabs: s.tabs.map((t) => {
+        if (t.id !== e.sessionId) return t
+        // A connection error is usually followed by "closed": keep the error and its text.
+        if (t.status === 'error' && e.status === 'closed') return t
+        return { ...t, status: e.status, statusMessage: e.message }
+      })
     }))
   },
 
@@ -389,6 +396,24 @@ export const useStore = create<State>((set, get) => ({
     if (!trimmed) return set({ renamingId: null })
     const next = get().nodes.map((n) => (n.id === id ? { ...n, name: trimmed } : n))
     set({ nodes: next, renamingId: null })
+    persist(next)
+  },
+
+  duplicate(id) {
+    const { nodes } = get()
+    const src = nodes.find((n) => n.id === id)
+    if (!src || src.kind === 'folder') return
+    const copy = {
+      ...structuredClone(src),
+      id: newId(),
+      name: `${src.name} копия`,
+      order: src.order + 0.5
+    } as TreeNode
+    // Renumber the siblings so the copy sits right after the original in manual order.
+    const siblings = [...nodes.filter((n) => n.parentId === src.parentId), copy].sort((a, b) => a.order - b.order)
+    const order = new Map(siblings.map((n, i) => [n.id, i]))
+    const next = [...nodes, copy].map((n) => (order.has(n.id) ? { ...n, order: order.get(n.id)! } : n))
+    set({ nodes: next, selectedId: copy.id })
     persist(next)
   },
 

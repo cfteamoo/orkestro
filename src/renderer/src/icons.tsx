@@ -145,6 +145,26 @@ export const MoreIcon = (p: P) => (
   </Svg>
 )
 
+export const EyeIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+)
+
+export const EyeOffIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 3l18 18M10.6 6.1A9.9 9.9 0 0 1 12 6c6 0 9.5 6 9.5 6a17.6 17.6 0 0 1-3.2 3.9M6.6 7.6C4 9.4 2.5 12 2.5 12S6 18 12 18c1.6 0 3-.4 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+  </Svg>
+)
+
+export const CopyIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+    <path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" />
+  </Svg>
+)
+
 export function NodeIcon({ kind, ...p }: P & { kind: 'folder' | 'rdp' | 'ssh' }) {
   if (kind === 'folder') return <FolderIcon {...p} />
   if (kind === 'rdp') return <RdpIcon {...p} />

@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import type { Tab } from '../store'
 import { useStore, takeCreds } from '../store'
+import { SessionOverlay } from './SessionOverlay'
 import type { TermTheme } from '@shared/model'
 
 function b64ToBytes(b64: string): Uint8Array {
@@ -58,7 +59,7 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
     void window.orkestro.ssh
       .open({ sessionId: tab.id, nodeId: tab.nodeId!, cols: term.cols, rows: term.rows, ...creds })
       .then((r) => {
-        if (!r.ok) term.writeln(`\r\n\x1b[31mНе удалось подключиться: ${r.error ?? ''}\x1b[0m`)
+        if (!r.ok) useStore.getState().setTabStatus({ sessionId: tab.id, status: 'error', message: r.error })
       })
 
     const offData = window.orkestro.ssh.onData((e) => {
@@ -80,9 +81,9 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
       term.dispose()
       termRef.current = null
     }
-    // Once per tab.
+    // Once per tab (and again on reconnect).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab.id])
+  }, [tab.id, tab.seq])
 
   // Became active: re-measure and focus.
   useEffect(() => {
@@ -97,5 +98,10 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
     })
   }, [active, tab.id])
 
-  return <div ref={boxRef} className="h-full w-full" style={{ background: 'var(--content)', padding: '6px 8px' }} />
+  return (
+    <div className="relative h-full w-full" style={{ background: 'var(--content)' }}>
+      <SessionOverlay tab={tab} />
+      <div ref={boxRef} className="h-full w-full" style={{ padding: '6px 8px' }} />
+    </div>
+  )
 }

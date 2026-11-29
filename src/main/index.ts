@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard } from 'electron'
 import { join } from 'node:path'
 import { IPC, REPO_URL, type VaultInfo } from '@shared/ipc'
-import type { Settings, TreeNode } from '@shared/model'
+import type { Settings, TreeNode, Secret } from '@shared/model'
 import { VaultStore, WrongPasswordError } from './vault/store'
 import { checkForUpdates, displayVersion } from './updates'
 import { buildMenu } from './menu'
@@ -146,6 +146,13 @@ function registerIpc(): void {
   })
   ipcMain.handle(IPC.showVault, () => shell.showItemInFolder(vault.path))
   ipcMain.handle(IPC.copyText, (_e, text: string) => clipboard.writeText(String(text ?? '')))
+  ipcMain.handle(IPC.vaultReveal, (_e, secret: Secret) => {
+    try {
+      return vault.decrypt(secret)
+    } catch {
+      return null
+    }
+  })
   ipcMain.handle(IPC.vaultCopyPassword, (_e, nodeId: string) => {
     const node = vault.getNodes().find((n) => n.id === nodeId)
     if (!node || node.kind === 'folder') return { ok: false, error: 'not a connection' }
@@ -194,7 +201,6 @@ function registerIpc(): void {
     if (!node || node.kind !== 'ssh') return { ok: false, error: 'подключение не найдено' }
     const vpnName = resolveVpn(vault.getNodes(), node.id)
     if (vpnName && vpnCtl) {
-      sendToWindow(IPC.sshData, { sessionId: req.sessionId, data: Buffer.from(`VPN «${vpnName}»…\r\n`).toString('base64') })
       const err = await vpnCtl.ensure(vpnName, req.sessionId)
       if (err) return { ok: false, error: err }
     }
