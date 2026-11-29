@@ -53,16 +53,6 @@ export function FolderDialog({ node }: { node: FolderNode }) {
               />
             </Row>
           </Card>
-          <Card title="RDP" hint={L.folder.rdpHint}>
-            <Row label={L.settings.graphicsMode}>
-              <InheritedSelect<GfxMode>
-                value={draft.gfx ?? 'default'}
-                inheritedLabel={gfxLabel}
-                onChange={(gfx) => setDraft({ ...draft, gfx })}
-                options={gfxOptions(L)}
-              />
-            </Row>
-          </Card>
           <Card title="VPN" hint={L.folder.vpnHint}>
             <Row label={L.conn.vpnService} hint={vpns && vpns.length === 0 ? L.conn.noVpns : undefined}>
               <VpnSelect
@@ -70,6 +60,16 @@ export function FolderDialog({ node }: { node: FolderNode }) {
                 value={draft.vpn ?? ''}
                 emptyLabel={L.conn.vpnNone}
                 onChange={(v) => setDraft({ ...draft, vpn: v || undefined })}
+              />
+            </Row>
+          </Card>
+          <Card title="RDP" hint={L.folder.rdpHint}>
+            <Row label={L.settings.graphicsMode}>
+              <InheritedSelect<GfxMode>
+                value={draft.gfx ?? 'default'}
+                inheritedLabel={gfxLabel}
+                onChange={(gfx) => setDraft({ ...draft, gfx })}
+                options={gfxOptions(L)}
               />
             </Row>
           </Card>

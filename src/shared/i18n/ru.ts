@@ -44,12 +44,13 @@ export const ru: Strings = {
     importRdm: 'Импорт из Remote Desktop Manager…',
     importAny: 'Импорт…',
     exportShare: 'Экспорт для Orkestro…',
-    exportRdm: 'Экспорт в Remote Desktop Manager (.rdm)…',
+    exportRdm: 'Экспорт для Remote Desktop Manager…',
     edit: 'Правка',
     rename: 'Переименовать',
     delete: 'Удалить',
     view: 'Вид',
     toggleSidebar: 'Показать или скрыть боковую панель',
+    toggleHome: 'Показать или скрыть экран «Главная»',
     github: 'Orkestro на GitHub',
     services: 'Службы',
     hide: 'Скрыть Orkestro',
@@ -95,7 +96,7 @@ export const ru: Strings = {
     addSsh: 'SSH-подключение',
     exportFolder: 'Экспорт в .rdm…',
     exportMenu: 'Экспорт',
-    exportFolderRdm: 'В Remote Desktop Manager (.rdm)…',
+    exportFolderRdm: 'Для Remote Desktop Manager…',
     exportFolderShare: 'Для другого Orkestro…',
     importFolder: 'Импорт из .rdm…',
     connected: 'Подключено',
@@ -144,6 +145,7 @@ export const ru: Strings = {
   },
 
   tabs: {
+    home: 'Главная',
     copyUsername: 'Скопировать логин',
     copyPassword: 'Скопировать пароль',
     reconnect: 'Переподключить',
@@ -158,7 +160,21 @@ export const ru: Strings = {
     search: 'Поиск по имени, адресу или логину',
     nothingFound: 'Ничего не найдено',
     noConnections: 'Подключений пока нет. ⌘N — создать.',
-    total: (n) => `Подключений: ${n}`
+    total: (n) => `Подключений: ${n}`,
+    folders: (n) => `Папок: ${n}`,
+    noTabs: 'Нет открытых подключений',
+    backupAt: (when) => `Бэкап: ${when}`,
+    backupNone: 'Бэкап: ещё не было',
+    backupOff: 'Бэкап: выключен',
+    backupFailed: (why) => `Бэкап не сделан: ${why}`,
+    backupWhy: { 'no-space': 'нет места на диске', 'no-access': 'нет доступа к папке', other: 'ошибка записи' },
+    today: (time) => `сегодня, ${time}`,
+    yesterday: (time) => `вчера, ${time}`,
+    version: (v) => `Orkestro ${v}`,
+    latest: (v) => `Orkestro ${v}, последняя версия`,
+    updateAvailable: (v) => `Доступна версия ${v}`,
+    vpnOn: (names) => `подключён (${names})`,
+    vpnOff: 'VPN: не подключён'
   },
 
   session: {
@@ -207,7 +223,7 @@ export const ru: Strings = {
     whatAll: 'Всё из файла',
     whatSelected: 'Отмеченные папки',
     importButton: 'Импортировать',
-    exportTitle: 'Экспорт в Remote Desktop Manager',
+    exportTitle: 'Экспорт для Remote Desktop Manager',
     exportWhat: 'Что экспортировать',
     exportAll: 'Всё дерево',
     exportSelected: 'Отмеченные папки',
@@ -486,7 +502,7 @@ export const ru: Strings = {
     helperExited: (code) => `RDP-модуль завершился (код ${code})`,
     exportShareTitle: 'Экспорт для другого Orkestro',
     importTitle: 'Импорт из Remote Desktop Manager',
-    exportTitle: 'Экспорт в Remote Desktop Manager'
+    exportTitle: 'Экспорт для Remote Desktop Manager'
   },
 
   vault: {

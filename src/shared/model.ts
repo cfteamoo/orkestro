@@ -179,6 +179,8 @@ export interface Settings {
   toolbarVersion: number
   /** Sidebar width in px (user-resizable). */
   sidebarWidth: number
+  /** Home tab (search and totals); View → Toggle Home Screen. */
+  showHome: boolean
   /** Default terminal colors. */
   terminalTheme: TermTheme
   /** RDP: global graphics mode. */
@@ -236,6 +238,7 @@ export const DEFAULT_SETTINGS: Settings = {
   toolbar: ['new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'settings', 'collapse'],
   toolbarVersion: TOOLBAR_VERSION,
   sidebarWidth: 280,
+  showHome: true,
   terminalTheme: 'app',
   rdpGfx: 'auto',
   rdpPerf: { font: true, comp: true, themes: true, wallpaper: true, menuanim: true, fulldrag: true },

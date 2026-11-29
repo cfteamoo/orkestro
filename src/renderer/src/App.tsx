@@ -36,6 +36,7 @@ export function App() {
     const offFiles = window.orkestro.rdp.onFiles((e) => useStore.getState().setFileTransfer(e))
     const offVpnStep = window.orkestro.vpn.onStep((e) => useStore.getState().setVpnStep(e.sessionId, e.step))
     const offVpnActive = window.orkestro.vpn.onActive((activeVpns) => useStore.setState({ activeVpns }))
+    const offFull = window.orkestro.app.onFullScreen((fullScreen) => useStore.setState({ fullScreen }))
     const offMenu = window.orkestro.app.onMenu((cmd) => {
       const s = useStore.getState()
       if (s.phase !== 'ready') return
@@ -47,6 +48,7 @@ export function App() {
         case 'settings': return s.setSettingsOpen(true)
         case 'about': return s.setAboutOpen(true)
         case 'toggle-sidebar': return s.toggleSidebar()
+        case 'toggle-home': return s.toggleHome()
         case 'rename': return sel && s.setRenaming(sel.id)
         case 'delete': return sel && confirmDelete(sel, s.nodes) && s.remove(sel.id)
         case 'import-rdm': return void s.importRdm()
@@ -60,6 +62,7 @@ export function App() {
         }
         case 'check-updates':
           void window.orkestro.updates.check().then((info) => {
+            useStore.setState({ updateInfo: info })
             const L = tr()
             if (info.newer && info.url && window.confirm(`${describeUpdate(info, L)}. ${L.app.openDownloadPage}`)) {
               void window.orkestro.app.openExternal(info.url)
@@ -78,6 +81,7 @@ export function App() {
       offFiles()
       offVpnStep()
       offVpnActive()
+      offFull()
     }
   }, [])
 
@@ -87,6 +91,7 @@ export function App() {
   useEffect(() => {
     if (phase !== 'ready' || !checkUpdates) return
     void window.orkestro.updates.check().then((info) => {
+      useStore.setState({ updateInfo: info })
       if (info.newer && info.latest && info.url) setUpdateNote({ latest: info.latest, url: info.url })
     })
   }, [phase, checkUpdates])

@@ -38,7 +38,10 @@ const SECTIONS: Section[] = ['general', 'toolbar', 'appearance', 'rdp', 'termina
 
 export function SettingsDialog() {
   const L = useT()
-  const [section, setSection] = useState<Section>('general')
+  const [section, setSection] = useState<Section>(() => {
+    const want = useStore.getState().settingsSection as Section | null
+    return want && SECTIONS.includes(want) ? want : 'general'
+  })
   const close = () => useStore.getState().setSettingsOpen(false)
 
   return (

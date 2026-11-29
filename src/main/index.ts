@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard } from 'electron'
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
-import { IPC, REPO_URL, type VaultInfo } from '@shared/ipc'
+import { IPC, REPO_URL, type VaultInfo, type BackupError, type BackupStatus } from '@shared/ipc'
 import type { Settings, TreeNode, Secret } from '@shared/model'
 import { VaultStore, WrongPasswordError } from './vault/store'
 import { checkForUpdates, displayVersion } from './updates'
@@ -58,6 +58,28 @@ function accentHex(): string {
 
 let backupTimer: NodeJS.Timeout | null = null
 let launchBackupDone = false
+let backupError: BackupError | null = null
+
+function backupErrorKind(e: unknown): BackupError {
+  const code = (e as NodeJS.ErrnoException)?.code
+  if (code === 'ENOSPC' || code === 'EDQUOT') return 'no-space'
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') return 'no-access'
+  return 'other'
+}
+
+/** Run a backup and remember how it went for the Home status line. */
+async function trackBackup<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    const r = await run()
+    backupError = null
+    return r
+  } catch (e) {
+    backupError = backupErrorKind(e)
+    throw e
+  } finally {
+    sendToWindow(IPC.backupsChanged, undefined)
+  }
+}
 
 /** Automatic backups (Settings → Security → Backup): checked now and every hour. */
 function startAutoBackup(): void {
@@ -69,7 +91,7 @@ function startAutoBackup(): void {
       launchBackupDone = true
     }
     try {
-      await vault.autoBackupIfDue(s.backupFrequency, s.backupKeep)
+      await trackBackup(() => vault.autoBackupIfDue(s.backupFrequency, s.backupKeep))
     } catch (e) {
       console.error('auto backup failed', e)
     }
@@ -116,6 +138,8 @@ function createWindow(): void {
       spellcheck: false
     }
   })
+  win.on('enter-full-screen', () => win?.webContents.send(IPC.fullScreen, true))
+  win.on('leave-full-screen', () => win?.webContents.send(IPC.fullScreen, false))
 
   ssh = new SshManager(
     (channel, payload) => {
@@ -199,11 +223,16 @@ function registerIpc(): void {
   ipcMain.handle(IPC.showVault, () => shell.showItemInFolder(vault.path))
   ipcMain.handle(IPC.backupsList, async () => ({ dir: vaultPaths().backupDir, items: await vault.listBackups() }))
   ipcMain.handle(IPC.backupsNow, async () => {
-    await vault.backup('manual', vault.getSettings().backupKeep)
+    await trackBackup(() => vault.backup('manual', vault.getSettings().backupKeep))
+  })
+  ipcMain.handle(IPC.backupsStatus, async (): Promise<BackupStatus> => {
+    const last = (await vault.listBackups()).find((b) => b.kind === 'auto' || b.kind === 'manual')
+    return { enabled: vault.getSettings().backupEnabled, last: last?.time ?? null, error: backupError }
   })
   ipcMain.handle(IPC.backupsRestore, async (_e, name: string) => {
     try {
       await vault.restoreBackup(name)
+      sendToWindow(IPC.backupsChanged, undefined)
       return { ok: true }
     } catch (e) {
       return { ok: false, error: (e as Error).message }

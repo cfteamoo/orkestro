@@ -17,6 +17,7 @@
   --field-border: rgba(0, 0, 0, 0.15);
   --sel-unfocused: color-mix(in srgb, var(--accent) 18%, transparent);
   --live: #30d158;
+  --warn: #c9720c;
   --row-h: 24px;
   --icon: 18px;
   --list-text: #000000;
@@ -38,6 +39,7 @@
 }
 
 :root.dark {
+  --warn: #ff9f0a;
   --sidebar: #2b2b2d;
   --content: #1e1e1e;
   --text: #ffffff;

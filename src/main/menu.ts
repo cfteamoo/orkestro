@@ -9,6 +9,7 @@ import { T } from './i18n'
  */
 export function buildMenu(send: (cmd: MenuCommand) => void): void {
   const M = T().menu
+  const Tr = T().tree
   const template: MenuItemConstructorOptions[] = [
     {
       label: 'Orkestro',
@@ -30,9 +31,15 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
     {
       label: M.file,
       submenu: [
-        { label: M.newRdp, accelerator: 'Cmd+N', click: () => send('new-rdp') },
-        { label: M.newSsh, accelerator: 'Alt+Cmd+N', click: () => send('new-ssh') },
-        { label: M.newFolder, accelerator: 'Shift+Cmd+N', click: () => send('new-folder') },
+        {
+          label: Tr.add,
+          submenu: [
+            { label: Tr.addFolder, accelerator: 'Shift+Cmd+N', click: () => send('new-folder') },
+            { type: 'separator' },
+            { label: Tr.addRdp, accelerator: 'Cmd+N', click: () => send('new-rdp') },
+            { label: Tr.addSsh, accelerator: 'Alt+Cmd+N', click: () => send('new-ssh') }
+          ]
+        },
         { type: 'separator' },
         { label: M.importAny, accelerator: 'Shift+Cmd+I', click: () => send('import-rdm') },
         { label: M.exportRdm, click: () => send('export-rdm') },
@@ -60,6 +67,7 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
       label: M.view,
       submenu: [
         { label: M.toggleSidebar, accelerator: 'Ctrl+Cmd+S', click: () => send('toggle-sidebar') },
+        { label: M.toggleHome, accelerator: 'Ctrl+Cmd+H', click: () => send('toggle-home') },
         { type: 'separator' },
         { role: 'togglefullscreen', label: M.fullScreen },
         ...(process.env.ELECTRON_RENDERER_URL

@@ -35,12 +35,13 @@ export const en = {
     importRdm: 'Import from Remote Desktop Manager…',
     importAny: 'Import…',
     exportShare: 'Export for Orkestro…',
-    exportRdm: 'Export to Remote Desktop Manager (.rdm)…',
+    exportRdm: 'Export for Remote Desktop Manager…',
     edit: 'Edit',
     rename: 'Rename',
     delete: 'Delete',
     view: 'View',
     toggleSidebar: 'Toggle Sidebar',
+    toggleHome: 'Toggle Home Screen',
     github: 'Orkestro on GitHub',
     services: 'Services',
     hide: 'Hide Orkestro',
@@ -86,7 +87,7 @@ export const en = {
     addSsh: 'SSH Connection',
     exportFolder: 'Export to .rdm…',
     exportMenu: 'Export',
-    exportFolderRdm: 'To Remote Desktop Manager (.rdm)…',
+    exportFolderRdm: 'For Remote Desktop Manager…',
     exportFolderShare: 'For Another Orkestro…',
     importFolder: 'Import from .rdm…',
     connected: 'Connected',
@@ -135,6 +136,7 @@ export const en = {
   },
 
   tabs: {
+    home: 'Home',
     copyUsername: 'Copy Username',
     copyPassword: 'Copy Password',
     reconnect: 'Reconnect',
@@ -149,7 +151,21 @@ export const en = {
     search: 'Search by name, address or username',
     nothingFound: 'Nothing found',
     noConnections: 'No connections yet. ⌘N — create one.',
-    total: (n: number) => `${n} ${n === 1 ? 'connection' : 'connections'}`
+    total: (n: number) => `${n} ${n === 1 ? 'connection' : 'connections'}`,
+    folders: (n: number) => `${n} ${n === 1 ? 'folder' : 'folders'}`,
+    noTabs: 'No open connections',
+    backupAt: (when: string) => `Backup: ${when}`,
+    backupNone: 'Backup: none yet',
+    backupOff: 'Backup: off',
+    backupFailed: (why: string) => `Backup failed: ${why}`,
+    backupWhy: { 'no-space': 'no space on the disk', 'no-access': 'no access to the folder', other: 'write error' },
+    today: (time: string) => `today, ${time}`,
+    yesterday: (time: string) => `yesterday, ${time}`,
+    version: (v: string) => `Orkestro ${v}`,
+    latest: (v: string) => `Orkestro ${v}, latest version`,
+    updateAvailable: (v: string) => `Version ${v} is available`,
+    vpnOn: (names: string) => `connected (${names})`,
+    vpnOff: 'VPN: not connected'
   },
 
   session: {
@@ -198,7 +214,7 @@ export const en = {
     whatAll: 'Everything in the file',
     whatSelected: 'Checked folders',
     importButton: 'Import',
-    exportTitle: 'Export to Remote Desktop Manager',
+    exportTitle: 'Export for Remote Desktop Manager',
     exportWhat: 'What to export',
     exportAll: 'The whole tree',
     exportSelected: 'Checked folders',
@@ -479,7 +495,7 @@ export const en = {
     helperExited: (code: string) => `The RDP module exited (code ${code})`,
     exportShareTitle: 'Export for another Orkestro',
     importTitle: 'Import from Remote Desktop Manager',
-    exportTitle: 'Export to Remote Desktop Manager'
+    exportTitle: 'Export for Remote Desktop Manager'
   },
 
   vault: {

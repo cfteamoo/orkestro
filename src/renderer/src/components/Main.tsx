@@ -1,4 +1,4 @@
-import { useMemo, useRef, useEffect, useState } from 'react'
+import { useMemo, useRef, useEffect, useState, Fragment, type ReactNode } from 'react'
 import { useStore } from '../store'
 import { searchNodes, ancestry } from '@shared/tree'
 import { HomeIcon, SearchIcon, NodeIcon, CloseIcon, SshIcon, RdpIcon } from '../icons'
@@ -7,13 +7,30 @@ import { TerminalView } from './Terminal'
 import { RdpView } from './RdpView'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
 import type { Tab } from '../store'
+import type { TreeNode } from '@shared/model'
+import type { BackupStatus } from '@shared/ipc'
 import { useT } from '../i18n'
 
-/** Workspace: tab bar + content. Home is always there; SSH and RDP sessions get their own tabs. */
+/** Room for the window's traffic lights when the sidebar (which normally leaves it) is hidden. */
+const LIGHTS_W = 78
+
+/**
+ * Workspace: tab bar + content. Home comes first unless hidden (View → Toggle Home Screen);
+ * SSH and RDP sessions get their own tabs.
+ */
 export function Main() {
-  const tabs = useStore((s) => s.tabs)
+  const allTabs = useStore((s) => s.tabs)
   const activeTab = useStore((s) => s.activeTab)
   const activeVpns = useStore((s) => s.activeVpns)
+  const showHome = useStore((s) => s.settings.showHome)
+  const sidebarVisible = useStore((s) => s.sidebarVisible)
+  const fullScreen = useStore((s) => s.fullScreen)
+  const tabs = useMemo(() => (showHome ? allTabs : allTabs.filter((t) => t.kind !== 'home')), [allTabs, showHome])
+  const homeHidden = !showHome && activeTab === 'home'
+  // Home hidden while it was the active tab: show the last session instead.
+  useEffect(() => {
+    if (homeHidden && tabs.length) useStore.getState().setActiveTab(tabs[tabs.length - 1]!.id)
+  }, [homeHidden, tabs])
   const { setActiveTab, closeTab } = useStore.getState()
   const L = useT()
   const [tabMenu, setTabMenu] = useState<{ x: number; y: number; tab: Tab } | null>(null)
@@ -45,7 +62,10 @@ export function Main() {
     <main className="flex h-full min-w-0 flex-1 flex-col" style={{ background: 'var(--content)' }}>
       <div
         className="drag flex h-[38px] shrink-0 items-center gap-1 px-2"
-        style={{ borderBottom: '1px solid var(--separator)' }}
+        style={{
+          borderBottom: '1px solid var(--separator)',
+          paddingLeft: !sidebarVisible && !fullScreen ? LIGHTS_W : undefined
+        }}
       >
         {tabs.map((t) => {
           const act = t.id === activeTab
@@ -53,7 +73,7 @@ export function Main() {
           return (
             <div
               key={t.id}
-              title={err ?? t.title}
+              title={err ?? (t.kind === 'home' ? L.tabs.home : t.title)}
               draggable={t.kind !== 'home'}
               onDragStart={(e) => {
                 dragTab.current = t.id
@@ -103,7 +123,7 @@ export function Main() {
                   </button>
                 )}
               </span>
-              <span className="truncate">{t.title}</span>
+              <span className="truncate">{t.kind === 'home' ? L.tabs.home : t.title}</span>
               {dropAt?.id === t.id && (
                 <span
                   className="pointer-events-none absolute top-[3px] bottom-[3px] w-[2px] rounded"
@@ -130,13 +150,20 @@ export function Main() {
         ))}
       </div>
 
-      {tabMenu && (
-        <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.tab)} onClose={() => setTabMenu(null)} />
-      )}
+      {tabMenu && <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.tab)} onClose={() => setTabMenu(null)} />}
       <div className="relative min-h-0 flex-1">
-        <div className="absolute inset-0" style={{ display: activeTab === 'home' ? 'block' : 'none' }}>
-          <HomeView />
-        </div>
+        {showHome ? (
+          <div className="absolute inset-0" style={{ display: activeTab === 'home' ? 'block' : 'none' }}>
+            <HomeView />
+          </div>
+        ) : (
+          homeHidden &&
+          tabs.length === 0 && (
+            <div className="drag flex h-full items-center justify-center text-[13px]" style={{ color: 'var(--text-3)' }}>
+              {L.home.noTabs}
+            </div>
+          )
+        )}
         {tabs
           .filter((t) => t.kind !== 'home')
           .map((t) => (
@@ -173,7 +200,10 @@ function HomeView() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const total = nodes.filter((n) => n.kind !== 'folder').length
+  const count = (kind: TreeNode['kind']) => nodes.filter((n) => n.kind === kind).length
+  const rdp = count('rdp')
+  const ssh = count('ssh')
+  const total = rdp + ssh
 
   const openResult = (id: string) => {
     const n = nodes.find((x) => x.id === id)
@@ -184,62 +214,159 @@ function HomeView() {
   }
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-[640px] px-6 pt-10">
-        <div className="relative">
-          <span className="absolute left-[9px] top-1/2 -translate-y-1/2" style={{ color: 'var(--text-2)' }}>
-            <SearchIcon size={15} />
-          </span>
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') setQuery('')
-              if (e.key === 'Enter' && results[0]) openResult(results[0].id)
-            }}
-            placeholder={L.home.search}
-            className="mac-field w-full !h-[30px] !pl-[30px] !text-[14px]"
-          />
-        </div>
+    <div className="flex h-full flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-[640px] px-6 pt-10">
+          <div className="relative">
+            <span className="absolute left-[9px] top-1/2 -translate-y-1/2" style={{ color: 'var(--text-2)' }}>
+              <SearchIcon size={15} />
+            </span>
+            <input
+              ref={inputRef}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setQuery('')
+                if (e.key === 'Enter' && results[0]) openResult(results[0].id)
+              }}
+              placeholder={L.home.search}
+              className="mac-field w-full !h-[30px] !pl-[30px] !text-[14px]"
+            />
+          </div>
 
-        {query.trim() ? (
-          <div className="mt-4">
-            {results.length === 0 && (
-              <div className="py-6 text-center" style={{ color: 'var(--text-2)' }}>
-                {L.home.nothingFound}
-              </div>
-            )}
-            {results.map((n) => {
-              const path = ancestry(nodes, n.id).slice(0, -1).map((a) => a.name).join(' › ')
-              const sub = [n.kind !== 'folder' ? n.host : null, path].filter(Boolean).join(' — ')
-              return (
-                <div
-                  key={n.id}
-                  onClick={(e) => {
-                    select(n.id)
-                    // Every second click in a row opens (quick repeated double clicks aren't lost).
-                    if (e.detail >= 2 && e.detail % 2 === 0) openResult(n.id)
-                  }}
-                  className="flex items-center gap-3 rounded-[6px] px-3 py-[6px] hover:bg-[var(--hover)]"
-                >
-                  <NodeIcon kind={n.kind} size={18} color={iconColor(n.kind)} />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate">{n.name || L.common.unnamed}</div>
-                    <div className="truncate text-[11px]" style={{ color: 'var(--text-2)' }}>
-                      {sub}
+          {query.trim() ? (
+            <div className="mt-4">
+              {results.length === 0 && (
+                <div className="py-6 text-center" style={{ color: 'var(--text-2)' }}>
+                  {L.home.nothingFound}
+                </div>
+              )}
+              {results.map((n) => {
+                const path = ancestry(nodes, n.id)
+                  .slice(0, -1)
+                  .map((a) => a.name)
+                  .join(' › ')
+                const sub = [n.kind !== 'folder' ? n.host : null, path].filter(Boolean).join(' — ')
+                return (
+                  <div
+                    key={n.id}
+                    onClick={(e) => {
+                      select(n.id)
+                      // Every second click in a row opens (quick repeated double clicks aren't lost).
+                      if (e.detail >= 2 && e.detail % 2 === 0) openResult(n.id)
+                    }}
+                    className="flex items-center gap-3 rounded-[6px] px-3 py-[6px] hover:bg-[var(--hover)]"
+                  >
+                    <NodeIcon kind={n.kind} size={18} color={iconColor(n.kind)} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate">{n.name || L.common.unnamed}</div>
+                      <div className="truncate text-[11px]" style={{ color: 'var(--text-2)' }}>
+                        {sub}
+                      </div>
                     </div>
                   </div>
-                </div>
-              )
-            })}
-          </div>
-        ) : (
-          <div className="mt-10 text-center" style={{ color: 'var(--text-2)' }}>
-            {total === 0 ? L.home.noConnections : L.home.total(total)}
-          </div>
-        )}
+                )
+              })}
+            </div>
+          ) : (
+            <div className="mt-10 text-center" style={{ color: 'var(--text-2)' }}>
+              {total === 0
+                ? L.home.noConnections
+                : [L.home.total(total), `RDP ${rdp}`, `SSH ${ssh}`, L.home.folders(count('folder'))].join('  ·  ')}
+            </div>
+          )}
+        </div>
       </div>
+      <HomeStatus />
+    </div>
+  )
+}
+
+/** "today, 09:00" / "yesterday, 09:00" / "27 November, 09:00" in the interface language. */
+function formatWhen(time: number, lang: string, L: ReturnType<typeof useT>): string {
+  const d = new Date(time)
+  const hm = d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const diff = Math.round((day(new Date()) - day(d)) / 86400000)
+  if (diff === 0) return L.home.today(hm)
+  if (diff === 1) return L.home.yesterday(hm)
+  return `${d.toLocaleDateString(lang, { day: 'numeric', month: 'long' })}, ${hm}`
+}
+
+/**
+ * Small grey line at the bottom of Home: last backup, version, VPN. Nothing runs in the background:
+ * the backup state is read when Home opens and when main reports a backup.
+ */
+function HomeStatus() {
+  const L = useT()
+  const lang = useStore((s) => s.settings.language)
+  const backupEnabled = useStore((s) => s.settings.backupEnabled)
+  const appInfo = useStore((s) => s.appInfo)
+  const update = useStore((s) => s.updateInfo)
+  const activeVpns = useStore((s) => s.activeVpns)
+  const nodes = useStore((s) => s.nodes)
+  const [backup, setBackup] = useState<BackupStatus | null>(null)
+
+  useEffect(() => {
+    const load = () => void window.orkestro.backups.status().then(setBackup)
+    load()
+    return window.orkestro.backups.onChanged(load)
+  }, [backupEnabled])
+
+  // VPN is shown only when some folder or connection uses one.
+  const usesVpn = useMemo(() => nodes.some((n) => (n.kind === 'folder' ? !!n.vpn : n.vpnMode === 'custom' && !!n.vpn)), [nodes])
+
+  const parts: ReactNode[] = []
+  if (backup) {
+    if (!backup.enabled) parts.push(L.home.backupOff)
+    else if (backup.error)
+      parts.push(
+        <button
+          key="backup"
+          className="no-drag hover:underline"
+          style={{ color: 'var(--warn)' }}
+          onClick={() => useStore.getState().setSettingsOpen(true, 'security')}
+        >
+          ⚠ {L.home.backupFailed(L.home.backupWhy[backup.error])}
+        </button>
+      )
+    else parts.push(backup.last ? L.home.backupAt(formatWhen(backup.last, lang, L)) : L.home.backupNone)
+  }
+  if (update?.newer && update.latest && update.url) {
+    const url = update.url
+    parts.push(
+      <button
+        key="update"
+        className="hover:underline"
+        style={{ color: 'var(--accent)' }}
+        onClick={() => void window.orkestro.app.openExternal(url)}
+      >
+        {L.home.updateAvailable(update.latest)}
+      </button>
+    )
+  } else if (appInfo) parts.push(update?.ok ? L.home.latest(appInfo.version) : L.home.version(appInfo.version))
+  if (usesVpn)
+    parts.push(
+      activeVpns.length ? (
+        <span key="vpn">
+          VPN: <span style={{ color: 'var(--live)' }}>{L.home.vpnOn(activeVpns.join(', '))}</span>
+        </span>
+      ) : (
+        L.home.vpnOff
+      )
+    )
+
+  return (
+    <div
+      className="flex shrink-0 flex-wrap items-center justify-center gap-x-2 px-4 py-[7px] text-[11px]"
+      style={{ color: 'var(--text-3)', borderTop: '1px solid var(--separator)' }}
+    >
+      {parts.map((p, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span>·</span>}
+          {p}
+        </Fragment>
+      ))}
     </div>
   )
 }

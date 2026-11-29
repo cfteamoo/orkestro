@@ -1,3 +1,15 @@
+## Orkestro 1.14 — Home status line, hide Home, File → Add
+
+- **Home** shows counts by type (connections, RDP, SSH, folders) and a status line at the bottom:
+  last backup (a warning that opens backup settings if it failed), version or available update, and
+  VPN state when some connection uses a VPN.
+- **View → Toggle Home Screen** (⌃⌘H) hides the Home tab; the choice is remembered.
+- Tabs no longer slide under the window buttons when the sidebar is hidden.
+- **File → Add ▸** Folder, RDP Connection, SSH Connection (same shortcuts as before).
+- "Export to Remote Desktop Manager" is now "Export for Remote Desktop Manager".
+- Folder properties: VPN comes before RDP.
+- The Home tab title follows the interface language.
+
 ## Orkestro 1.13 — Collapse All, calmer live icons, tidier settings
 
 - **Collapse All Folders** button in the toolbar (folder with a minus): folds every folder,

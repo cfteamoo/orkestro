@@ -15,7 +15,8 @@ const api: OrkestroApi = {
     showVaultInFinder: () => ipcRenderer.invoke(IPC.showVault),
     copyText: (text) => ipcRenderer.invoke(IPC.copyText, text),
     onMenu: (cb) => on<MenuCommand>(IPC.menu, cb),
-    onAccentChange: (cb) => on<string>(IPC.accentChanged, cb)
+    onAccentChange: (cb) => on<string>(IPC.accentChanged, cb),
+    onFullScreen: (cb) => on<boolean>(IPC.fullScreen, cb)
   },
   vault: {
     open: () => ipcRenderer.invoke(IPC.vaultOpen),
@@ -57,7 +58,9 @@ const api: OrkestroApi = {
     list: () => ipcRenderer.invoke(IPC.backupsList),
     now: () => ipcRenderer.invoke(IPC.backupsNow),
     restore: (name) => ipcRenderer.invoke(IPC.backupsRestore, name),
-    showInFinder: () => ipcRenderer.invoke(IPC.backupsShow)
+    showInFinder: () => ipcRenderer.invoke(IPC.backupsShow),
+    status: () => ipcRenderer.invoke(IPC.backupsStatus),
+    onChanged: (cb) => on<void>(IPC.backupsChanged, cb)
   },
   rdp: {
     open: (req) => ipcRenderer.invoke(IPC.rdpOpen, req),

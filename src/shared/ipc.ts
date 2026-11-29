@@ -21,6 +21,16 @@ export interface AppInfo {
   repoUrl: string
 }
 
+/** Why the last backup attempt failed: no space, no access, or anything else. */
+export type BackupError = 'no-space' | 'no-access' | 'other'
+
+export interface BackupStatus {
+  enabled: boolean
+  /** Time of the newest automatic or manual backup, null if there is none. */
+  last: number | null
+  error: BackupError | null
+}
+
 export interface UpdateInfo {
   ok: boolean
   current: string
@@ -38,6 +48,7 @@ export type MenuCommand =
   | 'about'
   | 'check-updates'
   | 'toggle-sidebar'
+  | 'toggle-home'
   | 'delete'
   | 'rename'
   | 'import-rdm'
@@ -107,6 +118,8 @@ export interface OrkestroApi {
     copyText(text: string): Promise<void>
     onMenu(cb: (cmd: MenuCommand) => void): () => void
     onAccentChange(cb: (color: string) => void): () => void
+    /** The window entered or left full screen (the traffic lights are hidden there). */
+    onFullScreen(cb: (full: boolean) => void): () => void
   }
   vault: {
     open(): Promise<VaultInfo>
@@ -160,6 +173,9 @@ export interface OrkestroApi {
     /** Restore a backup by file name (the current file is backed up first). */
     restore(name: string): Promise<{ ok: boolean; error?: string }>
     showInFinder(): Promise<void>
+    /** Last regular backup and the error of the last attempt, for the Home status line. */
+    status(): Promise<BackupStatus>
+    onChanged(cb: () => void): () => void
   }
   rdp: {
     open(req: RdpOpenRequest): Promise<{ ok: boolean; error?: string }>
@@ -255,6 +271,7 @@ export const IPC = {
   vaultReveal: 'vault:reveal',
   menu: 'app:menu',
   accentChanged: 'app:accent-changed',
+  fullScreen: 'app:full-screen',
   vaultOpen: 'vault:open',
   vaultUnlock: 'vault:unlock',
   vaultState: 'vault:state',
@@ -279,6 +296,8 @@ export const IPC = {
   backupsNow: 'backups:now',
   backupsRestore: 'backups:restore',
   backupsShow: 'backups:show',
+  backupsStatus: 'backups:status',
+  backupsChanged: 'backups:changed',
   rdpOpen: 'rdp:open',
   rdpMouse: 'rdp:mouse',
   rdpKey: 'rdp:key',

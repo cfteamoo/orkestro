@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { TreeNode, Settings, NodeKind, FolderNode, RdpNode, SshNode } from '@shared/model'
 import { DEFAULT_SETTINGS } from '@shared/model'
-import type { VaultInfo, AppInfo, SshStatusEvent, RdpFileEvent, RdmPicked } from '@shared/ipc'
+import type { VaultInfo, AppInfo, SshStatusEvent, RdpFileEvent, RdmPicked, UpdateInfo } from '@shared/ipc'
 import { removeNode, moveNode, nextOrder, newId, descendantIds } from '@shared/tree'
 import { strings } from '@shared/i18n'
 
@@ -50,6 +50,12 @@ interface State {
   settingsOpen: boolean
   aboutOpen: boolean
   sidebarVisible: boolean
+  /** Window in full screen: no traffic lights to leave room for. */
+  fullScreen: boolean
+  /** Result of the quiet update check on launch (null until checked or when it is off). */
+  updateInfo: UpdateInfo | null
+  /** Section the settings dialog opens on. */
+  settingsSection: string | null
   query: string
   notice: { title: string; lines: string[]; tone: 'ok' | 'warn' | 'error' } | null
   tabs: Tab[]
@@ -106,9 +112,10 @@ interface State {
   setQuery(q: string): void
   setRenaming(id: string | null): void
   openEditor(id: string | null): void
-  setSettingsOpen(v: boolean): void
+  setSettingsOpen(v: boolean, section?: string): void
   setAboutOpen(v: boolean): void
   toggleSidebar(): void
+  toggleHome(): void
 
   addFolder(): void
   addConnection(kind: Exclude<NodeKind, 'folder'>): void
@@ -177,6 +184,9 @@ export const useStore = create<State>((set, get) => ({
   settingsOpen: false,
   aboutOpen: false,
   sidebarVisible: true,
+  fullScreen: false,
+  updateInfo: null,
+  settingsSection: null,
   query: '',
   notice: null,
   tabs: [{ id: 'home', kind: 'home', title: 'Home' }],
@@ -456,9 +466,10 @@ export const useStore = create<State>((set, get) => ({
   setQuery: (query) => set({ query }),
   setRenaming: (renamingId) => set({ renamingId }),
   openEditor: (editingId) => set({ editingId }),
-  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setSettingsOpen: (settingsOpen, section) => set({ settingsOpen, settingsSection: section ?? null }),
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
   toggleSidebar: () => set((s) => ({ sidebarVisible: !s.sidebarVisible })),
+  toggleHome: () => get().updateSettings({ showHome: !get().settings.showHome }),
 
   addFolder() {
     const { nodes, selectedId } = get()

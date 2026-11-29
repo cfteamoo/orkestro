@@ -61,14 +61,27 @@ Kept up to date for the owner and for future sessions.
 - **1.13 — Collapse All, calmer live icons, tidier settings.** Toolbar v3 adds `collapse`
   (migration appends buttons per version), live icon = green outline + tint, symmetric log scale
   for the picture-scale slider, settings order.
+- **1.14 — Home status line, hide Home, File → Add.** `showHome` setting + View menu item; tab bar
+  leaves room for the traffic lights when the sidebar is hidden (not in full screen, via
+  `app:full-screen`); `backups:status` / `backups:changed` (main remembers the last backup error);
+  update check result kept in the store.
 
 ## Waiting for the owner
 
 - **.rdm files exported with a password** (Devolutions Crypto container): detected and explained,
   not imported. Exports without a password work with passwords.
-- **Testing 1.13 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
+- **Testing 1.14 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
   could only be compiled and unit-tested here, not run against a server.
 - **RDP local devices (later)**: smart card / e-signature token redirection (default off, global and per
   connection); COM ports only if FreeRDP on macOS supports them.
 - **Local terminal** (node-pty, native; builds on macOS).
 - **Certificate checks** in the RDP helper (currently the server certificate is accepted).
+- **Quick connect from the Home search (later)**: an address with no matches offers RDP (Enter) and
+  SSH (Option-Enter); `user@host` or `:22` puts SSH first, `:3389` RDP. Opens a session tab without a
+  tree entry, with a "Save as connection" button that opens the new-connection dialog prefilled.
+  Mockup approved by the owner.
+- **Company activity on Home (later)**: a table of top-level folders (companies) with server count,
+  connections today and over the last 7 days, sorted by activity; a row click reveals the folder.
+  Daily counts per connection stored inside the encrypted vault (kept 7 days, part of backups, never
+  exported). Counted: successful connects, including Open Another Session; not auto-reconnects or
+  failed attempts. Sort order still to be decided.
