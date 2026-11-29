@@ -16,6 +16,10 @@
 //     7 CURHIDE: (empty)
 //     8 CURDEF : (empty)
 //     9 LOG    : utf8 text ("connected", "error: ...", "closed", ...)
+//    10 FILES  : files copied on the server, lines "isDir\tsize\trelative/path"
+//    11 FPROGRESS: u8 direction (0 down, 1 up), u32 index, u32 count, u64 done, u64 total
+//    12 FDONE  : utf8 folder the files were downloaded to
+//    13 FERROR : utf8 message
 //   parent → helper (stdin): [u8 type][u32 len][payload]
 //     1 MOUSE  : u16 flags (PTR_FLAGS_*), u16 x, u16 y
 //     2 KEY    : u16 flags (KBD_FLAGS_*), u16 scancode
@@ -23,6 +27,9 @@
 //     4 UNICODE: u16 flags, u16 code
 //     5 WHEEL  : s16 delta (120 = one notch; positive = up/right), u8 horizontal
 //     6 CLIP   : utf8 text copied on the Mac
+//     7 FDOWNLOAD: utf8 folder to download the announced server files into
+//     8 FLOCAL : newline-separated absolute paths copied in Finder
+//     9 FDISMISS: forget the announced server files
 //
 // Arguments: host port user domain width height
 // Environment:
@@ -59,6 +66,9 @@
 #include <winpr/string.h>
 #include <winpr/synch.h>
 #include <winpr/user.h>
+
+#include "clipfiles.h"
+#include "proto.h"
 
 // The FreeRDP 3 client API requires the context to start with rdpClientContext
 // (which itself starts with rdpContext); otherwise FreeRDP writes past the struct.
@@ -107,18 +117,6 @@ static int g_proto_fd = STDOUT_FILENO;
 // FreeRDP calls back from several threads (channels, graphics pipeline): serialize writes.
 static pthread_mutex_t g_out_lock = PTHREAD_MUTEX_INITIALIZER;
 
-static void put_be16(uint8_t* p, uint16_t v) {
-  p[0] = (uint8_t)(v >> 8);
-  p[1] = (uint8_t)v;
-}
-
-static void put_be32(uint8_t* p, uint32_t v) {
-  p[0] = (uint8_t)(v >> 24);
-  p[1] = (uint8_t)(v >> 16);
-  p[2] = (uint8_t)(v >> 8);
-  p[3] = (uint8_t)v;
-}
-
 static int write_all(const void* buf, size_t len) {
   const uint8_t* p = (const uint8_t*)buf;
   while (len > 0) {
@@ -133,7 +131,7 @@ static int write_all(const void* buf, size_t len) {
   return 0;
 }
 
-static void send_msg(uint8_t type, const void* payload, uint32_t len) {
+void send_msg(uint8_t type, const void* payload, uint32_t len) {
   uint8_t hdr[5];
   hdr[0] = type;
   put_be32(hdr + 1, len);
@@ -142,7 +140,7 @@ static void send_msg(uint8_t type, const void* payload, uint32_t len) {
   pthread_mutex_unlock(&g_out_lock);
 }
 
-static void send_log(const char* s) { send_msg(9, s, (uint32_t)strlen(s)); }
+void send_log(const char* s) { send_msg(9, s, (uint32_t)strlen(s)); }
 
 static void send_size(uint16_t w, uint16_t h) {
   uint8_t p[4];
@@ -344,16 +342,24 @@ static pthread_mutex_t g_clip_lock = PTHREAD_MUTEX_INITIALIZER;
 static char* g_local_text = NULL; // last text copied on the Mac (owned by g_clip_lock)
 static int g_clip_ready = 0;
 
+// Offer what the Mac clipboard holds: files (copied in Finder) or text.
 static UINT clip_send_format_list(CliprdrClientContext* clip) {
-  CLIPRDR_FORMAT fmt = {.formatId = CF_UNICODETEXT, .formatName = NULL};
+  char fgdName[] = "FileGroupDescriptorW";
+  CLIPRDR_FORMAT text = {.formatId = CF_UNICODETEXT, .formatName = NULL};
+  CLIPRDR_FORMAT files = {.formatId = CF_LOCAL_FGD_ID, .formatName = fgdName};
   CLIPRDR_FORMAT_LIST list;
   memset(&list, 0, sizeof(list));
   list.common.msgType = CB_FORMAT_LIST;
-  pthread_mutex_lock(&g_clip_lock);
-  int have = g_local_text != NULL;
-  pthread_mutex_unlock(&g_clip_lock);
-  list.numFormats = have ? 1 : 0;
-  list.formats = have ? &fmt : NULL;
+  if (cf_has_local_files()) {
+    list.numFormats = 1;
+    list.formats = &files;
+  } else {
+    pthread_mutex_lock(&g_clip_lock);
+    int have = g_local_text != NULL;
+    pthread_mutex_unlock(&g_clip_lock);
+    list.numFormats = have ? 1 : 0;
+    list.formats = have ? &text : NULL;
+  }
   return clip->ClientFormatList(clip, &list);
 }
 
@@ -364,7 +370,9 @@ static UINT clip_monitor_ready(CliprdrClientContext* clip, const CLIPRDR_MONITOR
   general.capabilitySetType = CB_CAPSTYPE_GENERAL;
   general.capabilitySetLength = CB_CAPSTYPE_GENERAL_LEN;
   general.version = CB_CAPS_VERSION_2;
-  general.generalFlags = CB_USE_LONG_FORMAT_NAMES;
+  // File streams on; no local file paths are sent to the server.
+  general.generalFlags = CB_USE_LONG_FORMAT_NAMES | CB_STREAM_FILECLIP_ENABLED | CB_FILECLIP_NO_FILE_PATHS |
+                         CB_HUGE_FILE_SUPPORT_ENABLED;
   CLIPRDR_CAPABILITIES caps;
   memset(&caps, 0, sizeof(caps));
   caps.common.msgType = CB_CLIP_CAPS;
@@ -389,6 +397,8 @@ static UINT clip_server_format_list(CliprdrClientContext* clip, const CLIPRDR_FO
   resp.common.msgFlags = CB_RESPONSE_OK;
   UINT rc = clip->ClientFormatListResponse(clip, &resp);
   if (rc != CHANNEL_RC_OK) return rc;
+  // Files take priority over text (Windows offers both when files are copied).
+  if (cf_on_server_format_list(clip, list)) return CHANNEL_RC_OK;
   for (UINT32 i = 0; i < list->numFormats; i++) {
     if (list->formats[i].formatId == CF_UNICODETEXT) {
       CLIPRDR_FORMAT_DATA_REQUEST req;
@@ -409,6 +419,7 @@ static UINT clip_server_format_list_response(CliprdrClientContext* clip, const C
 
 // The server pastes: answer with the Mac text in UTF-16LE.
 static UINT clip_server_data_request(CliprdrClientContext* clip, const CLIPRDR_FORMAT_DATA_REQUEST* req) {
+  if (cf_on_data_request(clip, req)) return CHANNEL_RC_OK;
   CLIPRDR_FORMAT_DATA_RESPONSE resp;
   memset(&resp, 0, sizeof(resp));
   resp.common.msgType = CB_FORMAT_DATA_RESPONSE;
@@ -434,6 +445,7 @@ static UINT clip_server_data_request(CliprdrClientContext* clip, const CLIPRDR_F
 // The server copied: forward the text to the Mac.
 static UINT clip_server_data_response(CliprdrClientContext* clip, const CLIPRDR_FORMAT_DATA_RESPONSE* resp) {
   (void)clip;
+  if (cf_on_data_response(resp)) return CHANNEL_RC_OK;
   if (resp->common.msgFlags != CB_RESPONSE_OK || !resp->requestedFormatData || resp->common.dataLen < 2)
     return CHANNEL_RC_OK;
   size_t outlen = 0;
@@ -454,9 +466,12 @@ static void clip_init(CliprdrClientContext* clip) {
   clip->ServerFormatListResponse = clip_server_format_list_response;
   clip->ServerFormatDataRequest = clip_server_data_request;
   clip->ServerFormatDataResponse = clip_server_data_response;
+  clip->ServerFileContentsRequest = cf_on_file_contents_request;
+  clip->ServerFileContentsResponse = cf_on_file_contents_response;
 }
 
 static void clip_set_local_text(const char* text, size_t len) {
+  cf_clear_local_files(); // text replaces files on the Mac clipboard
   pthread_mutex_lock(&g_clip_lock);
   free(g_local_text);
   g_local_text = (char*)malloc(len + 1);
@@ -713,6 +728,26 @@ static void process_input(rdpContext* context, InBuf* in) {
         break;
       case 6:
         clip_set_local_text((const char*)p, len);
+        break;
+      case 7: { // FDOWNLOAD
+        char dir[PATH_MAX];
+        size_t n = len < sizeof(dir) - 1 ? len : sizeof(dir) - 1;
+        memcpy(dir, p, n);
+        dir[n] = 0;
+        cf_download(g_clip, dir);
+        break;
+      }
+      case 8: // FLOCAL
+        if (cf_set_local_files((const char*)p, len)) {
+          pthread_mutex_lock(&g_clip_lock);
+          free(g_local_text);
+          g_local_text = NULL;
+          pthread_mutex_unlock(&g_clip_lock);
+          if (g_clip && g_clip_ready) clip_send_format_list(g_clip);
+        }
+        break;
+      case 9: // FDISMISS
+        cf_dismiss();
         break;
       default:
         break;

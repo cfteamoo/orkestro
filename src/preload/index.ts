@@ -63,7 +63,10 @@ const api: OrkestroApi = {
     onFrame: (cb) => on(IPC.rdpFrame, cb),
     onStatus: (cb) => on(IPC.rdpStatus, cb),
     onInfo: (cb) => on(IPC.rdpInfo, cb),
-    onCursor: (cb) => on(IPC.rdpCursor, cb)
+    onCursor: (cb) => on(IPC.rdpCursor, cb),
+    filesDownload: (sessionId) => ipcRenderer.send(IPC.rdpFilesDownload, sessionId),
+    filesDismiss: (sessionId) => ipcRenderer.send(IPC.rdpFilesDismiss, sessionId),
+    onFiles: (cb) => on(IPC.rdpFiles, cb)
   }
 }
 

@@ -98,13 +98,24 @@ function createWindow(): void {
     status: (sessionId, status, message) => {
       emit(IPC.rdpStatus, { sessionId, status, message })
       if (status === 'ready') clipSync?.sessionReady(sessionId)
-      if (status === 'closed' || status === 'error') void vpnCtl?.release(sessionId)
+      if (status === 'closed' || status === 'error') {
+        clipSync?.sessionClosed(sessionId)
+        void vpnCtl?.release(sessionId)
+      }
     },
     info: (sessionId, text) => emit(IPC.rdpInfo, { sessionId, text }),
-    clipboard: (_sessionId, text) => clipSync?.fromRemote(text),
-    cursor: (sessionId, c) => emit(IPC.rdpCursor, { sessionId, ...c })
+    clipboard: (sessionId, text) => clipSync?.fromRemote(sessionId, text),
+    cursor: (sessionId, c) => emit(IPC.rdpCursor, { sessionId, ...c }),
+    files: (sessionId, list) => clipSync?.remoteFiles(sessionId, list),
+    fileProgress: (sessionId, p) => clipSync?.progress(sessionId, p),
+    filesDone: (sessionId, dir) => clipSync?.downloaded(sessionId, dir),
+    filesError: (sessionId, message) => clipSync?.failed(sessionId, message)
   })
-  clipSync = new ClipboardSync(rdp)
+  clipSync = new ClipboardSync(
+    rdp,
+    (e) => emit(IPC.rdpFiles, e),
+    join(app.getPath('temp'), 'Orkestro-clipboard')
+  )
 
   trackWindowState(win, winState)
   win.once('ready-to-show', () => win?.show())
@@ -287,8 +298,11 @@ function registerIpc(): void {
   ipcMain.on(IPC.rdpFocus, (e, focused: boolean) => e.sender.setIgnoreMenuShortcuts(!!focused))
   ipcMain.on(IPC.rdpClose, (_e, id: string) => {
     rdp?.close(id)
+    clipSync?.sessionClosed(id)
     void vpnCtl?.release(id)
   })
+  ipcMain.on(IPC.rdpFilesDownload, (_e, id: string) => clipSync?.download(id))
+  ipcMain.on(IPC.rdpFilesDismiss, (_e, id: string) => clipSync?.dismiss(id))
   ipcMain.handle(IPC.vpnList, () => listVpns())
   ipcMain.handle(IPC.vpnDisconnect, (_e, name: string) => vpnCtl?.disconnect(name))
 }

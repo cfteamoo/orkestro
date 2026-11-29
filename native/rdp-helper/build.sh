@@ -17,5 +17,5 @@ if [ "$(uname)" = "Darwin" ]; then
 fi
 
 CC="${CC:-clang}"
-$CC -O2 -Wall -Wno-deprecated-declarations $EXTRA -o "$OUT" helper.c $CFLAGS $LIBS
+$CC -O2 -Wall -Wno-deprecated-declarations $EXTRA -o "$OUT" helper.c clipfiles.c $CFLAGS $LIBS
 echo "built $OUT"

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { SessionOverlay } from './SessionOverlay'
+import { FileTransfer } from './FileTransfer'
 import type { Tab } from '../store'
 import { takeCreds, useStore } from '../store'
 import {
@@ -290,6 +291,7 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   return (
     <div ref={wrapRef} className="relative flex h-full w-full items-center justify-center overflow-hidden" style={{ background: 'var(--content)' }}>
       <SessionOverlay tab={tab} />
+      <FileTransfer sessionId={tab.id} />
       <canvas
         ref={canvasRef}
         tabIndex={0}
