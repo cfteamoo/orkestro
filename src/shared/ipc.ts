@@ -104,15 +104,29 @@ export interface OrkestroApi {
     onData(cb: (e: { sessionId: string; data: string }) => void): () => void
     onStatus(cb: (e: SshStatusEvent) => void): () => void
   }
+  vpn: {
+    /** VPN services from System Settings (modems hidden, full names). */
+    list(): Promise<import('./vpn').VpnService[]>
+    disconnect(name: string): Promise<void>
+    onStep(cb: (e: { sessionId: string; step: { name: string; done: boolean } | null }) => void): () => void
+    onActive(cb: (names: string[]) => void): () => void
+  }
   rdp: {
     open(req: RdpOpenRequest): Promise<{ ok: boolean; error?: string }>
     mouse(sessionId: string, flags: number, x: number, y: number): void
     key(sessionId: string, flags: number, code: number): void
     unicode(sessionId: string, flags: number, code: number): void
-    wheel(sessionId: string, delta: number): void
+    /** delta in RDP units (120 = one notch; positive = up / right). */
+    wheel(sessionId: string, delta: number, horizontal: boolean): void
+    /** Ask the server to resize the remote desktop (Display Control). */
+    resize(sessionId: string, width: number, height: number): void
+    /** While an RDP view has focus, menu shortcuts (⌘N, ⌘W, ⌘C…) go to the server. */
+    focus(focused: boolean): void
     close(sessionId: string): void
     onFrame(cb: (e: RdpFrameEvent) => void): () => void
     onStatus(cb: (e: RdpStatusEvent) => void): () => void
+    onInfo(cb: (e: { sessionId: string; text: string }) => void): () => void
+    onCursor(cb: (e: RdpCursorEvent) => void): () => void
   }
 }
 
@@ -130,6 +144,12 @@ export interface RdpStatusEvent {
   status: 'connecting' | 'ready' | 'closed' | 'error'
   message?: string
 }
+
+export type RdpCursorEvent =
+  | { sessionId: string; kind: 'cursor-new'; id: number; w: number; h: number; hotX: number; hotY: number; bgra: Uint8Array }
+  | { sessionId: string; kind: 'cursor-set'; id: number }
+  | { sessionId: string; kind: 'cursor-hide' }
+  | { sessionId: string; kind: 'cursor-default' }
 
 export type RdpFrameEvent =
   | { sessionId: string; kind: 'size'; w: number; h: number }
@@ -183,7 +203,15 @@ export const IPC = {
   rdpWheel: 'rdp:wheel',
   rdpClose: 'rdp:close',
   rdpFrame: 'rdp:frame',
-  rdpStatus: 'rdp:status'
+  rdpStatus: 'rdp:status',
+  rdpResize: 'rdp:resize',
+  rdpFocus: 'rdp:focus',
+  rdpInfo: 'rdp:info',
+  rdpCursor: 'rdp:cursor',
+  vpnList: 'vpn:list',
+  vpnDisconnect: 'vpn:disconnect',
+  vpnStep: 'vpn:step',
+  vpnActive: 'vpn:active'
 } as const
 
 export const REPO_OWNER = 'cfteamoo'

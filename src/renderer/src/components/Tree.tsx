@@ -102,7 +102,7 @@ export function Tree() {
           }
           break
         case 'o':
-          if (e.metaKey && cur && cur.kind !== 'folder') {
+          if (e.metaKey && cur) {
             e.preventDefault()
             openEditor(cur.id)
           }
@@ -164,6 +164,9 @@ export function Tree() {
             { label: 'Copy Password', disabled: !node.password, onClick: () => void useStore.getState().copyPassword(node.id) },
             'separator'
           ] as MenuEntry[])
+        : []),
+      ...(node.kind === 'folder'
+        ? ([{ label: 'Properties…', shortcut: '⌘O', onClick: () => openEditor(node.id) }, 'separator'] as MenuEntry[])
         : []),
       { label: 'Rename', shortcut: '↩', onClick: () => setRenaming(node.id) },
       'separator',

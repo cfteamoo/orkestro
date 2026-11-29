@@ -1,16 +1,31 @@
-import { useMemo, useRef, useEffect } from 'react'
+import { useMemo, useRef, useEffect, useState } from 'react'
 import { useStore } from '../store'
 import { searchNodes, ancestry } from '@shared/tree'
 import { HomeIcon, SearchIcon, NodeIcon, CloseIcon, SshIcon, RdpIcon } from '../icons'
 import { useIconColor } from '../theme'
 import { TerminalView } from './Terminal'
 import { RdpView } from './RdpView'
+import { ContextMenu, type MenuEntry } from './ContextMenu'
+import type { Tab } from '../store'
 
 /** Рабочая область: панель вкладок + содержимое. Home всегда есть; SSH-сессии — отдельные вкладки. */
 export function Main() {
   const tabs = useStore((s) => s.tabs)
   const activeTab = useStore((s) => s.activeTab)
+  const activeVpns = useStore((s) => s.activeVpns)
   const { setActiveTab, closeTab } = useStore.getState()
+  const [tabMenu, setTabMenu] = useState<{ x: number; y: number; tab: Tab } | null>(null)
+
+  const tabMenuItems = (t: Tab): MenuEntry[] => [
+    ...(t.kind === 'rdp'
+      ? ([
+          { label: 'Connection Info', onClick: () => useStore.getState().setInfoTab(t.id) },
+          { label: 'Reconnect', onClick: () => useStore.getState().reconnectTab(t.id) },
+          'separator'
+        ] as MenuEntry[])
+      : []),
+    { label: 'Close Tab', onClick: () => closeTab(t.id) }
+  ]
 
   return (
     <main className="flex h-full min-w-0 flex-1 flex-col" style={{ background: 'var(--content)' }}>
@@ -26,6 +41,10 @@ export function Main() {
               key={t.id}
               title={err ?? t.title}
               onMouseDown={() => setActiveTab(t.id)}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                if (t.kind !== 'home') setTabMenu({ x: e.clientX, y: e.clientY, tab: t })
+              }}
               className="no-drag group flex h-[26px] max-w-[200px] items-center gap-[6px] rounded-[6px] px-[9px] text-[12px]"
               style={{ background: act ? 'var(--hover)' : undefined, opacity: t.status === 'closed' ? 0.5 : 1 }}
             >
@@ -49,8 +68,26 @@ export function Main() {
             </div>
           )
         })}
+        <div className="flex-1" />
+        {activeVpns.map((name) => (
+          <button
+            key={name}
+            title={`VPN «${name}» подключён Orkestro — нажмите, чтобы отключить`}
+            onClick={() => {
+              if (window.confirm(`Отключить VPN «${name}»?`)) void window.orkestro.vpn.disconnect(name)
+            }}
+            className="no-drag flex h-[24px] items-center gap-[6px] rounded-[6px] px-2 text-[11px] hover:bg-[var(--hover)]"
+            style={{ color: 'var(--text-2)' }}
+          >
+            <span className="h-[7px] w-[7px] rounded-full" style={{ background: 'var(--live)' }} />
+            <span className="max-w-[140px] truncate">{name}</span>
+          </button>
+        ))}
       </div>
 
+      {tabMenu && (
+        <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.tab)} onClose={() => setTabMenu(null)} />
+      )}
       <div className="relative min-h-0 flex-1">
         <div className="absolute inset-0" style={{ display: activeTab === 'home' ? 'block' : 'none' }}>
           <HomeView />

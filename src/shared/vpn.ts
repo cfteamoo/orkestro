@@ -1,0 +1,94 @@
+// VPN helpers shared by main and renderer: parsing macOS tool output and picking the VPN
+// a connection needs. Pure functions (the commands themselves run in src/main/vpn.ts).
+
+import type { TreeNode } from './model'
+import { ancestry } from './tree'
+
+export type VpnState = 'connected' | 'connecting' | 'disconnected' | 'disconnecting' | 'invalid' | 'unknown'
+
+export interface VpnService {
+  /** Service ID (UUID) — what scutil commands use. */
+  id: string
+  /** Full name as shown in System Settings (from networksetup; scutil truncates long names). */
+  name: string
+  /** scutil type, e.g. "PPP:L2TP", "IPSec", "VPN:com.wireguard.macos". */
+  type: string
+  state: VpnState
+}
+
+function toState(s: string): VpnState {
+  const v = s.trim().toLowerCase()
+  if (v === 'connected') return 'connected'
+  if (v === 'connecting') return 'connecting'
+  if (v === 'disconnected') return 'disconnected'
+  if (v === 'disconnecting') return 'disconnecting'
+  if (v === 'invalid') return 'invalid'
+  return 'unknown'
+}
+
+/**
+ * `scutil --nc list` lines look like:
+ *   * (Disconnected)   5D0B9A3C-1A2B-4C5D-8E9F-0123456789AB PPP --> L2TP   "Office VPN"   [PPP:L2TP]
+ * Modems (PPP over serial) are hidden.
+ */
+export type NcEntry = Omit<VpnService, 'name'> & { shortName: string }
+
+export function parseNcList(out: string): NcEntry[] {
+  const res: NcEntry[] = []
+  for (const line of out.split('\n')) {
+    const m = line.match(/\(([^)]+)\)\s+([0-9A-F-]{36})\s+.*?"(.*)"\s+\[([^\]]+)\]\s*$/i)
+    if (!m) continue
+    const [, state, id, shortName, type] = m
+    if (/modem|serial/i.test(type!)) continue
+    res.push({ id: id!, shortName: shortName!, type: type!, state: toState(state!) })
+  }
+  return res
+}
+
+/** `networksetup -listallnetworkservices`: first line is a legend; '*' marks disabled services. */
+export function parseServices(out: string): string[] {
+  return out
+    .split('\n')
+    .slice(1)
+    .map((l) => l.replace(/^\*\s*/, '').trimEnd())
+    .filter((l) => l.length > 0)
+}
+
+/** Full service name for a (possibly truncated) scutil name. */
+export function fullName(shortName: string, services: string[]): string {
+  const base = shortName.replace(/(\.\.\.|…)$/, '')
+  if (services.includes(shortName)) return shortName
+  const matches = services.filter((s) => s.startsWith(base))
+  return matches.length === 1 ? matches[0]! : shortName
+}
+
+export function mergeVpnList(ncOut: string, servicesOut: string): VpnService[] {
+  const services = parseServices(servicesOut)
+  return parseNcList(ncOut).map((e) => ({ id: e.id, type: e.type, state: e.state, name: fullName(e.shortName, services) }))
+}
+
+export function isL2tp(type: string): boolean {
+  return /l2tp/i.test(type)
+}
+
+/** First line of `scutil --nc status <id>`. */
+export function parseStatus(out: string): VpnState {
+  return toState(out.split('\n')[0] ?? '')
+}
+
+/**
+ * The VPN a connection needs: its own service, none, or (default) the nearest folder above
+ * it that has one.
+ */
+export function resolveVpn(nodes: TreeNode[], nodeId: string): string | null {
+  const chain = ancestry(nodes, nodeId)
+  const node = chain[chain.length - 1]
+  if (!node || node.kind === 'folder') return null
+  if (node.vpnMode === 'none') return null
+  if (node.vpnMode === 'custom') return node.vpn || null
+  for (let i = chain.length - 2; i >= 0; i--) {
+    const f = chain[i]!
+    if (f.kind === 'folder' && f.vpn) return f.vpn
+  }
+  return null
+}

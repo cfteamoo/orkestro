@@ -64,7 +64,12 @@ export function migrate(obj: Record<string, unknown>): VaultFile {
   }
 
   const savedSettings = (obj.settings as Partial<Settings> | undefined) ?? {}
-  const settings: Settings = { ...DEFAULT_SETTINGS, ...savedSettings }
+  const settings: Settings = {
+    ...DEFAULT_SETTINGS,
+    ...savedSettings,
+    rdpPerf: { ...DEFAULT_SETTINGS.rdpPerf, ...(savedSettings.rdpPerf ?? {}) },
+    rdpMods: { ...DEFAULT_SETTINGS.rdpMods, ...(savedSettings.rdpMods ?? {}) }
+  }
   // Toolbars saved before v2 don't know the new buttons: append them once.
   if (savedSettings.toolbar && (savedSettings.toolbarVersion ?? 1) < TOOLBAR_VERSION) {
     settings.toolbar = [...savedSettings.toolbar, ...TOOLBAR_V2_BUTTONS.filter((b) => !savedSettings.toolbar!.includes(b))]

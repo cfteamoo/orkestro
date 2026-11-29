@@ -1,5 +1,6 @@
-// Менеджер RDP-сессий. Каждая сессия — вспомогательный процесс ork-rdp-helper (FreeRDP).
-// Из его stdout читаем картинку (size/tile), в stdin пишем ввод (мышь/клавиши/колесо).
+// RDP session manager. Each session is a helper process (ork-rdp-helper, FreeRDP).
+// Frames, info, clipboard and cursor messages come from its protocol output; input,
+// resize requests and clipboard text go to its stdin. See native/rdp-helper/helper.c.
 
 import { spawn, type ChildProcess } from 'node:child_process'
 import { join } from 'node:path'
@@ -14,20 +15,31 @@ export interface RdpConnectInfo {
   password?: string
   width: number
   height: number
+  /** ORK_RDP_OPTS: graphics mode and performance flags. */
+  options: string
 }
 
 export type RdpStatus = 'connecting' | 'ready' | 'closed' | 'error'
+
+export type RdpCursor =
+  | { kind: 'cursor-new'; id: number; w: number; h: number; hotX: number; hotY: number; bgra: Buffer }
+  | { kind: 'cursor-set'; id: number }
+  | { kind: 'cursor-hide' }
+  | { kind: 'cursor-default' }
 
 export interface RdpOut {
   size: (sessionId: string, w: number, h: number) => void
   tile: (sessionId: string, x: number, y: number, w: number, h: number, bgra: Buffer) => void
   status: (sessionId: string, status: RdpStatus, message?: string) => void
+  info: (sessionId: string, text: string) => void
+  clipboard: (sessionId: string, text: string) => void
+  cursor: (sessionId: string, c: RdpCursor) => void
 }
 
 interface Session {
   proc: ChildProcess
   buf: Buffer
-  /** Последние строки журнала helper (stderr) — показываем при ошибке. */
+  /** Last helper log lines (stderr), shown when the connection fails. */
   log: string[]
   error?: string
   ready: boolean
@@ -36,12 +48,12 @@ interface Session {
 const LOG_LINES = 30
 
 function helperPath(): string {
-  // В собранном приложении — в ресурсах; в разработке — в native/rdp-helper/build.
+  // Packaged: Contents/Resources/rdp; development: native/rdp-helper/build.
   if (app.isPackaged) return join(process.resourcesPath, 'rdp', 'ork-rdp-helper')
   return join(app.getAppPath(), 'native/rdp-helper/build/ork-rdp-helper')
 }
 
-// Кодирование сообщений для stdin helper: [u8 type][u32 len][payload], big-endian.
+// Messages for the helper's stdin: [u8 type][u32 len][payload], big-endian.
 function msg(type: number, payload: Buffer): Buffer {
   const h = Buffer.alloc(5)
   h.writeUInt8(type, 0)
@@ -54,6 +66,15 @@ export class RdpManager {
 
   constructor(private out: RdpOut) {}
 
+  get sessionIds(): string[] {
+    return [...this.sessions.keys()]
+  }
+
+  isReady(sessionId: string): boolean {
+    return this.sessions.get(sessionId)?.ready ?? false
+  }
+
+  /** Opening a session with an existing id always ends the old process first. */
   open(info: RdpConnectInfo): void {
     if (this.sessions.has(info.sessionId)) this.close(info.sessionId)
     this.out.status(info.sessionId, 'connecting')
@@ -64,7 +85,7 @@ export class RdpManager {
         helperPath(),
         [info.host, String(info.port), info.username, info.domain, String(info.width), String(info.height)],
         {
-          env: { ...process.env, ORK_RDP_PW: info.password ?? '', WLOG_LEVEL: 'INFO' },
+          env: { ...process.env, ORK_RDP_PW: info.password ?? '', ORK_RDP_OPTS: info.options, WLOG_LEVEL: 'INFO' },
           stdio: ['pipe', 'pipe', 'pipe']
         }
       )
@@ -92,7 +113,9 @@ export class RdpManager {
       this.out.status(info.sessionId, 'error', sess.error)
     })
     proc.on('exit', (code, signal) => {
-      this.sessions.delete(info.sessionId)
+      // A newer process may already own this id (reconnect): only clean up our own entry.
+      if (this.sessions.get(info.sessionId) === sess) this.sessions.delete(info.sessionId)
+      else return
       if (sess.error || (!sess.ready && code !== 0)) {
         const head = sess.error ?? `RDP-модуль завершился (код ${code ?? signal})`
         this.out.status(info.sessionId, 'error', [head, '', ...sess.log.slice(-12)].join('\n'))
@@ -110,18 +133,53 @@ export class RdpManager {
       const len = b.readUInt32BE(off + 1)
       if (b.length - off - 5 < len) break
       const p = b.subarray(off + 5, off + 5 + len)
-      if (type === 1 && len >= 4) {
-        this.out.size(sessionId, p.readUInt16BE(0), p.readUInt16BE(2))
-      } else if (type === 2 && len >= 8) {
-        const x = p.readUInt16BE(0), y = p.readUInt16BE(2), w = p.readUInt16BE(4), h = p.readUInt16BE(6)
-        this.out.tile(sessionId, x, y, w, h, Buffer.from(p.subarray(8)))
-      } else if (type === 9) {
-        const text = p.toString('utf8')
-        if (text === 'connected') {
-          sess.ready = true
-          this.out.status(sessionId, 'ready')
-        } else if (text.startsWith('error:')) {
-          sess.error = text.slice(6).trim()
+      switch (type) {
+        case 1:
+          if (len >= 4) this.out.size(sessionId, p.readUInt16BE(0), p.readUInt16BE(2))
+          break
+        case 2:
+          if (len >= 8) {
+            const x = p.readUInt16BE(0), y = p.readUInt16BE(2), w = p.readUInt16BE(4), h = p.readUInt16BE(6)
+            this.out.tile(sessionId, x, y, w, h, Buffer.from(p.subarray(8)))
+          }
+          break
+        case 3:
+          this.out.info(sessionId, p.toString('utf8'))
+          break
+        case 4:
+          this.out.clipboard(sessionId, p.toString('utf8'))
+          break
+        case 5:
+          if (len >= 12) {
+            this.out.cursor(sessionId, {
+              kind: 'cursor-new',
+              id: p.readUInt32BE(0),
+              w: p.readUInt16BE(4),
+              h: p.readUInt16BE(6),
+              hotX: p.readUInt16BE(8),
+              hotY: p.readUInt16BE(10),
+              bgra: Buffer.from(p.subarray(12))
+            })
+          }
+          break
+        case 6:
+          if (len >= 4) this.out.cursor(sessionId, { kind: 'cursor-set', id: p.readUInt32BE(0) })
+          break
+        case 7:
+          this.out.cursor(sessionId, { kind: 'cursor-hide' })
+          break
+        case 8:
+          this.out.cursor(sessionId, { kind: 'cursor-default' })
+          break
+        case 9: {
+          const text = p.toString('utf8')
+          if (text === 'connected') {
+            sess.ready = true
+            this.out.status(sessionId, 'ready')
+          } else if (text.startsWith('error:')) {
+            sess.error = text.slice(6).trim()
+          }
+          break
         }
       }
       off += 5 + len
@@ -149,6 +207,13 @@ export class RdpManager {
     this.send(sessionId, msg(2, p))
   }
 
+  resize(sessionId: string, w: number, h: number): void {
+    const p = Buffer.alloc(4)
+    p.writeUInt16BE(Math.max(0, Math.min(0xffff, Math.round(w))), 0)
+    p.writeUInt16BE(Math.max(0, Math.min(0xffff, Math.round(h))), 2)
+    this.send(sessionId, msg(3, p))
+  }
+
   unicode(sessionId: string, flags: number, code: number): void {
     const p = Buffer.alloc(4)
     p.writeUInt16BE(flags & 0xffff, 0)
@@ -156,22 +221,28 @@ export class RdpManager {
     this.send(sessionId, msg(4, p))
   }
 
-  wheel(sessionId: string, delta: number): void {
-    const p = Buffer.alloc(2)
-    p.writeInt16BE(Math.max(-32768, Math.min(32767, delta)), 0)
+  /** delta in RDP units (120 = one notch; positive = up / right). */
+  wheel(sessionId: string, delta: number, horizontal: boolean): void {
+    const p = Buffer.alloc(3)
+    p.writeInt16BE(Math.max(-32768, Math.min(32767, Math.round(delta))), 0)
+    p.writeUInt8(horizontal ? 1 : 0, 2)
     this.send(sessionId, msg(5, p))
+  }
+
+  clipboard(sessionId: string, text: string): void {
+    this.send(sessionId, msg(6, Buffer.from(text, 'utf8')))
   }
 
   close(sessionId: string): void {
     const s = this.sessions.get(sessionId)
     if (!s) return
+    this.sessions.delete(sessionId)
     try {
       s.proc.stdin?.end()
       s.proc.kill()
     } catch {
-      /* noop */
+      /* already gone */
     }
-    this.sessions.delete(sessionId)
   }
 
   closeAll(): void {

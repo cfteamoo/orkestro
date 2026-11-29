@@ -43,15 +43,25 @@ const api: OrkestroApi = {
     onData: (cb) => on(IPC.sshData, cb),
     onStatus: (cb) => on(IPC.sshStatus, cb)
   },
+  vpn: {
+    list: () => ipcRenderer.invoke(IPC.vpnList),
+    disconnect: (name) => ipcRenderer.invoke(IPC.vpnDisconnect, name),
+    onStep: (cb) => on(IPC.vpnStep, cb),
+    onActive: (cb) => on(IPC.vpnActive, cb)
+  },
   rdp: {
     open: (req) => ipcRenderer.invoke(IPC.rdpOpen, req),
     mouse: (sessionId, flags, x, y) => ipcRenderer.send(IPC.rdpMouse, sessionId, flags, x, y),
     key: (sessionId, flags, code) => ipcRenderer.send(IPC.rdpKey, sessionId, flags, code),
     unicode: (sessionId, flags, code) => ipcRenderer.send(IPC.rdpUnicode, sessionId, flags, code),
-    wheel: (sessionId, delta) => ipcRenderer.send(IPC.rdpWheel, sessionId, delta),
+    wheel: (sessionId, delta, horizontal) => ipcRenderer.send(IPC.rdpWheel, sessionId, delta, horizontal),
+    resize: (sessionId, width, height) => ipcRenderer.send(IPC.rdpResize, sessionId, width, height),
+    focus: (focused) => ipcRenderer.send(IPC.rdpFocus, focused),
     close: (sessionId) => ipcRenderer.send(IPC.rdpClose, sessionId),
     onFrame: (cb) => on(IPC.rdpFrame, cb),
-    onStatus: (cb) => on(IPC.rdpStatus, cb)
+    onStatus: (cb) => on(IPC.rdpStatus, cb),
+    onInfo: (cb) => on(IPC.rdpInfo, cb),
+    onCursor: (cb) => on(IPC.rdpCursor, cb)
   }
 }
 
