@@ -13,7 +13,7 @@ import { VpnController, listVpns } from './vpn'
 import { resolveVpn } from '@shared/vpn'
 import { RdpManager } from './rdp/manager'
 import type { SshOpenRequest, RdpOpenRequest } from '@shared/ipc'
-import { resolveGfx, resolvePerf, resolveHighDpi, helperOptions } from '@shared/rdp'
+import { resolveGfx, resolvePerf, resolveRdp, helperOptions } from '@shared/rdp'
 import { ClipboardSync } from './rdp/clipboard'
 import { loadLang, setLang, T } from './i18n'
 
@@ -351,7 +351,13 @@ function registerIpc(): void {
       password,
       width: req.width,
       height: req.height,
-      options: helperOptions(gfx, resolvePerf(node, settings), resolveHighDpi(node, settings))
+      // Windows scale comes from the view (it depends on the window and the display); the rest
+      // from the connection and global settings.
+      options: helperOptions(gfx, resolvePerf(node, settings), {
+        desktopScale: req.desktopScale,
+        deviceScale: req.deviceScale,
+        display: resolveRdp(node, settings)
+      })
     })
     clipSync?.start()
     return { ok: true }

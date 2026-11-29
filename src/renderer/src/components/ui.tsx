@@ -126,6 +126,61 @@ export function Row({
   )
 }
 
+/** A full-width row with a slider: label and value on top, the track below, end labels under it. */
+export function SliderRow({
+  label,
+  value,
+  min,
+  max,
+  step,
+  marks,
+  hint,
+  format,
+  onChange
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  step: number
+  /** Labels under the track: left, middle, right. */
+  marks?: [string, string, string]
+  hint?: string
+  format: (v: number) => string
+  onChange: (v: number) => void
+}) {
+  return (
+    <div className="px-3 py-[10px] [&+&]:border-t" style={{ borderColor: 'var(--separator)' }}>
+      <div className="flex items-center justify-between">
+        <span>{label}</span>
+        <span style={{ color: 'var(--text-2)' }}>{format(value)}</span>
+      </div>
+      <input
+        type="range"
+        className="mt-2 w-full"
+        style={{ accentColor: 'var(--accent)' }}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+      {marks && (
+        <div className="flex justify-between text-[11px]" style={{ color: 'var(--text-2)' }}>
+          <span>{marks[0]}</span>
+          <span>{marks[1]}</span>
+          <span>{marks[2]}</span>
+        </div>
+      )}
+      {hint && (
+        <div className="mt-1 text-[11px]" style={{ color: 'var(--text-2)' }}>
+          {hint}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
   return (
     <button

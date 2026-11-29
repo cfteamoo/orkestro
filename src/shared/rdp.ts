@@ -1,6 +1,6 @@
 // RDP option resolution and input helpers shared by main and renderer. Pure functions.
 
-import type { TreeNode, Settings, GfxMode, PerfKey, ModKey, ModTarget, RdpNode, ScrollSpeed, RdpScale } from './model'
+import type { TreeNode, Settings, GfxMode, PerfKey, ModKey, ModTarget, RdpNode, ScrollSpeed, RdpResolution, RdpColorDepth, RdpSound } from './model'
 import { PERF_KEYS, MOD_KEYS } from './model'
 import { resolveInherited } from './tree'
 
@@ -30,14 +30,32 @@ export function resolveMods(node: RdpNode | undefined, settings: Settings): Reco
   return out
 }
 
-// ---- High DPI ----
+// ---- display: High DPI, picture scale, resolution and the rest ----
 
-export interface HighDpi {
-  on: boolean
-  /** Windows desktop scale, % (100 when High DPI is off). */
-  desktopScale: number
-  /** Device scale factor sent alongside (the protocol allows 100, 140 or 180). */
-  deviceScale: number
+export interface RdpDisplay {
+  hidpi: boolean
+  /** Picture scale, % (50–200). */
+  zoom: number
+  resolution: RdpResolution
+  colorDepth: RdpColorDepth
+  clipboard: boolean
+  sound: RdpSound
+  nla: boolean
+}
+
+const onOff = (v: 'on' | 'off' | undefined, fallback: boolean) => (v === 'on' ? true : v === 'off' ? false : fallback)
+
+/** Connection override, else the global setting. */
+export function resolveRdp(node: RdpNode | undefined, settings: Settings): RdpDisplay {
+  return {
+    hidpi: onOff(node?.highDpi, settings.rdpHighDpi),
+    zoom: Math.min(200, Math.max(50, node?.zoom ?? settings.rdpZoom)),
+    resolution: node?.resolution ?? settings.rdpResolution,
+    colorDepth: node?.colorDepth ?? settings.rdpColorDepth,
+    clipboard: onOff(node?.clipboard, settings.rdpClipboard),
+    sound: node?.sound ?? settings.rdpSound,
+    nla: onOff(node?.nla, settings.rdpNla)
+  }
 }
 
 /** Device scale factor matching a desktop scale (MS-RDPBCGR allows 100, 140, 180). */
@@ -47,28 +65,56 @@ export function deviceScaleFor(desktopScale: number): number {
   return 100
 }
 
-export function resolveHighDpi(node: RdpNode | undefined, settings: Settings): HighDpi {
-  const on = node?.highDpi === 'on' ? true : node?.highDpi === 'off' ? false : settings.rdpHighDpi
-  const scale: RdpScale = node?.scale ?? settings.rdpScale
-  return on ? { on, desktopScale: scale, deviceScale: deviceScaleFor(scale) } : { on, desktopScale: 100, deviceScale: 100 }
+export interface RdpGeometry {
+  /** Remote desktop size in pixels. */
+  w: number
+  h: number
+  /** Remote pixels per CSS pixel (when the size follows the window). */
+  r: number
+  /** Windows scale, % (100–500), and the device scale sent with it. */
+  desktopScale: number
+  deviceScale: number
+  /** A fixed resolution, fitted into the window. */
+  fixed: boolean
 }
 
 /**
- * Remote desktop size for a view of cssW×cssH CSS pixels. Normal mode: one remote pixel per CSS
- * pixel (2×2 device pixels on Retina). High DPI: one remote pixel per device pixel.
- * Windows needs an even width. Both sizes are rounded up, never down, so the picture always
- * covers the view (at most 1 extra pixel is cut off at the right/bottom edge — no empty strip).
+ * Remote desktop size and Windows scale for a view of cssW×cssH CSS pixels.
+ *
+ * One remote pixel per CSS pixel normally, one per device pixel with High DPI. The picture scale
+ * then works through Windows scaling (sharp): Windows scale = zoom × pixels per CSS pixel. Below
+ * 100 % Windows can't go, so the desktop gets more pixels instead (and is drawn smaller).
+ * Windows needs an even width; sizes are rounded up so the picture always covers the view.
  */
-export function remoteSizeFor(cssW: number, cssH: number, dpr: number, hidpi: boolean): { w: number; h: number } {
-  const k = hidpi ? dpr : 1
-  const w = Math.ceil(cssW * k - 0.001)
-  return { w: w + (w & 1), h: Math.ceil(cssH * k - 0.001) }
+export function remoteGeometry(
+  cssW: number,
+  cssH: number,
+  dpr: number,
+  d: Pick<RdpDisplay, 'hidpi' | 'zoom' | 'resolution'>
+): RdpGeometry {
+  if (d.resolution !== 'window') {
+    const [w, h] = d.resolution.split('x').map(Number) as [number, number]
+    const desktopScale = Math.min(500, Math.max(100, Math.round(d.zoom)))
+    return { w, h, r: 1, desktopScale, deviceScale: deviceScaleFor(desktopScale), fixed: true }
+  }
+  const base = d.hidpi ? dpr : 1
+  const scale = Math.min(5, Math.max(1, (d.zoom / 100) * base))
+  const r = (scale * 100) / d.zoom
+  const w = Math.ceil(cssW * r - 0.001)
+  const desktopScale = Math.round(scale * 100)
+  return { w: w + (w & 1), h: Math.ceil(cssH * r - 0.001), r, desktopScale, deviceScale: deviceScaleFor(desktopScale), fixed: false }
 }
 
 /** Options string for the helper (ORK_RDP_OPTS). */
-export function helperOptions(gfx: GfxMode, perf: Record<PerfKey, boolean>, hidpi?: HighDpi): string {
+export function helperOptions(
+  gfx: GfxMode,
+  perf: Record<PerfKey, boolean>,
+  extra?: { desktopScale?: number; deviceScale?: number; display?: Omit<RdpDisplay, 'hidpi' | 'zoom' | 'resolution'> }
+): string {
   const parts = [`gfx=${gfx}`, ...PERF_KEYS.map((k) => `${k}=${perf[k] ? 1 : 0}`)]
-  if (hidpi?.on) parts.push(`dsf=${hidpi.desktopScale}`, `devsf=${hidpi.deviceScale}`)
+  if (extra?.desktopScale && extra.desktopScale > 100) parts.push(`dsf=${extra.desktopScale}`, `devsf=${extra.deviceScale ?? 100}`)
+  const d = extra?.display
+  if (d) parts.push(`bpp=${d.colorDepth}`, `clip=${d.clipboard ? 1 : 0}`, `snd=${d.sound}`, `nla=${d.nla ? 1 : 0}`)
   return parts.join(';')
 }
 

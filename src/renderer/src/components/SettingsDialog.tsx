@@ -11,7 +11,9 @@ import type {
   ScrollSpeed,
   PerfKey,
   ModKey,
-  RdpScale,
+  RdpResolution,
+  RdpColorDepth,
+  RdpSound,
   ListFontWeight,
   ListLetterSpacing,
   ListRowHeight,
@@ -21,13 +23,13 @@ import type {
   ToolbarSize,
   BackupFrequency
 } from '@shared/model'
-import { PERF_KEYS, MOD_KEYS } from '@shared/model'
+import { PERF_KEYS, MOD_KEYS, RDP_RESOLUTIONS } from '@shared/model'
 import { ALL_TOOLBAR_BUTTONS } from '@shared/model'
 import type { UpdateInfo, BackupInfo } from '@shared/ipc'
 import { LANGUAGES, formatBytes, type Lang, type Strings } from '@shared/i18n'
 import { useStore } from '../store'
 import { useT } from '../i18n'
-import { Modal, Card, Row, Toggle, Select } from './ui'
+import { Modal, Card, Row, Toggle, Select, SliderRow } from './ui'
 import { ICON_PALETTE } from '../icons'
 
 type Section = 'general' | 'appearance' | 'rdp' | 'terminal' | 'vpn' | 'toolbar' | 'security' | 'updates'
@@ -243,11 +245,14 @@ function ListSettings() {
 export const gfxOptions = (L: Strings): { value: GfxMode; label: string }[] =>
   (['auto', 'noh264', 'classic'] as const).map((value) => ({ value, label: L.settings.gfx[value] }))
 
-export const SCALE_OPTIONS: { value: string; label: string }[] = [
-  { value: '100', label: '100%' },
-  { value: '150', label: '150%' },
-  { value: '200', label: '200%' }
-]
+export const resolutionOptions = (L: Strings): { value: RdpResolution; label: string }[] =>
+  RDP_RESOLUTIONS.map((value) => ({ value, label: value === 'window' ? L.settings.matchWindow : value.replace('x', ' × ') }))
+
+export const depthOptions = (L: Strings): { value: string; label: string }[] =>
+  ([32, 24, 16, 15] as const).map((v) => ({ value: String(v), label: L.settings.depth(v) }))
+
+export const soundOptions = (L: Strings): { value: RdpSound; label: string }[] =>
+  (['local', 'remote', 'off'] as const).map((value) => ({ value, label: L.settings.sounds[value] }))
 
 export const perfLabel = (L: Strings, k: PerfKey): string => L.settings.perf[k]
 
@@ -272,20 +277,46 @@ function RdpSettings() {
           <Select<GfxMode> value={s.rdpGfx} onChange={(rdpGfx) => update({ rdpGfx })} options={gfxOptions(L)} />
         </Row>
       </Card>
+      <Card title={L.settings.display}>
+        <Row label={L.settings.resolution}>
+          <Select<RdpResolution> value={s.rdpResolution} onChange={(rdpResolution) => update({ rdpResolution })} options={resolutionOptions(L)} />
+        </Row>
+        <SliderRow
+          label={L.settings.zoom}
+          value={s.rdpZoom}
+          min={50}
+          max={200}
+          step={5}
+          marks={[L.settings.zoomSmaller, '100%', L.settings.zoomLarger]}
+          hint={L.settings.zoomHint}
+          format={(v) => `${v}%`}
+          onChange={(rdpZoom) => update({ rdpZoom })}
+        />
+        <Row label={L.settings.colorDepth}>
+          <Select<string>
+            value={String(s.rdpColorDepth)}
+            onChange={(v) => update({ rdpColorDepth: Number(v) as RdpColorDepth })}
+            options={depthOptions(L)}
+          />
+        </Row>
+      </Card>
       <Card title="Retina" hint={L.settings.retinaHint}>
         <Row label="High DPI (Retina)" end>
           <Toggle value={s.rdpHighDpi} onChange={(rdpHighDpi) => update({ rdpHighDpi })} />
         </Row>
-        {/* Always shown (also when High DPI is off, then dimmed): connections inherit it. */}
-        <div className="border-t" style={{ borderColor: 'var(--separator)', opacity: s.rdpHighDpi ? 1 : 0.5 }}>
-          <Row label={L.settings.windowsScale} hint={s.rdpHighDpi ? undefined : L.settings.windowsScaleOff}>
-            <Select<string>
-              value={String(s.rdpScale)}
-              onChange={(v) => update({ rdpScale: Number(v) as RdpScale })}
-              options={SCALE_OPTIONS}
-            />
-          </Row>
-        </div>
+      </Card>
+      <Card title={L.settings.clipSound}>
+        <Row label={L.settings.clipboard} end>
+          <Toggle value={s.rdpClipboard} onChange={(rdpClipboard) => update({ rdpClipboard })} />
+        </Row>
+        <Row label={L.settings.sound}>
+          <Select<RdpSound> value={s.rdpSound} onChange={(rdpSound) => update({ rdpSound })} options={soundOptions(L)} />
+        </Row>
+      </Card>
+      <Card title={L.settings.sections.security}>
+        <Row label={L.settings.nla} hint={L.settings.nlaHint} end>
+          <Toggle value={s.rdpNla} onChange={(rdpNla) => update({ rdpNla })} />
+        </Row>
       </Card>
       <Card title={L.settings.performance} hint={L.settings.performanceHint}>
         {PERF_KEYS.map((k) => (

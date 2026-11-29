@@ -35,4 +35,24 @@ describe('settings migration', () => {
     expect(file.settings.sidebarWidth).toBeGreaterThan(0)
     expect(file.settings.toolbar).toContain('copy-pass')
   })
+
+  it('turns the old Windows scale into the picture scale without changing the look', () => {
+    const file = migrate({
+      app: 'orkestro',
+      schema: 1,
+      kdf: null,
+      sentinel,
+      nodes: [
+        { id: 'a', kind: 'rdp', name: 'a', parentId: null, order: 0, host: 'h', port: 3389, username: '', domain: '', password: null, scale: 150 },
+        { id: 'b', kind: 'rdp', name: 'b', parentId: null, order: 1, host: 'h', port: 3389, username: '', domain: '', password: null, scale: 150, highDpi: 'off' }
+      ],
+      settings: { rdpHighDpi: true, rdpScale: 200 }
+    })
+    expect(file.settings.rdpZoom).toBe(100)
+    expect('rdpScale' in file.settings).toBe(false)
+    expect(file.nodes[0]).toMatchObject({ zoom: 75 })
+    expect('scale' in file.nodes[1]!).toBe(false)
+    expect((file.nodes[1] as { zoom?: number }).zoom).toBeUndefined() // High DPI was off: no effect then
+  })
 })
+

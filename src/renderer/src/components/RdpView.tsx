@@ -18,8 +18,8 @@ import {
   macModifier,
   modifierScancode,
   resolveMods,
-  resolveHighDpi,
-  remoteSizeFor,
+  resolveRdp,
+  remoteGeometry,
   WheelAccumulator,
   isDiscreteWheel,
   SCROLL_PX,
@@ -46,7 +46,9 @@ const RESIZE_DEBOUNCE_MS = 300
 /** Tools → Send Ctrl+Alt+Del: the real key combination (it can't be typed on a Mac). */
 export function sendCtrlAltDel(sessionId: string): void {
   const k = window.orkestro.rdp.key
-  const CTRL = 0x1d, ALT = 0x38, DEL = 0x53
+  const CTRL = 0x1d,
+    ALT = 0x38,
+    DEL = 0x53
   k(sessionId, 0, CTRL)
   k(sessionId, 0, ALT)
   k(sessionId, KBD_FLAGS_EXTENDED, DEL)
@@ -85,9 +87,10 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   // Selectors return stored values only: a new object per call would re-render forever.
   const node = useStore((s) => s.nodes.find((x) => x.id === tab.nodeId))
   const settings = useStore((s) => s.settings)
-  const hidpi = useMemo(() => resolveHighDpi(node?.kind === 'rdp' ? node : undefined, settings), [node, settings])
-  const hidpiRef = useRef(hidpi)
-  hidpiRef.current = hidpi
+  const disp = useMemo(() => resolveRdp(node?.kind === 'rdp' ? node : undefined, settings), [node, settings])
+  const dispRef = useRef(disp)
+  dispRef.current = disp
+  const geometry = (w: number, h: number) => remoteGeometry(w, h, window.devicePixelRatio, dispRef.current)
   useEffect(() => {
     wheelV.current.setSpeed(SCROLL_PX[scrollSpeed])
     wheelH.current.setSpeed(SCROLL_PX[scrollSpeed])
@@ -98,7 +101,7 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     const canvas = canvasRef.current!
     const ctx = canvas.getContext('2d', { alpha: false })!
     const box = wrapRef.current!.getBoundingClientRect()
-    const size = remoteSizeFor(Math.max(640, box.width), Math.max(480, box.height), window.devicePixelRatio, hidpiRef.current.on)
+    const size = geometry(Math.max(640, box.width), Math.max(480, box.height))
     const w = size.w
     const h = size.h
 
@@ -168,7 +171,7 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
         cursors.current.set(e.id, { url: c.toDataURL(), hotX: e.hotX, hotY: e.hotY })
       } else if (e.kind === 'cursor-set') {
         const cur = cursors.current.get(e.id)
-        canvas.style.cursor = cur ? cursorCss(cur, hidpiRef.current.on ? window.devicePixelRatio : 1) : 'default'
+        canvas.style.cursor = cur ? cursorCss(cur, geometry(1000, 1000).r) : 'default'
       } else if (e.kind === 'cursor-hide') {
         canvas.style.cursor = 'none'
       } else {
@@ -177,9 +180,19 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     })
 
     const creds = takeCreds(tab.id)
-    void window.orkestro.rdp.open({ sessionId: tab.id, nodeId: tab.nodeId!, width: w, height: h, ...creds }).then((r) => {
-      if (!r.ok) useStore.getState().setTabStatus({ sessionId: tab.id, status: 'error', message: r.error })
-    })
+    void window.orkestro.rdp
+      .open({
+        sessionId: tab.id,
+        nodeId: tab.nodeId!,
+        width: w,
+        height: h,
+        desktopScale: size.desktopScale,
+        deviceScale: size.deviceScale,
+        ...creds
+      })
+      .then((r) => {
+        if (!r.ok) useStore.getState().setTabStatus({ sessionId: tab.id, status: 'error', message: r.error })
+      })
 
     return () => {
       if (raf) cancelAnimationFrame(raf)
@@ -195,9 +208,9 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     const wrap = wrapRef.current!
     let timer: ReturnType<typeof setTimeout> | null = null
     const request = (vw: number, vh: number) => {
-      const hd = hidpiRef.current
-      const r = remoteSizeFor(vw, vh, window.devicePixelRatio, hd.on)
-      window.orkestro.rdp.resize(tab.id, r.w, r.h, hd.desktopScale, hd.deviceScale)
+      const g = geometry(vw, vh)
+      if (g.fixed) return // a fixed resolution doesn't follow the window
+      window.orkestro.rdp.resize(tab.id, g.w, g.h, g.desktopScale, g.deviceScale)
     }
     const ro = new ResizeObserver(() => {
       if (wrap.offsetParent === null) return // hidden tab: don't measure
@@ -217,15 +230,16 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
       ro.disconnect()
       if (timer) clearTimeout(timer)
     }
-  }, [tab.id, tab.seq, hidpi.on, hidpi.desktopScale])
+  }, [tab.id, tab.seq, disp.hidpi, disp.zoom, disp.resolution])
 
   // When the remote size matches the tab (±2 px), draw it 1:1: one remote pixel per CSS pixel,
   // i.e. exactly 2×2 device pixels on Retina, without smoothing. Otherwise fit and smooth.
   // In High DPI mode one remote pixel is one device pixel, so the CSS size is remote / dpr.
-  const k = hidpi.on ? window.devicePixelRatio : 1
-  const cssW = remote.w / k
-  const cssH = remote.h / k
-  const pixelExact = remote.w > 0 && Math.abs(cssW - view.w) <= 2 && Math.abs(cssH - view.h) <= 2
+  // Remote pixels per CSS pixel; a fixed resolution is always fitted into the view.
+  const geo = remoteGeometry(Math.max(1, view.w), Math.max(1, view.h), window.devicePixelRatio, disp)
+  const cssW = remote.w / geo.r
+  const cssH = remote.h / geo.r
+  const pixelExact = !geo.fixed && remote.w > 0 && Math.abs(cssW - view.w) <= 2 && Math.abs(cssH - view.h) <= 2
   useEffect(() => {
     rdpMetrics.set(tab.id, {
       remoteW: remote.w,
@@ -234,10 +248,10 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
       viewH: view.h,
       dpr: window.devicePixelRatio,
       pixelExact,
-      highDpi: hidpi.on,
-      desktopScale: hidpi.desktopScale
+      highDpi: disp.hidpi,
+      desktopScale: geo.desktopScale
     })
-  }, [tab.id, remote, view, pixelExact, hidpi.on, hidpi.desktopScale])
+  }, [tab.id, remote, view, pixelExact, disp.hidpi, geo.desktopScale])
 
   function remoteXY(e: React.MouseEvent): { x: number; y: number } {
     const canvas = canvasRef.current!
@@ -336,7 +350,7 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   }, [])
 
   const canvasStyle: React.CSSProperties = pixelExact
-    ? { width: cssW, height: cssH, flexShrink: 0, imageRendering: hidpi.on ? 'auto' : 'pixelated' }
+    ? { width: cssW, height: cssH, flexShrink: 0, imageRendering: geo.r === 1 ? 'pixelated' : 'auto' }
     : { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', imageRendering: 'auto' }
 
   return (

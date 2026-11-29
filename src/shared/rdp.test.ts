@@ -10,8 +10,8 @@ import {
   macModifier,
   WheelAccumulator,
   isDiscreteWheel,
-  resolveHighDpi,
-  remoteSizeFor,
+  resolveRdp,
+  remoteGeometry,
   deviceScaleFor
 } from './rdp'
 
@@ -75,19 +75,46 @@ describe('wheel accumulation', () => {
   })
 })
 
-describe('High DPI', () => {
-  it('off by default: 1:1 CSS pixels, scale 100', () => {
-    expect(resolveHighDpi(undefined, DEFAULT_SETTINGS)).toEqual({ on: false, desktopScale: 100, deviceScale: 100 })
+describe('display: High DPI and picture scale', () => {
+  const geo = (cssW: number, cssH: number, hidpi: boolean, zoom = 100) =>
+    remoteGeometry(cssW, cssH, 2, { hidpi, zoom, resolution: 'window' })
+
+  it('defaults: 1:1 CSS pixels, scale 100, the original options', () => {
+    const d = resolveRdp(undefined, DEFAULT_SETTINGS)
+    expect(d).toEqual({ hidpi: false, zoom: 100, resolution: 'window', colorDepth: 32, clipboard: true, sound: 'local', nla: true })
+    expect(geo(1200, 800, false)).toMatchObject({ w: 1200, h: 800, desktopScale: 100 })
     // Rounded up to an even width: the picture covers the view, no empty strip.
-    expect(remoteSizeFor(1201, 800, 2, false)).toEqual({ w: 1202, h: 800 })
-    expect(remoteSizeFor(1200.5, 799.5, 2, false)).toEqual({ w: 1202, h: 800 })
-    expect(remoteSizeFor(1200, 800, 2, false)).toEqual({ w: 1200, h: 800 })
+    expect(geo(1201, 800, false)).toMatchObject({ w: 1202, h: 800 })
+    expect(geo(1200.5, 799.5, false)).toMatchObject({ w: 1202, h: 800 })
   })
-  it('on: device pixels and Windows scale', () => {
-    const h = resolveHighDpi(rdp('a', null, { highDpi: 'on', scale: 150 }), DEFAULT_SETTINGS)
-    expect(h).toEqual({ on: true, desktopScale: 150, deviceScale: 140 })
-    expect(remoteSizeFor(1200, 800, 2, true)).toEqual({ w: 2400, h: 1600 })
-    expect(helperOptions('auto', resolvePerf(rdp('a', null), DEFAULT_SETTINGS), h)).toContain('dsf=150;devsf=140')
+
+  it('High DPI: device pixels; 100 % looks like before (Windows 200 %)', () => {
+    expect(geo(1200, 800, true)).toMatchObject({ w: 2400, h: 1600, desktopScale: 200, deviceScale: 180 })
+    expect(geo(1200, 800, true, 75)).toMatchObject({ w: 2400, desktopScale: 150, deviceScale: 140 })
+    expect(geo(1200, 800, true, 50)).toMatchObject({ w: 2400, desktopScale: 100 })
+  })
+
+  it('picture scale without High DPI: Windows scaling above 100 %, more pixels below', () => {
+    expect(geo(1200, 800, false, 150)).toMatchObject({ w: 1200, desktopScale: 150 })
+    expect(geo(1200, 800, false, 50)).toMatchObject({ w: 2400, h: 1600, desktopScale: 100 })
+  })
+
+  it('fixed resolution ignores the window', () => {
+    expect(remoteGeometry(900, 600, 2, { hidpi: true, zoom: 100, resolution: '1920x1080' })).toMatchObject({
+      w: 1920,
+      h: 1080,
+      fixed: true,
+      desktopScale: 100
+    })
+  })
+
+  it('connection overrides and helper options', () => {
+    const d = resolveRdp(rdp('a', null, { zoom: 150, colorDepth: 16, clipboard: 'off', sound: 'off', nla: 'off' }), DEFAULT_SETTINGS)
+    expect(d).toMatchObject({ zoom: 150, colorDepth: 16, clipboard: false, sound: 'off', nla: false })
+    const g = geo(1200, 800, false, d.zoom)
+    const opts = helperOptions('auto', resolvePerf(rdp('a', null), DEFAULT_SETTINGS), { ...g, display: d })
+    expect(opts).toContain('dsf=150;devsf=140')
+    expect(opts).toContain('bpp=16;clip=0;snd=off;nla=0')
   })
   it('device scale steps', () => {
     expect([100, 150, 200].map(deviceScaleFor)).toEqual([100, 140, 180])

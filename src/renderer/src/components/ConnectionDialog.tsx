@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
-import type { ConnectionNode, TermTheme, GfxMode, PerfKey, ModKey, ModTarget, VpnMode, RdpScale } from '@shared/model'
-import { PERF_KEYS, MOD_KEYS } from '@shared/model'
+import type { ConnectionNode, TermTheme, GfxMode, PerfKey, ModKey, ModTarget, VpnMode, RdpResolution, RdpSound } from '@shared/model'
+import { PERF_KEYS, MOD_KEYS, RDP_ZOOMS } from '@shared/model'
 import type { VpnService } from '@shared/vpn'
 import { resolveGfx } from '@shared/rdp'
 import { useStore } from '../store'
 import { Modal, Card, Row, SegTabs, InheritedSelect, Select, RowLayoutProvider } from './ui'
 import { NodeIcon, EyeIcon, EyeOffIcon, CopyIcon } from '../icons'
 import { useIconColor } from '../theme'
-import { gfxOptions, perfLabel, MOD_LABEL, modOptions, SCALE_OPTIONS } from './SettingsDialog'
+import { gfxOptions, perfLabel, MOD_LABEL, modOptions, resolutionOptions, depthOptions, soundOptions } from './SettingsDialog'
 import { useT } from '../i18n'
 
 type TabId = 'general' | 'login' | 'display' | 'keyboard' | 'vpn'
@@ -233,6 +233,18 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
               </Row>
             </Card>
           )}
+          {tab === 'login' && draft.kind === 'rdp' && (
+            <Card title={L.settings.sections.security}>
+              <Row label={L.settings.nla} hint={L.settings.nlaHint}>
+                <InheritedSelect<'on' | 'off'>
+                  value={draft.nla ?? 'default'}
+                  inheritedLabel={settings.rdpNla ? L.common.on : L.common.off}
+                  onChange={(v) => set('nla', v === 'default' ? undefined : v)}
+                  options={onOff}
+                />
+              </Row>
+            </Card>
+          )}
 
           {tab === 'display' && draft.kind === 'rdp' && (
             <>
@@ -246,6 +258,32 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                   />
                 </Row>
               </Card>
+              <Card title={L.settings.display}>
+                <Row label={L.settings.resolution}>
+                  <InheritedSelect<RdpResolution>
+                    value={draft.resolution ?? 'default'}
+                    inheritedLabel={resolutionOptions(L).find((o) => o.value === settings.rdpResolution)?.label ?? ''}
+                    onChange={(v) => set('resolution', v === 'default' ? undefined : v)}
+                    options={resolutionOptions(L)}
+                  />
+                </Row>
+                <Row label={L.settings.zoom}>
+                  <InheritedSelect<string>
+                    value={draft.zoom ? String(draft.zoom) : 'default'}
+                    inheritedLabel={`${settings.rdpZoom}%`}
+                    onChange={(v) => set('zoom', v === 'default' ? undefined : Number(v))}
+                    options={RDP_ZOOMS.map((z) => ({ value: String(z), label: `${z}%` }))}
+                  />
+                </Row>
+                <Row label={L.settings.colorDepth}>
+                  <InheritedSelect<string>
+                    value={draft.colorDepth ? String(draft.colorDepth) : 'default'}
+                    inheritedLabel={L.settings.depth(settings.rdpColorDepth)}
+                    onChange={(v) => set('colorDepth', v === 'default' ? undefined : Number(v))}
+                    options={depthOptions(L)}
+                  />
+                </Row>
+              </Card>
               <Card title="Retina">
                 <Row label="High DPI (Retina)">
                   <InheritedSelect<'on' | 'off'>
@@ -255,12 +293,22 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                     options={onOff}
                   />
                 </Row>
-                <Row label={L.settings.windowsScale} hint={L.settings.windowsScaleHint}>
-                  <InheritedSelect<string>
-                    value={draft.scale ? String(draft.scale) : 'default'}
-                    inheritedLabel={`${settings.rdpScale}%`}
-                    onChange={(v) => set('scale', v === 'default' ? undefined : (Number(v) as RdpScale))}
-                    options={SCALE_OPTIONS}
+              </Card>
+              <Card title={L.settings.clipSound}>
+                <Row label={L.settings.clipboard}>
+                  <InheritedSelect<'on' | 'off'>
+                    value={draft.clipboard ?? 'default'}
+                    inheritedLabel={settings.rdpClipboard ? L.common.on : L.common.off}
+                    onChange={(v) => set('clipboard', v === 'default' ? undefined : v)}
+                    options={onOff}
+                  />
+                </Row>
+                <Row label={L.settings.sound}>
+                  <InheritedSelect<RdpSound>
+                    value={draft.sound ?? 'default'}
+                    inheritedLabel={L.settings.sounds[settings.rdpSound]}
+                    onChange={(v) => set('sound', v === 'default' ? undefined : v)}
+                    options={soundOptions(L)}
                   />
                 </Row>
               </Card>

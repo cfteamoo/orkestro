@@ -70,6 +70,11 @@ export function migrate(obj: Record<string, unknown>): VaultFile {
     rdpMods: { ...DEFAULT_SETTINGS.rdpMods, ...(savedSettings.rdpMods ?? {}) },
     typeColors: { ...DEFAULT_SETTINGS.typeColors, ...(savedSettings.typeColors ?? {}) }
   }
+  // Before 1.12 the scale was "Windows scale for High DPI" (100/150/200): the same look is now
+  // picture scale = Windows scale / 2 (only when High DPI was on; otherwise it had no effect).
+  const legacy = savedSettings as Partial<Settings> & { rdpScale?: number }
+  if (savedSettings.rdpZoom === undefined && legacy.rdpScale && savedSettings.rdpHighDpi) settings.rdpZoom = legacy.rdpScale / 2
+  delete (settings as { rdpScale?: number }).rdpScale
   // Before 1.10 the row height was "density": regular = 28 px.
   if (savedSettings.listRowHeight === undefined && savedSettings.density === 'regular') settings.listRowHeight = 28
   // Toolbars saved before v2 don't know the new buttons: append them once.
@@ -83,11 +88,22 @@ export function migrate(obj: Record<string, unknown>): VaultFile {
     schema: SCHEMA_VERSION,
     kdf: (obj.kdf as KdfParams | null) ?? null,
     sentinel: obj.sentinel as Secret,
-    nodes: Array.isArray(obj.nodes) ? (obj.nodes as TreeNode[]) : [],
+    nodes: Array.isArray(obj.nodes) ? migrateNodes(obj.nodes as TreeNode[], settings.rdpHighDpi) : [],
     settings
   }
   void schema
   return file
+}
+
+/** Per-connection "Windows scale" (before 1.12) → picture scale, when High DPI was on for it. */
+function migrateNodes(nodes: TreeNode[], globalHighDpi: boolean): TreeNode[] {
+  return nodes.map((n) => {
+    const old = n as TreeNode & { scale?: number }
+    if (n.kind !== 'rdp' || old.scale === undefined) return n
+    const { scale, ...rest } = old
+    const hidpi = n.highDpi === 'on' || (n.highDpi === undefined && globalHighDpi)
+    return (hidpi && n.zoom === undefined ? { ...rest, zoom: scale / 2 } : rest) as TreeNode
+  })
 }
 
 export function serializeVaultFile(file: VaultFile): string {

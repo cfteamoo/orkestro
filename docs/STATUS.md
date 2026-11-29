@@ -52,12 +52,19 @@ Kept up to date for the owner and for future sessions.
   RDP login prompt with domain; fields flush right with icons inside; per-type icon colors;
   translated menu roles + AppleLanguages; even-click double clicks.
 
-## Waiting for the owner
+- **1.12 — RDP display, sound and security options, live icons.** Picture scale replaces the
+  Windows scale (`remoteGeometry` in src/shared/rdp.ts derives the Windows scale from it; old
+  values migrated in vault/format.ts), resolution, color depth, clipboard, sound (rdpsnd) and NLA
+  options globally and per connection; filled green icons for open/opening connections; menu
+  order; login prompt with labels and domain last.
 
+## Waiting for the owner
 
 - **.rdm files exported with a password** (Devolutions Crypto container): detected and explained,
   not imported. Exports without a password work with passwords.
-- **Testing 1.11 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
+- **Testing 1.12 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
   could only be compiled and unit-tested here, not run against a server.
+- **RDP local devices (later)**: smart card / e-signature token redirection (default off, global and per
+  connection); COM ports only if FreeRDP on macOS supports them.
 - **Local terminal** (node-pty, native; builds on macOS).
 - **Certificate checks** in the RDP helper (currently the server certificate is accepted).

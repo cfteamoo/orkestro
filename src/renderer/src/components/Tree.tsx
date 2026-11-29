@@ -44,11 +44,14 @@ export function Tree() {
   const iconColor = useIconColor()
   const L = useT()
   const tabs = useStore((s) => s.tabs)
+  const pendingId = useStore((s) => s.pendingConnect?.nodeId)
+  // Open or being opened (from the login prompt and VPN step on): bold name and a green icon.
   const liveIds = useMemo(() => {
     const set = new Set<string>()
     for (const t of tabs) if (t.nodeId && t.status !== 'closed' && t.status !== 'error') set.add(t.nodeId)
+    if (pendingId) set.add(pendingId)
     return set
-  }, [tabs])
+  }, [tabs, pendingId])
 
   const rows = useMemo(() => flatten(nodes, settings.sort), [nodes, settings.sort])
   const [focused, setFocused] = useState(false)
@@ -147,9 +150,9 @@ export function Tree() {
 
   function menuItems(node: TreeNode | null): MenuEntry[] {
     const create: MenuEntry[] = [
+      { label: L.menu.newFolder, shortcut: '⇧⌘N', onClick: () => addFolder() },
       { label: L.menu.newRdp, shortcut: '⌘N', onClick: () => addConnection('rdp') },
-      { label: L.menu.newSsh, shortcut: '⌥⌘N', onClick: () => addConnection('ssh') },
-      { label: L.menu.newFolder, shortcut: '⇧⌘N', onClick: () => addFolder() }
+      { label: L.menu.newSsh, shortcut: '⌥⌘N', onClick: () => addConnection('ssh') }
     ]
     const del: MenuEntry = {
       label: L.tree.delete,
@@ -159,10 +162,12 @@ export function Tree() {
     }
     // Empty space: create items only.
     if (!node) return create
-    // Folder: Add ▸ (inside it), properties, rename, .rdm export/import of this folder, delete.
+    // Folder: Edit first, Add ▸ (inside it), rename, import/export of this folder, delete.
     if (node.kind === 'folder') {
       const st = useStore.getState()
       return [
+        { label: L.tree.properties, shortcut: '⌘O', onClick: () => openEditor(node.id) },
+        'separator',
         {
           label: L.tree.add,
           submenu: [
@@ -171,8 +176,6 @@ export function Tree() {
             { label: L.tree.addSsh, shortcut: '⌥⌘N', onClick: () => addConnection('ssh') }
           ]
         },
-        'separator',
-        { label: L.tree.properties, shortcut: '⌘O', onClick: () => openEditor(node.id) },
         { label: L.tree.rename, shortcut: '↩', onClick: () => setRenaming(node.id) },
         'separator',
         { label: L.tree.importFolder, onClick: () => void st.importRdm(node.id) },
@@ -187,16 +190,17 @@ export function Tree() {
         del
       ]
     }
-    // Connection: no create items.
+    // Connection: Edit first, then Connect (and for SSH a new session while one is open).
     const st = useStore.getState()
     return [
+      { label: L.tree.properties, shortcut: '⌘O', onClick: () => openEditor(node.id) },
+      'separator',
       ...(node.kind === 'ssh'
         ? ([
             { label: L.tree.open, onClick: () => openOrFocusSsh(node.id) },
-            { label: L.tree.openAnother, onClick: () => openAnotherSsh(node.id) }
+            { label: L.tree.openAnother, disabled: !liveIds.has(node.id), onClick: () => openAnotherSsh(node.id) }
           ] as MenuEntry[])
         : ([{ label: L.tree.open, onClick: () => openRdp(node.id) }] as MenuEntry[])),
-      { label: L.tree.properties, shortcut: '⌘O', onClick: () => openEditor(node.id) },
       'separator',
       { label: L.tree.copyUsername, disabled: !node.username, onClick: () => st.copyUsername(node.id) },
       { label: L.tree.copyPassword, disabled: !node.password, onClick: () => void st.copyPassword(node.id) },
@@ -334,6 +338,7 @@ export function Tree() {
               kind={node.kind}
               size={settings.listIconSize}
               weight={settings.iconWeight}
+              live={liveIds.has(node.id)}
               color={active ? '#fff' : iconColor(node.kind)}
             />
             {renamingId === node.id ? (
@@ -348,13 +353,6 @@ export function Tree() {
               >
                 {node.name || L.common.unnamed}
               </span>
-            )}
-            {liveIds.has(node.id) && (
-              <span
-                className="ml-1 h-[7px] w-[7px] shrink-0 rounded-full"
-                style={{ background: 'var(--live)' }}
-                title={L.tree.connected}
-              />
             )}
           </div>
         )

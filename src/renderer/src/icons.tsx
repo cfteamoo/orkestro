@@ -80,7 +80,33 @@ export const ChevronIcon = ({ open, ...p }: P & { open: boolean }) => (
   </span>
 )
 
-export function NodeIcon({ kind, ...p }: P & { kind: 'folder' | 'rdp' | 'ssh' }) {
+/**
+ * A connection that is open or being opened: the icon is filled with the "live" green. RDP: the
+ * whole monitor; SSH: the square, with the >_ in white. Same geometry as Lucide's Monitor and
+ * SquareTerminal.
+ */
+function LiveIcon({ kind, size = 18, weight = 'regular' }: P & { kind: 'rdp' | 'ssh' }) {
+  const sw = STROKE[weight]
+  const live = 'var(--live)'
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {kind === 'rdp' ? (
+        <g stroke={live} strokeWidth={sw}>
+          <rect x="2" y="3" width="20" height="14" rx="2" fill={live} />
+          <path d="M8 21h8M12 17v4" />
+        </g>
+      ) : (
+        <>
+          <rect x="3" y="3" width="18" height="18" rx="2" fill={live} stroke={live} strokeWidth={sw} />
+          <path d="m7 11 2-2-2-2M11 13h4" stroke="#fff" strokeWidth={Math.max(sw, 1.8)} />
+        </>
+      )}
+    </svg>
+  )
+}
+
+export function NodeIcon({ kind, live, ...p }: P & { kind: 'folder' | 'rdp' | 'ssh'; live?: boolean }) {
+  if (live && kind !== 'folder') return <LiveIcon kind={kind} {...p} />
   if (kind === 'folder') return <FolderIcon {...p} />
   if (kind === 'rdp') return <RdpIcon {...p} />
   return <SshIcon {...p} />

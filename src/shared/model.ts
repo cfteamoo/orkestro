@@ -45,8 +45,13 @@ export type VpnMode = 'folder' | 'none' | 'custom'
 export type ScrollSpeed = 'slow' | 'normal' | 'fast'
 
 /** Windows display scale used in High DPI mode, %. */
-export type RdpScale = 100 | 150 | 200
-export const RDP_SCALES: RdpScale[] = [100, 150, 200]
+/** RDP desktop size: follow the window, or a fixed resolution (fitted into the window). */
+export type RdpResolution = 'window' | '1280x720' | '1366x768' | '1600x900' | '1920x1080' | '2560x1440'
+export const RDP_RESOLUTIONS: RdpResolution[] = ['window', '1280x720', '1366x768', '1600x900', '1920x1080', '2560x1440']
+export type RdpColorDepth = 32 | 24 | 16 | 15
+export type RdpSound = 'local' | 'remote' | 'off'
+/** Picture scale steps offered per connection (the global setting is a 50–200 slider). */
+export const RDP_ZOOMS = [50, 75, 90, 100, 110, 125, 150, 175, 200]
 
 /** Encrypted field. Passwords are always stored like this in the file. */
 export interface Secret {
@@ -74,8 +79,13 @@ export interface RdpNode extends BaseNode {
   vpn?: string
   /** High DPI (Retina) override; missing = global. */
   highDpi?: 'on' | 'off'
-  /** Windows scale override for High DPI; missing = global. */
-  scale?: RdpScale
+  /** Picture scale override, % (50–200); missing = global. */
+  zoom?: number
+  resolution?: RdpResolution
+  colorDepth?: RdpColorDepth
+  clipboard?: 'on' | 'off'
+  sound?: RdpSound
+  nla?: 'on' | 'off'
   /** Fields from an imported .rdm that Orkestro doesn't manage yet — written back on export. */
   foreign?: Record<string, unknown>
 }
@@ -175,8 +185,15 @@ export interface Settings {
   rdpMods: Record<ModKey, ModTarget>
   /** RDP High DPI: the server gets the full Retina resolution and a Windows scale factor. */
   rdpHighDpi: boolean
-  /** Windows scale in High DPI mode. */
-  rdpScale: RdpScale
+  /** Picture scale, % (50–200): how big things look on the server. */
+  rdpZoom: number
+  rdpResolution: RdpResolution
+  rdpColorDepth: RdpColorDepth
+  /** Shared clipboard (text and files). */
+  rdpClipboard: boolean
+  rdpSound: RdpSound
+  /** Network Level Authentication. */
+  rdpNla: boolean
   /** Trackpad scrolling speed in RDP sessions. */
   scrollSpeed: ScrollSpeed
   /** Disconnect a VPN brought up by Orkestro when its last session closes. */
@@ -220,7 +237,12 @@ export const DEFAULT_SETTINGS: Settings = {
   rdpPerf: { font: true, comp: true, themes: true, wallpaper: true, menuanim: true, fulldrag: true },
   rdpMods: { shift: 'shift', ctrl: 'ctrl', alt: 'alt', cmd: 'ctrl' },
   rdpHighDpi: false,
-  rdpScale: 200,
+  rdpZoom: 100,
+  rdpResolution: 'window',
+  rdpColorDepth: 32,
+  rdpClipboard: true,
+  rdpSound: 'local',
+  rdpNla: true,
   scrollSpeed: 'normal',
   vpnDisconnectAfterLast: true,
   vpnDisconnectOnQuit: true,

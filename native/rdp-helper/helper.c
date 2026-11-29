@@ -35,7 +35,8 @@
 // Arguments: host port user domain width height
 // Environment:
 //   ORK_RDP_PW   — password (kept out of argv so it does not show up in ps)
-//   ORK_RDP_OPTS — "gfx=auto|noh264|classic;font=1;comp=1;themes=1;wallpaper=1;menuanim=1;fulldrag=1[;dsf=200;devsf=180]"
+//   ORK_RDP_OPTS — "gfx=auto|noh264|classic;font=1;comp=1;themes=1;wallpaper=1;menuanim=1;fulldrag=1
+//                   [;dsf=200;devsf=180][;bpp=32;clip=1;snd=local|remote|off;nla=1]"
 
 #include <dlfcn.h>
 #include <errno.h>
@@ -82,10 +83,14 @@ typedef struct {
 typedef struct {
   char gfx[16]; // auto | noh264 | classic
   int font, comp, themes, wallpaper, menuanim, fulldrag; // 1 = on, 0 = off
-  int dsf, devsf;                                         // High DPI scale factors (100 = off)
+  int dsf, devsf;                                         // Windows scale factors (100 = none)
+  int bpp;                                                // color depth: 32, 24, 16, 15
+  int clip;                                               // shared clipboard
+  char snd[8];                                            // local | remote | off
+  int nla;                                                // Network Level Authentication
 } Options;
 
-static Options g_opt = {"auto", 1, 1, 1, 1, 1, 1, 100, 100};
+static Options g_opt = {"auto", 1, 1, 1, 1, 1, 1, 100, 100, 32, 1, "local", 1};
 
 static void parse_options(const char* s) {
   if (!s) return;
@@ -107,6 +112,12 @@ static void parse_options(const char* s) {
     else if (!strcmp(k, "fulldrag")) g_opt.fulldrag = on;
     else if (!strcmp(k, "dsf")) g_opt.dsf = atoi(v);
     else if (!strcmp(k, "devsf")) g_opt.devsf = atoi(v);
+    else if (!strcmp(k, "bpp")) {
+      int b = atoi(v);
+      if (b == 32 || b == 24 || b == 16 || b == 15) g_opt.bpp = b;
+    } else if (!strcmp(k, "clip")) g_opt.clip = on;
+    else if (!strcmp(k, "snd")) snprintf(g_opt.snd, sizeof(g_opt.snd), "%s", v);
+    else if (!strcmp(k, "nla")) g_opt.nla = on;
   }
 }
 
@@ -207,7 +218,10 @@ static void send_info(rdpContext* context) {
            "menuAnimations=%d\n"
            "fullWindowDrag=%d\n"
            "desktopScale=%u\n"
-           "deviceScale=%u\n",
+           "deviceScale=%u\n"
+           "clipboard=%d\n"
+           "audio=%s\n"
+           "nla=%d\n",
            freerdp_settings_get_uint32(s, FreeRDP_DesktopWidth),
            freerdp_settings_get_uint32(s, FreeRDP_DesktopHeight),
            freerdp_settings_get_uint32(s, FreeRDP_ColorDepth),
@@ -223,7 +237,10 @@ static void send_info(rdpContext* context) {
            !freerdp_settings_get_bool(s, FreeRDP_DisableMenuAnims),
            !freerdp_settings_get_bool(s, FreeRDP_DisableFullWindowDrag),
            freerdp_settings_get_uint32(s, FreeRDP_DesktopScaleFactor),
-           freerdp_settings_get_uint32(s, FreeRDP_DeviceScaleFactor));
+           freerdp_settings_get_uint32(s, FreeRDP_DeviceScaleFactor),
+           freerdp_settings_get_bool(s, FreeRDP_RedirectClipboard),
+           g_opt.snd,
+           freerdp_settings_get_bool(s, FreeRDP_NlaSecurity));
   send_msg(3, buf, (uint32_t)strlen(buf));
 }
 
@@ -613,15 +630,21 @@ static BOOL ork_pre_connect(freerdp* instance) {
   rdpContext* context = instance->context;
   rdpSettings* s = context->settings;
   freerdp_settings_set_bool(s, FreeRDP_SoftwareGdi, TRUE);
-  freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, 32);
+  freerdp_settings_set_uint32(s, FreeRDP_ColorDepth, (UINT32)g_opt.bpp);
 
-  // Channels: clipboard, resize on the fly; no audio/device redirection.
-  freerdp_settings_set_bool(s, FreeRDP_RedirectClipboard, TRUE);
+  // Channels: clipboard (optional), resize on the fly, sound; no device redirection.
+  freerdp_settings_set_bool(s, FreeRDP_RedirectClipboard, g_opt.clip ? TRUE : FALSE);
   freerdp_settings_set_bool(s, FreeRDP_SupportDisplayControl, TRUE);
   freerdp_settings_set_bool(s, FreeRDP_DynamicResolutionUpdate, TRUE);
-  freerdp_settings_set_bool(s, FreeRDP_AudioPlayback, FALSE);
+  // Sound: "local" loads the rdpsnd channel (played through the Mac's audio output, FreeRDP picks
+  // the platform backend); "remote" asks the server to keep playing it; "off" neither.
+  BOOL local = !strcmp(g_opt.snd, "local");
+  freerdp_settings_set_bool(s, FreeRDP_AudioPlayback, local);
+  freerdp_settings_set_bool(s, FreeRDP_RemoteConsoleAudio, !strcmp(g_opt.snd, "remote"));
   freerdp_settings_set_bool(s, FreeRDP_AudioCapture, FALSE);
-  freerdp_settings_set_bool(s, FreeRDP_DeviceRedirection, FALSE);
+  freerdp_settings_set_bool(s, FreeRDP_DeviceRedirection, local); // rdpsnd rides on device redirection
+  // NLA off: plain TLS / RDP security for old servers.
+  freerdp_settings_set_bool(s, FreeRDP_NlaSecurity, g_opt.nla ? TRUE : FALSE);
 
   // Graphics mode.
   if (!strcmp(g_opt.gfx, "classic")) {

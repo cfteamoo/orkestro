@@ -1,3 +1,25 @@
+## Orkestro 1.12 — RDP display, sound and security options, live icons
+
+### RDP
+- **Picture scale** (50–200 % slider): how big things look on the server. With High DPI it sets the
+  Windows scale by itself (100 % looks like before), so the separate "Windows scale" is gone; your
+  previous value is carried over.
+- **Resolution**: match the window (default) or a fixed size (1280×720 … 2560×1440), fitted into
+  the window.
+- **Color depth** 32 / 24 / 16 / 15 bit, **shared clipboard** on/off, **sound** played on this Mac
+  (default), left on the server or off, **NLA** on/off for old servers. All of them globally
+  (Settings → RDP) and per connection.
+- Connection Info shows clipboard, sound and NLA; its Russian name is «Сведения о подключении».
+
+### Connection list
+- An open connection's icon is filled green (RDP: the whole monitor; SSH: the square with a white
+  >_), from the moment you start connecting — including the login prompt. The green dot is gone.
+- Right-click: **Edit…** comes first; on empty space **New Folder** comes first; **Connect Again
+  (New Session)** for SSH is available only while a session is open.
+
+### Login prompt
+- Fields with labels: Username, Password, Domain (domain last).
+
 ## Orkestro 1.11 — share with another Orkestro, Lucide icons, tab reordering
 
 ### Share with another Orkestro

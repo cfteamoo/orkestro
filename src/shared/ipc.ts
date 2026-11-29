@@ -206,6 +206,9 @@ export interface RdpOpenRequest {
   width: number
   height: number
   username?: string
+  /** Windows scale for the opening size (see remoteGeometry). */
+  desktopScale?: number
+  deviceScale?: number
   /** Domain typed in the connect prompt (else the saved one). */
   domain?: string
   password?: string

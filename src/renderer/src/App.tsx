@@ -146,7 +146,7 @@ function ConnectPrompt() {
   }, [pc])
   if (!pc) return null
   return (
-    <Modal width={360} onClose={() => useStore.getState().cancelConnect()}>
+    <Modal width={400} onClose={() => useStore.getState().cancelConnect()}>
       <form
         className="px-6 pb-5 pt-6"
         onSubmit={(e) => {
@@ -158,34 +158,41 @@ function ConnectPrompt() {
         <p className="mb-3 text-[12px]" style={{ color: 'var(--text-2)' }}>
           {L.prompt.note}
         </p>
-        {/* Saved values are filled in; the cursor goes to the first empty field. */}
-        <input
-          autoFocus={!pc.username}
-          className="mac-field mb-2 w-full"
-          placeholder={L.prompt.username}
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-        />
-        {pc.kind === 'rdp' && (
-          <input
-            className="mac-field mb-2 w-full"
-            placeholder={L.prompt.domain}
-            // DOMAIN\user in the username wins: the domain field is greyed out then.
-            disabled={username.includes('\\')}
-            value={username.includes('\\') ? username.slice(0, username.indexOf('\\')) : domain}
-            onChange={(e) => setDomain(e.target.value)}
-          />
-        )}
-        {pc.needPassword && (
-          <input
-            autoFocus={!!pc.username}
-            type="password"
-            className="mac-field mb-2 w-full"
-            placeholder={L.prompt.password}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        )}
+        {/* Labels on the left; saved values filled in; the cursor goes to the first empty field. */}
+        <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
+          <label className="text-[12px]" style={{ color: 'var(--text-2)' }}>
+            {L.prompt.username}
+          </label>
+          <input autoFocus={!pc.username} className="mac-field w-full" value={username} onChange={(e) => setUsername(e.target.value)} />
+          {pc.needPassword && (
+            <>
+              <label className="text-[12px]" style={{ color: 'var(--text-2)' }}>
+                {L.prompt.password}
+              </label>
+              <input
+                autoFocus={!!pc.username}
+                type="password"
+                className="mac-field w-full"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </>
+          )}
+          {pc.kind === 'rdp' && (
+            <>
+              <label className="text-[12px]" style={{ color: 'var(--text-2)' }}>
+                {L.prompt.domain}
+              </label>
+              <input
+                className="mac-field w-full"
+                // DOMAIN\user in the username wins: the domain field is greyed out then.
+                disabled={username.includes('\\')}
+                value={username.includes('\\') ? username.slice(0, username.indexOf('\\')) : domain}
+                onChange={(e) => setDomain(e.target.value)}
+              />
+            </>
+          )}
+        </div>
         <div className="mt-3 flex justify-end gap-2">
           <button type="button" className="mac-button" onClick={() => useStore.getState().cancelConnect()}>
             {L.common.cancel}
