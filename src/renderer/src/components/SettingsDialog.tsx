@@ -210,15 +210,16 @@ function RdpSettings() {
         <Row label="High DPI (Retina)">
           <Toggle value={s.rdpHighDpi} onChange={(rdpHighDpi) => update({ rdpHighDpi })} />
         </Row>
-        {s.rdpHighDpi && (
-          <Row label="Масштаб Windows">
+        {/* Always shown (also when High DPI is off, then dimmed): connections inherit it. */}
+        <div className="border-t" style={{ borderColor: 'var(--separator)', opacity: s.rdpHighDpi ? 1 : 0.5 }}>
+          <Row label="Масштаб Windows" hint={s.rdpHighDpi ? undefined : 'Работает при включённом High DPI'}>
             <Select<string>
               value={String(s.rdpScale)}
               onChange={(v) => update({ rdpScale: Number(v) as RdpScale })}
               options={SCALE_OPTIONS}
             />
           </Row>
-        )}
+        </div>
       </Card>
       <Card title="Производительность" hint="Тип подключения LAN — иначе Windows игнорирует эти флаги. На подключении можно задать своё.">
         {PERF_KEYS.map((k) => (

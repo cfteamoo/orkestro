@@ -30,11 +30,14 @@ Kept up to date for the owner and for future sessions.
   - High DPI (desktop/device scale factor), themed connecting screen shared by RDP and SSH,
     Duplicate, cleaner context menus, reveal/copy credentials in Properties, auto-hiding scrollbars.
 
+- **1.8 — fix.** White window on RDP connect in 1.7 (store selector returned a new object each
+  render → endless re-render). Windows scale always visible in Settings → RDP.
+
 ## Waiting for the owner
 
 - **.rdm passwords** via the RDM master key passphrase: needs a sample export with made-up data
   and the passphrase. The codec hook is `src/main/rdm/codec.ts`; the rest is wired up.
-- **Testing 1.7 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
+- **Testing 1.8 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
   could only be compiled and unit-tested here, not run against a server.
 - **Local terminal** (node-pty, native; builds on macOS).
 - **Certificate checks** in the RDP helper (currently the server certificate is accepted).
