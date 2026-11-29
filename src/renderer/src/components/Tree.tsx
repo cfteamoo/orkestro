@@ -175,8 +175,14 @@ export function Tree() {
         { label: L.tree.properties, shortcut: '⌘O', onClick: () => openEditor(node.id) },
         { label: L.tree.rename, shortcut: '↩', onClick: () => setRenaming(node.id) },
         'separator',
-        { label: L.tree.exportFolder, onClick: () => st.exportFolder(node.id) },
         { label: L.tree.importFolder, onClick: () => void st.importRdm(node.id) },
+        {
+          label: L.tree.exportMenu,
+          submenu: [
+            { label: L.tree.exportFolderRdm, onClick: () => st.exportFolder(node.id) },
+            { label: L.tree.exportFolderShare, onClick: () => st.exportShare(node.id) }
+          ]
+        },
         'separator',
         del
       ]
@@ -275,7 +281,10 @@ export function Tree() {
                 else if (node.kind === 'rdp') openRdp(node.id)
               }
             }}
-            onDoubleClick={(e) => {
+            // Every second click in a row counts as a double click (2nd, 4th, 6th…): the browser's
+            // dblclick fires only on the 2nd, so quick repeated double clicks would be lost.
+            onClick={(e) => {
+              if (e.detail < 2 || e.detail % 2 !== 0) return
               if ((e.target as HTMLElement).closest('[data-chevron]')) return
               if (node.kind === 'folder') toggleFolder(node.id)
               else if (node.kind === 'ssh') openOrFocusSsh(node.id)
@@ -317,7 +326,7 @@ export function Tree() {
                 select(node.id)
                 toggleFolder(node.id)
               }}
-              onDoubleClick={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
               {node.kind === 'folder' && <ChevronIcon open={!node.collapsed} size={12} weight="bold" />}
             </span>

@@ -27,6 +27,10 @@ export interface ImportedConnection {
   safePassword: string | null
   /** The whole original Connection object — for lossless export back. */
   raw: Record<string, unknown>
+  /** Files from another Orkestro: the password in plain text (the file itself is encrypted). */
+  plainPassword?: string
+  /** Files from another Orkestro: other settings of the folder or connection (VPN, display…). */
+  extra?: Record<string, unknown>
 }
 
 export interface ParsedRdm {

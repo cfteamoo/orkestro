@@ -167,3 +167,8 @@ select {
   box-shadow: inset 0 -2px 0 var(--accent);
   font-weight: 500;
 }
+
+/* A field with icon buttons inside it (see Row in ui.tsx): text stops before the buttons. */
+[style*='--field-actions'] .mac-field {
+  padding-right: var(--field-actions);
+}

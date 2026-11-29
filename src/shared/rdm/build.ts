@@ -69,7 +69,12 @@ export function buildNodes(parsed: ParsedRdm, opts: BuildOptions): BuildResult {
   }
 
   const makePassword = (c: ImportedConnection): Secret | null => {
-    if (!c.safePassword || c.kind === 'folder') return null
+    if (c.kind === 'folder') return null
+    if (c.plainPassword !== undefined) {
+      res.passwordsImported++
+      return encryptPlain(c.plainPassword)
+    }
+    if (!c.safePassword) return null
     const plain = decodeRdm(c.safePassword, c.kind)
     if (plain === null) {
       res.passwordsFailed++
@@ -81,7 +86,12 @@ export function buildNodes(parsed: ParsedRdm, opts: BuildOptions): BuildResult {
 
   for (const c of parsed.connections) {
     if (c.kind === 'folder') {
-      ensureFolder([...c.parentPath, c.name])
+      const id = ensureFolder([...c.parentPath, c.name])
+      // Settings of the folder (VPN, graphics) from another Orkestro.
+      if (c.extra && id) {
+        const i = nodes.findIndex((n) => n.id === id)
+        nodes[i] = { ...nodes[i]!, ...c.extra } as FolderNode
+      }
       continue
     }
     const parentId = ensureFolder(c.parentPath)
@@ -95,6 +105,7 @@ export function buildNodes(parsed: ParsedRdm, opts: BuildOptions): BuildResult {
       const old = nodes[idx] as ConnectionNode
       const upd = {
         ...old,
+        ...(c.extra ?? {}),
         username: c.username ?? '',
         port: c.port ?? old.port,
         password: password ?? old.password,
@@ -107,6 +118,7 @@ export function buildNodes(parsed: ParsedRdm, opts: BuildOptions): BuildResult {
     }
 
     const base = {
+      ...(c.extra ?? {}),
       id: newId(),
       name: c.name,
       parentId,

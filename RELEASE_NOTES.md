@@ -1,3 +1,27 @@
+## Orkestro 1.11 — share with another Orkestro, Lucide icons, tab reordering
+
+### Share with another Orkestro
+- **File → Export for Orkestro…** (and a folder's **Export ▸ For Another Orkestro…**): the whole
+  tree or checked folders in an `.orkestro-share` file protected with a password (Argon2id +
+  AES-256-GCM). Everything goes over: passwords, folder VPN, graphics, High DPI, keys, terminal theme.
+- **File → Import…** (⇧⌘I) reads both `.rdm` and `.orkestro-share`; for the latter it asks the file
+  password, then the usual Where / What dialog. No duplicates: folders merge, matching connections
+  are updated.
+- Folder menu: **Import…** and **Export ▸** (.rdm / For Another Orkestro).
+
+### Interface
+- **Lucide icons** everywhere; the weight setting still applies.
+- **Edit…** with a pencil instead of Properties (menus, toolbar).
+- **Tabs can be reordered** by dragging; Home stays first.
+- **Login prompt** for RDP has a Domain field; saved username and domain are filled in.
+- **Fields** in every dialog line up at the right edge; copy / show-password buttons sit inside
+  the fields.
+- **Icon color by type**: choose the color for folders, RDP and SSH yourself.
+- Settings: Language and Theme are in General; the connection list look is in Appearance.
+- The whole menu bar follows the interface language (standard items too); AutoFill, Dictation and
+  Emoji switch after a restart.
+- Quick repeated double clicks on folders and connections always work.
+
 ## Orkestro 1.10 — import/export by folder, backups, tidy dialogs
 
 ### Remote Desktop Manager (.rdm)

@@ -1,9 +1,11 @@
-// .rdm import/export in main: file dialogs, reading/writing, merging into the vault.
+// Import/export in main: file dialogs, reading/writing, merging into the vault.
 //
-// Import has two steps so the UI can show what the file contains:
-//   pickRdm()    — choose and read a file; returns its folders (the parsed file is kept here)
-//   importPicked — import all of it or the checked folders into the root or a folder
-// Export writes the whole tree or the chosen folders.
+// Import reads two formats: Remote Desktop Manager (.rdm) and files from another Orkestro
+// (.orkestro-share, encrypted with a password). It has steps so the UI can show the file:
+//   pickRdm()      — choose and read a file; .rdm → its folders; .orkestro-share → asks a password
+//   unlockShare()  — decrypt an .orkestro-share file with its password → its folders
+//   importPicked() — import all of it or the checked folders into the root or a folder
+// Export writes the whole tree or the chosen folders, as .rdm or as .orkestro-share.
 
 import { dialog, BrowserWindow } from 'electron'
 import { promises as fs } from 'node:fs'
@@ -15,33 +17,78 @@ import { decodeSafePassword, encodeSafePassword, isProtectedRdm } from './codec'
 import type { VaultStore } from '../vault/store'
 import { T } from '../i18n'
 import type { ImportSummary, ExportSummary, RdmPicked } from '@shared/ipc'
+import { toShareEntries, shareToParsed } from '@shared/share'
+import { SHARE_EXT, encodeShare, decodeShare, isShareFile, WrongSharePassword } from '../share'
 
 /** Files read by pickRdm(), waiting for importPicked(). */
 const picked = new Map<string, ParsedRdm>()
+/** .orkestro-share files waiting for their password. */
+const locked = new Map<string, { text: string; fileName: string }>()
+
+function describe(token: string, fileName: string, parsed: ParsedRdm): RdmPicked {
+  const count = (k: string) => parsed.connections.filter((c) => c.kind === k).length
+  return { ok: true, token, fileName, folders: fileFolders(parsed), rdp: count('rdp'), ssh: count('ssh') }
+}
 
 export async function pickRdm(win: BrowserWindow | null): Promise<RdmPicked> {
   const pick = await dialog.showOpenDialog(win!, {
     title: T().main.importTitle,
-    filters: [{ name: 'Remote Desktop Manager', extensions: ['rdm', 'xml'] }],
+    filters: [{ name: 'Remote Desktop Manager, Orkestro', extensions: ['rdm', 'xml', SHARE_EXT] }],
     properties: ['openFile']
   })
   if (pick.canceled || !pick.filePaths[0]) return { ok: false, canceled: true }
   try {
     const text = await fs.readFile(pick.filePaths[0], 'utf8')
-    if (isProtectedRdm(text)) return { ok: false, protectedFile: true }
-    const parsed = parseRdm(text)
+    const fileName = basename(pick.filePaths[0])
     const token = crypto.randomUUID()
     picked.clear() // only the latest file is kept
-    picked.set(token, parsed)
-    const count = (k: string) => parsed.connections.filter((c) => c.kind === k).length
-    return {
-      ok: true,
-      token,
-      fileName: basename(pick.filePaths[0]),
-      folders: fileFolders(parsed),
-      rdp: count('rdp'),
-      ssh: count('ssh')
+    locked.clear()
+    if (isShareFile(text)) {
+      locked.set(token, { text, fileName })
+      return { ok: true, token, fileName, needPassword: true }
     }
+    if (isProtectedRdm(text)) return { ok: false, protectedFile: true }
+    const parsed = parseRdm(text)
+    picked.set(token, parsed)
+    return describe(token, fileName, parsed)
+  } catch (e) {
+    return { ok: false, error: (e as Error).message }
+  }
+}
+
+/** Decrypt a picked .orkestro-share file. A wrong password returns wrongPassword. */
+export async function unlockShare(token: string, password: string): Promise<RdmPicked> {
+  const file = locked.get(token)
+  if (!file) return { ok: false, error: 'file not loaded' }
+  try {
+    const parsed = shareToParsed(await decodeShare(file.text, password))
+    locked.delete(token)
+    picked.set(token, parsed)
+    return describe(token, file.fileName, parsed)
+  } catch (e) {
+    if (e instanceof WrongSharePassword) return { ok: false, wrongPassword: true }
+    return { ok: false, error: (e as Error).message }
+  }
+}
+
+/** Export for another Orkestro: the whole tree or these folders, encrypted with a password. */
+export async function exportShareFile(
+  vault: VaultStore,
+  win: BrowserWindow | null,
+  folderIds: string[] | null,
+  password: string,
+  defaultName = 'Orkestro'
+): Promise<ExportSummary> {
+  const save = await dialog.showSaveDialog(win!, {
+    title: T().main.exportShareTitle,
+    defaultPath: `${defaultName.replace(/[/\\:]/g, '_')}.${SHARE_EXT}`,
+    filters: [{ name: 'Orkestro', extensions: [SHARE_EXT] }]
+  })
+  if (save.canceled || !save.filePath) return { ok: false, canceled: true }
+  try {
+    const entries = toShareEntries(vault.getNodes(), folderIds, (s) => vault.decrypt(s))
+    await fs.writeFile(save.filePath, await encodeShare(entries, password), 'utf8')
+    return { ok: true, path: save.filePath, passwordsWritten: entries.filter((e) => e.password !== undefined).length }
   } catch (e) {
     return { ok: false, error: (e as Error).message }
   }

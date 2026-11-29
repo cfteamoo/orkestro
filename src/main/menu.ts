@@ -3,7 +3,10 @@ import type { MenuCommand } from '@shared/ipc'
 import { REPO_URL } from '@shared/ipc'
 import { T } from './i18n'
 
-/** Built again when the interface language changes. Standard items (roles) follow macOS. */
+/**
+ * Built again when the interface language changes. Standard items keep their roles (behavior and
+ * shortcuts) but get labels from the dictionary — Electron's own role labels are English only.
+ */
 export function buildMenu(send: (cmd: MenuCommand) => void): void {
   const M = T().menu
   const template: MenuItemConstructorOptions[] = [
@@ -15,13 +18,13 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
         { type: 'separator' },
         { label: M.settings, accelerator: 'Cmd+,', click: () => send('settings') },
         { type: 'separator' },
-        { role: 'services' },
+        { role: 'services', label: M.services },
         { type: 'separator' },
-        { role: 'hide' },
-        { role: 'hideOthers' },
-        { role: 'unhide' },
+        { role: 'hide', label: M.hide },
+        { role: 'hideOthers', label: M.hideOthers },
+        { role: 'unhide', label: M.showAll },
         { type: 'separator' },
-        { role: 'quit' }
+        { role: 'quit', label: M.quit }
       ]
     },
     {
@@ -31,22 +34,23 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
         { label: M.newSsh, accelerator: 'Alt+Cmd+N', click: () => send('new-ssh') },
         { label: M.newFolder, accelerator: 'Shift+Cmd+N', click: () => send('new-folder') },
         { type: 'separator' },
-        { label: M.importRdm, click: () => send('import-rdm') },
+        { label: M.importAny, accelerator: 'Shift+Cmd+I', click: () => send('import-rdm') },
         { label: M.exportRdm, click: () => send('export-rdm') },
+        { label: M.exportShare, click: () => send('export-share') },
         { type: 'separator' },
-        { role: 'close' }
+        { role: 'close', label: M.closeWindow }
       ]
     },
     {
       label: M.edit,
       submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
+        { role: 'undo', label: M.undo },
+        { role: 'redo', label: M.redo },
         { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'selectAll' },
+        { role: 'cut', label: M.cut },
+        { role: 'copy', label: M.copy },
+        { role: 'paste', label: M.paste },
+        { role: 'selectAll', label: M.selectAll },
         { type: 'separator' },
         { label: M.rename, click: () => send('rename') },
         { label: M.delete, click: () => send('delete') }
@@ -57,7 +61,7 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
       submenu: [
         { label: M.toggleSidebar, accelerator: 'Ctrl+Cmd+S', click: () => send('toggle-sidebar') },
         { type: 'separator' },
-        { role: 'togglefullscreen' },
+        { role: 'togglefullscreen', label: M.fullScreen },
         ...(process.env.ELECTRON_RENDERER_URL
           ? ([{ role: 'reload' }, { role: 'toggleDevTools' }] as MenuItemConstructorOptions[])
           : [])
@@ -67,7 +71,16 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
       label: M.tools,
       submenu: [{ label: M.sendCad, click: () => send('send-cad') }]
     },
-    { role: 'windowMenu', label: M.window },
+    {
+      role: 'windowMenu',
+      label: M.window,
+      submenu: [
+        { role: 'minimize', label: M.minimize },
+        { role: 'zoom', label: M.zoom },
+        { type: 'separator' },
+        { role: 'front', label: M.front }
+      ]
+    },
     {
       role: 'help',
       label: M.help,

@@ -46,13 +46,18 @@ Kept up to date for the owner and for future sessions.
   `restoreBackup`). Folder menu Add ▸ submenu, Tools → Send Ctrl+Alt+Del, tab chips, list look and
   toolbar size settings, one row layout for all dialogs (`RowLayoutProvider`), SSH padding color.
 
+- **1.11 — share files, Lucide, tab reordering.** `.orkestro-share` (src/main/share.ts,
+  src/shared/share.ts) through the same import path as .rdm (plain passwords + extra settings in
+  import records); unified File → Import; Lucide icons (lucide-react); Edit with pencil; tab drag;
+  RDP login prompt with domain; fields flush right with icons inside; per-type icon colors;
+  translated menu roles + AppleLanguages; even-click double clicks.
+
 ## Waiting for the owner
 
-- **Share with another Orkestro** (password-protected export file): proposed, not confirmed yet.
 
 - **.rdm files exported with a password** (Devolutions Crypto container): detected and explained,
   not imported. Exports without a password work with passwords.
-- **Testing 1.10 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
+- **Testing 1.11 on real servers**: clipboard files, High DPI, H.264/RemoteFX, cursor, resize and VPN
   could only be compiled and unit-tested here, not run against a server.
 - **Local terminal** (node-pty, native; builds on macOS).
 - **Certificate checks** in the RDP helper (currently the server certificate is accepted).

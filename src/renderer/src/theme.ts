@@ -33,14 +33,16 @@ export function useThemeEffect(): void {
   }, [settings, accent])
 }
 
-/** Icon colors when each kind has its own (Settings → Connection List → Icon color: by type). */
-export const TYPE_COLORS: Record<NodeKind, string> = { folder: '#4a9ff5', rdp: '#f7821b', ssh: '#62ba46' }
+/** Palette index → color (-1 = the macOS accent). */
+export function paletteColor(idx: number, accent: string): string {
+  return idx >= 0 ? (ICON_PALETTE[idx]?.color ?? accent) : accent
+}
 
-/** Icon color for a node kind: one chosen color, or per kind. */
+/** Icon color for a node kind: one chosen color, or one per kind (Settings → Appearance). */
 export function useIconColor(): (kind: NodeKind) => string {
   const idx = useStore((s) => s.settings.iconColor)
   const mode = useStore((s) => s.settings.iconColorMode)
+  const types = useStore((s) => s.settings.typeColors)
   const accent = useStore((s) => s.accent)
-  const single = idx >= 0 ? (ICON_PALETTE[idx]?.color ?? accent) : accent
-  return (kind) => (mode === 'type' ? TYPE_COLORS[kind] : single)
+  return (kind) => paletteColor(mode === 'type' ? (types?.[kind] ?? -1) : idx, accent)
 }

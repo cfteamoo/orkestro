@@ -5,14 +5,14 @@ import { useStore } from '../store'
 import { useT } from '../i18n'
 import { Tree, confirmDelete } from './Tree'
 import { ContextMenu } from './ContextMenu'
-import { RdpIcon, SshIcon, FolderIcon, TrashIcon, SortIcon, GearIcon, InfoIcon, UserIcon, KeyIcon, MoreIcon } from '../icons'
+import { RdpIcon, SshIcon, FolderIcon, TrashIcon, SortIcon, GearIcon, EditIcon, UserIcon, KeyIcon, MoreIcon } from '../icons'
 
 /** Toolbar icons; labels come from the dictionary (L.toolbar). */
 export const TOOLBAR_ICON: Record<ToolbarButton, (p: { size: number }) => React.ReactNode> = {
   'new-rdp': (p) => <RdpIcon {...p} />,
   'new-ssh': (p) => <SshIcon {...p} />,
   'new-folder': (p) => <FolderIcon {...p} />,
-  properties: (p) => <InfoIcon {...p} />,
+  properties: (p) => <EditIcon {...p} />,
   'copy-user': (p) => <UserIcon {...p} />,
   'copy-pass': (p) => <KeyIcon {...p} />,
   delete: (p) => <TrashIcon {...p} />,

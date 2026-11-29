@@ -118,7 +118,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
         <SegTabs<TabId> value={tab} onChange={setTab} tabs={tabs} />
       </div>
 
-      <RowLayoutProvider layout={{ control: 280, actions: 52 }}>
+      <RowLayoutProvider layout={{ control: 310 }}>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1">
           {tab === 'general' && (
             <Card>
@@ -147,7 +147,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                   onChange={(e) => set('host', e.target.value.trim())}
                 />
               </Row>
-              <Row label={L.conn.port}>
+              <Row label={L.conn.port} end>
                 <input
                   className="mac-field w-[90px]"
                   inputMode="numeric"
@@ -198,7 +198,8 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                 </Row>
               )}
               <Row
-                label={L.conn.password}
+                actionsCount={2}
+              label={L.conn.password}
                 hint={
                   pwTouched
                     ? newPassword
@@ -371,7 +372,7 @@ function IconButton({ title, onClick, children }: { title: string; onClick: () =
       type="button"
       title={title}
       onClick={onClick}
-      className="flex h-[24px] w-[24px] items-center justify-center rounded-[5px] hover:bg-[var(--hover)]"
+      className="flex h-[22px] w-[24px] items-center justify-center rounded-[4px] hover:bg-[var(--hover)]"
       style={{ color: 'var(--text-2)' }}
     >
       {children}

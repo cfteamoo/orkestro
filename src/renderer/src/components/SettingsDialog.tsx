@@ -30,9 +30,9 @@ import { useT } from '../i18n'
 import { Modal, Card, Row, Toggle, Select } from './ui'
 import { ICON_PALETTE } from '../icons'
 
-type Section = 'general' | 'appearance' | 'list' | 'rdp' | 'terminal' | 'vpn' | 'toolbar' | 'security' | 'updates'
+type Section = 'general' | 'appearance' | 'rdp' | 'terminal' | 'vpn' | 'toolbar' | 'security' | 'updates'
 
-const SECTIONS: Section[] = ['general', 'appearance', 'list', 'rdp', 'terminal', 'vpn', 'toolbar', 'security', 'updates']
+const SECTIONS: Section[] = ['general', 'appearance', 'rdp', 'terminal', 'vpn', 'toolbar', 'security', 'updates']
 
 export function SettingsDialog() {
   const L = useT()
@@ -60,8 +60,7 @@ export function SettingsDialog() {
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-5">
           <h2 className="mb-4 text-[17px] font-semibold">{L.settings.sections[section]}</h2>
           {section === 'general' && <General />}
-          {section === 'appearance' && <Appearance />}
-          {section === 'list' && <ListSettings />}
+          {section === 'appearance' && <ListSettings />}
           {section === 'rdp' && <RdpSettings />}
           {section === 'terminal' && <TerminalSettings />}
           {section === 'vpn' && <VpnSettings />}
@@ -81,23 +80,13 @@ export function SettingsDialog() {
 
 function General() {
   const L = useT()
-  const language = useStore((st) => st.settings.language)
-  const update = useStore.getState().updateSettings
-  return (
-    <Card hint={L.settings.languageHint}>
-      <Row label={L.settings.language}>
-        <Select<Lang> value={language} onChange={(language) => update({ language })} options={LANGUAGES} />
-      </Row>
-    </Card>
-  )
-}
-
-function Appearance() {
-  const L = useT()
   const s = useStore((st) => st.settings)
   const update = useStore.getState().updateSettings
   return (
     <Card>
+      <Row label={L.settings.language} hint={L.settings.languageHint}>
+        <Select<Lang> value={s.language} onChange={(language) => update({ language })} options={LANGUAGES} />
+      </Row>
       <Row label={L.settings.theme}>
         <Select<Theme>
           value={s.theme}
@@ -110,6 +99,30 @@ function Appearance() {
         />
       </Row>
     </Card>
+  )
+}
+
+/** Color dots like macOS Accent color: the system accent, then the palette. */
+function Swatches({ value, accent, onChange }: { value: number; accent: string; onChange: (idx: number) => void }) {
+  const L = useT()
+  return (
+    <div className="flex gap-[7px]">
+      {[{ name: L.settings.systemColor, color: accent }, ...ICON_PALETTE].map((c, i) => {
+        const idx = i - 1
+        return (
+          <button
+            key={c.name}
+            title={c.name}
+            onClick={() => onChange(idx)}
+            className="h-[18px] w-[18px] shrink-0 rounded-full"
+            style={{
+              background: idx === -1 ? 'conic-gradient(#ff5257,#f7821b,#ffc600,#62ba46,#007aff,#a550a7,#ff5257)' : c.color,
+              boxShadow: value === idx ? '0 0 0 2px var(--card), 0 0 0 4px rgba(128,128,128,0.6)' : undefined
+            }}
+          />
+        )
+      })}
+    </div>
   )
 }
 
@@ -207,28 +220,20 @@ function ListSettings() {
             options={(['single', 'type'] as const).map((value) => ({ value, label: L.settings.iconModes[value] }))}
           />
         </Row>
-        {s.iconColorMode === 'single' && (
+        {s.iconColorMode === 'single' ? (
           <Row label={L.settings.color}>
-            <div className="flex gap-[7px]">
-              {[{ name: L.settings.systemColor, color: accent }, ...ICON_PALETTE].map((c, i) => {
-                const idx = i - 1
-                const on = s.iconColor === idx
-                return (
-                  <button
-                    key={c.name}
-                    title={c.name}
-                    onClick={() => update({ iconColor: idx })}
-                    className="h-[18px] w-[18px] rounded-full"
-                    style={{
-                      background:
-                        idx === -1 ? 'conic-gradient(#ff5257,#f7821b,#ffc600,#62ba46,#007aff,#a550a7,#ff5257)' : c.color,
-                      boxShadow: on ? '0 0 0 2px var(--card), 0 0 0 4px rgba(128,128,128,0.6)' : undefined
-                    }}
-                  />
-                )
-              })}
-            </div>
+            <Swatches value={s.iconColor} accent={accent} onChange={(iconColor) => update({ iconColor })} />
           </Row>
+        ) : (
+          (['folder', 'rdp', 'ssh'] as const).map((k) => (
+            <Row key={k} label={L.settings.typeNames[k]}>
+              <Swatches
+                value={s.typeColors[k]}
+                accent={accent}
+                onChange={(v) => update({ typeColors: { ...s.typeColors, [k]: v } })}
+              />
+            </Row>
+          ))
         )}
       </Card>
     </>
