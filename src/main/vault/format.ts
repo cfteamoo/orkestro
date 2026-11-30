@@ -24,6 +24,8 @@ export interface VaultFile {
   sentinel: Secret
   nodes: TreeNode[]
   settings: Settings
+  /** Remembered server certificates and keys (TrustEntry[] as JSON), encrypted; since schema 2. */
+  trust: Secret | null
 }
 
 export class VaultFormatError extends Error {}
@@ -50,14 +52,13 @@ export function parseVaultFile(text: string): VaultFile {
 }
 
 /**
- * Bring a file of any previous version to the current schema.
- * There is one version so far; future steps are added here in ascending order.
+ * Bring a file of any previous version to the current schema; steps in ascending order.
+ * Schema 2 (1.19) adds the remembered server certificates and keys: nothing to convert, but
+ * versions before 1.19 refuse the file instead of dropping them when they save it.
  */
 export function migrate(obj: Record<string, unknown>): VaultFile {
   let schema = obj.schema as number
 
-  // Example of a future step:
-  // if (schema < 2) { ...transform...; schema = 2 }
 
   if (schema > SCHEMA_VERSION) {
     throw new VaultFormatError(T().vault.newerSchema(schema))
@@ -93,7 +94,8 @@ export function migrate(obj: Record<string, unknown>): VaultFile {
     kdf: (obj.kdf as KdfParams | null) ?? null,
     sentinel: obj.sentinel as Secret,
     nodes: Array.isArray(obj.nodes) ? migrateNodes(obj.nodes as TreeNode[], settings.rdpHighDpi) : [],
-    settings
+    settings,
+    trust: (obj.trust as Secret | null | undefined) ?? null
   }
   void schema
   return file

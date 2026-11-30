@@ -420,6 +420,16 @@ export const en = {
     scrollbackLines: (n: number) => `${n.toLocaleString('en')} lines`,
     optionMeta: 'Option as Meta',
     optionMetaHint: 'For Alt shortcuts in bash, emacs and mc. Option then no longer types special characters.',
+    keyboard: 'Keyboard',
+    cmdKey: 'Command (⌘) in the terminal',
+    cmdKeyHint:
+      'Control: ⌘ shortcuts go to the server as Ctrl (⌘C copies selected text, otherwise sends Ctrl+C). ⌘V, ⌘Q, ⌘, and the text size stay with the app.',
+    cmdKeys: { app: 'App commands', ctrl: 'Control (Ctrl)' },
+    certCheck: 'Check server certificate',
+    certCheckHint: 'Remember the certificate on first connect and warn when it changes. Off: any certificate is accepted.',
+    ftpsCertCheckHint: 'For FTPS. Remember the certificate on first connect and warn when it changes. Off: any certificate is accepted.',
+    hostKeyCheck: 'Check server key',
+    hostKeyCheckHint: 'SSH and SFTP. Remember the server key on first connect and warn when it changes. Off: any key is accepted.',
     rdpInput: 'Keyboard input',
     rdpInputHint:
       'By characters, text is typed in the Mac layout whatever layout the server has. Shortcuts with ⌘, ⌃ or ⌥ are always sent as keys.',
@@ -455,6 +465,8 @@ export const en = {
     newFtp: 'New SFTP/FTP Connection',
     console: 'Connect to the console (/admin)',
     consoleHint: 'Like mstsc /admin: the server’s console session, not a new one.',
+    remembered: (date: string) => `Remembered ${date}`,
+    forget: 'Forget',
     encryption: 'Protocol',
     encryptions: {
       sftp: 'SFTP (over SSH)',
@@ -662,5 +674,33 @@ export const en = {
     noReleases: 'No releases found (the repository is private or has no releases yet).',
     githubStatus: (s: number) => `GitHub answered ${s}`,
     noConnection: (m: string) => `No connection to GitHub: ${m}`
+  },
+
+  trust: {
+    declined: 'Connection stopped: the server’s certificate or key wasn’t accepted',
+    newCert: 'Server certificate not verified',
+    changedCert: 'Server certificate changed',
+    newKey: 'Server key not verified',
+    changedKey: 'Server key changed',
+    selfSigned: 'The certificate was issued by the server itself, not by a trusted authority.',
+    windowsMakesIt: 'Usual for RDP: Windows creates it.',
+    untrusted: 'The certificate is not from a trusted authority.',
+    mismatch: 'The name in the certificate doesn’t match the connection address.',
+    certRenewed:
+      'Certificates are renewed every few months (Windows about every six) — then all is well. If you didn’t expect it, check with the administrator.',
+    firstKey: 'Orkestro doesn’t know this server’s key yet. If in doubt, compare the fingerprint with the administrator.',
+    keyChanged: 'This happens after a server is reinstalled. If you didn’t expect it, don’t connect and check with the administrator.',
+    issuedTo: 'Issued to',
+    issuedBy: 'Issued by',
+    validUntil: 'Valid until',
+    newValidUntil: 'New one valid until',
+    fingerprint: 'Fingerprint',
+    address: 'Address',
+    keyType: 'Key type',
+    was: 'Was',
+    now: 'Now',
+    remember: 'Remember and don’t ask again',
+    connect: 'Connect',
+    connectRemember: 'Connect and remember the new one'
   }
 }

@@ -1,6 +1,6 @@
-// Tests for the helper's text and image clipboard (helper.c) with a fake cliprdr channel:
-// which format is fetched when the server copies, how responses are matched to requests, and
-// how the Mac image is offered and served. No RDP server needed.
+// Tests for parts of helper.c with fakes, no RDP server needed: the text and image clipboard
+// (which format is fetched when the server copies, how responses are matched to requests, how
+// the Mac image is offered and served) and the certificate question to the app.
 // Build and run: bash native/rdp-helper/test.sh
 
 #define main helper_main
@@ -195,6 +195,47 @@ static void test_mac_image(CliprdrClientContext* clip) {
   printf("ok: Mac image offered and served\n");
 }
 
+static void put_msg(int fd, uint8_t type, const void* data, uint32_t len) {
+  uint8_t h[5] = {type, (uint8_t)(len >> 24), (uint8_t)(len >> 16), (uint8_t)(len >> 8), (uint8_t)len};
+  assert(write(fd, h, 5) == 5);
+  if (len) assert(write(fd, data, len) == (ssize_t)len);
+}
+
+static void test_certificate(void) {
+  int fds[2];
+  assert(pipe(fds) == 0);
+  int saved = dup(STDIN_FILENO);
+  dup2(fds[0], STDIN_FILENO);
+  const char* pem = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n";
+  // Something unrelated arrives first (a resize), then the answer: yes.
+  uint8_t resize[4] = {0, 1, 0, 2};
+  put_msg(fds[1], 3, resize, 4);
+  uint8_t yes = 1, no = 0;
+  put_msg(fds[1], 14, &yes, 1);
+  assert(ork_verify_x509(NULL, (const BYTE*)pem, strlen(pem), "dc01", 3389, 0) == 1);
+  Msg m = next_msg();
+  assert(m.type == 17 && !strncmp((char*)m.data, "dc01\n3389\n0\n-----BEGIN", 22));
+  free(m.data);
+  // The same certificate again (a retry): accepted without asking.
+  assert(ork_verify_x509(NULL, (const BYTE*)pem, strlen(pem), "dc01", 3389, 0) == 1);
+  assert(next_msg().type == -1);
+  // Another one, declined.
+  const char* other = "-----BEGIN CERTIFICATE-----\nBBBB\n-----END CERTIFICATE-----\n";
+  put_msg(fds[1], 14, &no, 1);
+  assert(ork_verify_x509(NULL, (const BYTE*)other, strlen(other), "dc01", 3389, 0) == 0);
+  m = next_msg();
+  assert(m.type == 17);
+  free(m.data);
+  // The app went away while asking: no.
+  close(fds[1]);
+  const char* third = "-----BEGIN CERTIFICATE-----\nCCCC\n-----END CERTIFICATE-----\n";
+  assert(ork_verify_x509(NULL, (const BYTE*)third, strlen(third), "dc01", 3389, 0) == 0);
+  free(next_msg().data);
+  dup2(saved, STDIN_FILENO);
+  close(fds[0]);
+  printf("ok: certificate question\n");
+}
+
 int main(void) {
   g_out = tmpfile();
   assert(g_out);
@@ -212,6 +253,7 @@ int main(void) {
   test_server_copy_choice(&clip);
   test_responses_in_order(&clip);
   test_mac_image(&clip);
+  test_certificate();
   printf("all clip tests passed\n");
   return 0;
 }

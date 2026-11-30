@@ -121,6 +121,28 @@ export interface BackupInfo {
   size: number
 }
 
+/** What a server identity question is about: RDP and FTPS certificates, SSH (and SFTP) keys. */
+export type TrustService = 'rdp' | 'ftps' | 'ssh'
+
+/** A server's certificate or key is new or changed: the session's tab asks the user. */
+export interface TrustRequest {
+  sessionId: string
+  service: TrustService
+  state: 'new' | 'changed'
+  host: string
+  port: number
+  fingerprint: string
+  /** The remembered one, when it changed. */
+  oldFingerprint?: string
+  keyType?: string
+  subject?: string
+  issuer?: string
+  /** ISO date the certificate expires. */
+  validTo?: string
+  /** The certificate is for another name than the address. */
+  mismatch?: boolean
+}
+
 export interface OrkestroApi {
   app: {
     info(): Promise<AppInfo>
@@ -158,6 +180,15 @@ export interface OrkestroApi {
   updates: {
     check(): Promise<UpdateInfo>
   }
+  trust: {
+    /** The remembered certificate (tls) or key (ssh) of a server, for the properties dialog. */
+    get(kind: 'tls' | 'ssh', host: string, port: number): Promise<import('./model').TrustEntry | null>
+    forget(kind: 'tls' | 'ssh', host: string, port: number): Promise<void>
+    /** The user's answer to a question shown in a session's tab. */
+    answer(sessionId: string, accept: boolean, remember: boolean): void
+    /** A question for a session's tab; request null = it is no longer needed. */
+    onAsk(cb: (e: { sessionId: string; request: TrustRequest | null }) => void): () => void
+  }
   rdm: {
     /** Choose and read an .rdm file; returns its folders for the import dialog. */
     pick(): Promise<RdmPicked>
@@ -178,6 +209,8 @@ export interface OrkestroApi {
     close(sessionId: string): void
     onData(cb: (e: { sessionId: string; data: string }) => void): () => void
     onStatus(cb: (e: SshStatusEvent) => void): () => void
+    /** A terminal with "⌘ → Ctrl" is focused (true) or not: ⌘ shortcuts go to it, except the app's few. */
+    cmdKeys(active: boolean): void
   }
   files: {
     /** Connect; returns the folder to show first. */
@@ -422,7 +455,12 @@ export const IPC = {
   vpnList: 'vpn:list',
   vpnDisconnect: 'vpn:disconnect',
   vpnStep: 'vpn:step',
-  vpnActive: 'vpn:active'
+  vpnActive: 'vpn:active',
+  trustGet: 'trust:get',
+  trustForget: 'trust:forget',
+  trustAnswer: 'trust:answer',
+  trustAsk: 'trust:ask',
+  sshCmdKeys: 'ssh:cmd-keys'
 } as const
 
 export const REPO_OWNER = 'cfteamoo'

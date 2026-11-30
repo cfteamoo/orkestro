@@ -11,20 +11,31 @@ export function Modal({
   width,
   height,
   onClose,
+  onEnter,
   children
 }: {
   width: number
   height?: number
   onClose: () => void
+  /** Enter presses the dialog's main button (Save / Done). */
+  onEnter?: () => void
   children: React.ReactNode
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
+      if (e.key !== 'Enter' || !onEnter || e.isComposing) return
+      const t = e.target as HTMLElement | null
+      if (t?.tagName === 'TEXTAREA' && !e.metaKey) return // a new line; ⌘Enter saves
+      if (t?.closest('[data-own-enter]')) return // a field whose Enter does something else
+      e.preventDefault()
+      e.stopPropagation()
+      onEnter()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    // Capture: before a focused button would take Enter as a click.
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [onClose, onEnter])
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.25)' }}>
       <div

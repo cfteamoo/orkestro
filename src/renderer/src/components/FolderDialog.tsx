@@ -36,7 +36,7 @@ export function FolderDialog({ node }: { node: FolderNode }) {
   const gfxLabel = L.settings.gfx[inheritedGfx]
 
   return (
-    <Modal width={560} height={420} onClose={close}>
+    <Modal width={560} height={420} onClose={close} onEnter={save}>
       <div className="flex items-center gap-3 px-5 pb-3 pt-4">
         <FolderIcon size={28} color={iconColor('folder')} />
         <div className="truncate text-[15px] font-semibold">{draft.name}</div>

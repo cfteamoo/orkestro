@@ -4,7 +4,7 @@ import { join, basename } from 'node:path'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { IPC, REPO_URL, type VaultInfo, type BackupError, type BackupStatus, type SaveResult } from '@shared/ipc'
-import type { Settings, TreeNode, Secret } from '@shared/model'
+import type { Settings, TreeNode, Secret, FtpNode, FtpEncryption } from '@shared/model'
 import { VaultStore, WrongPasswordError } from './vault/store'
 import { checkForUpdates, displayVersion } from './updates'
 import { buildMenu } from './menu'
@@ -22,6 +22,9 @@ import { resolveGfx, resolvePerf, resolveRdp, helperOptions } from '@shared/rdp'
 import { ClipboardSync } from './rdp/clipboard'
 import { macClipboard } from './rdp/macclip'
 import { PasteboardWatch } from './rdp/pbwatch'
+import { Trust, describeSshKey, describeCert, parseChain, chainTrusted } from './trust'
+import type { TLSSocket } from 'node:tls'
+import { checkOn } from '@shared/model'
 import { loadLang, setLang, T } from './i18n'
 import { log } from './log'
 import { copySecret } from './secret'
@@ -35,7 +38,21 @@ app.commandLine.appendSwitch('disable-features', 'MediaRouter,DialMediaRouteProv
 app.setName('Orkestro')
 
 let win: BrowserWindow | null = null
+/** A terminal with "⌘ → Ctrl" is focused. */
+let sshCmdKeys = false
+/** ⌘ shortcuts the app keeps then: paste, quit, settings, text size. */
+const APP_KEYS = new Set(['KeyV', 'KeyQ', 'Comma', 'Equal', 'Minus', 'Digit0', 'NumpadAdd', 'NumpadSubtract', 'Numpad0'])
 let vault: VaultStore
+let trust: Trust
+/** Sessions whose server identity the user declined: their error says so. */
+const declined = new Set<string>()
+
+/** The error to show: "not trusted" after the user declined the server. */
+function declinedMessage(sessionId: string, message?: string): string | undefined {
+  if (!declined.has(sessionId)) return message
+  declined.delete(sessionId)
+  return T().trust.declined
+}
 let ssh: SshManager | null = null
 let rdp: RdpManager | null = null
 let clipSync: ClipboardSync | null = null
@@ -156,8 +173,9 @@ function createWindow(): void {
 
   ssh = new SshManager(
     (channel, payload) => {
-      sendToWindow(channel, payload)
       const p = payload as { sessionId?: string; status?: string; message?: string }
+      if (channel === IPC.sshStatus && p.sessionId && p.status === 'error') p.message = declinedMessage(p.sessionId, p.message)
+      sendToWindow(channel, payload)
       if (channel === IPC.sshStatus && p.sessionId) {
         if (p.status === 'error') log.warn(`ssh ${p.sessionId.slice(0, 8)} error:`, p.message ?? '')
         else if (p.status === 'ready' || p.status === 'closed') log.info(`ssh ${p.sessionId.slice(0, 8)} ${p.status}`)
@@ -180,6 +198,8 @@ function createWindow(): void {
         tiles: tiles.map((t) => ({ x: t.x, y: t.y, w: t.w, h: t.h, data: t.rgba }))
       }),
     status: (sessionId, status, message) => {
+      if (status === 'error') message = declinedMessage(sessionId, message)
+      if (status === 'closed' || status === 'error') trust?.cancel(sessionId)
       emit(IPC.rdpStatus, { sessionId, status, message })
       if (status === 'error') log.warn(`rdp ${sessionId.slice(0, 8)} error:\n${message ?? ''}`)
       else if (status !== 'connecting') log.info(`rdp ${sessionId.slice(0, 8)} ${status}`)
@@ -197,7 +217,8 @@ function createWindow(): void {
     filesDone: (sessionId, dir) => void clipSync?.downloaded(sessionId, dir),
     filesError: (sessionId, message) => clipSync?.failed(sessionId, message),
     image: (sessionId, format, data) => void clipSync?.remoteImage(sessionId, format, data),
-    imageRequest: (sessionId, format) => clipSync?.imageRequest(sessionId, format)
+    imageRequest: (sessionId, format) => clipSync?.imageRequest(sessionId, format),
+    certificate: (sessionId, host, port, pem) => void checkRdpCertificate(sessionId, host, port, pem)
   })
   files = new FilesManager(
     {
@@ -223,6 +244,12 @@ function createWindow(): void {
 
   trackWindowState(win, winState)
   win.on('focus', () => clipSync?.windowFocused())
+  // SSH "⌘ → Ctrl": while such a terminal is focused, ⌘ shortcuts go to it instead of the menu,
+  // except the few the app keeps (paste, quit, settings, text size).
+  const contents = win.webContents
+  contents.on('before-input-event', (_e, input) => {
+    if (sshCmdKeys) contents.setIgnoreMenuShortcuts(input.meta && !APP_KEYS.has(input.code))
+  })
   win.once('ready-to-show', () => win?.show())
   // Closing the window ends every session (and quits): ask first when connections are open.
   win.on('close', (e) => {
@@ -325,21 +352,38 @@ function registerFilesIpc(): void {
       }
     }
     let backend: Backend
+    const settings = vault.getSettings()
     try {
       const startDir = node.kind === 'ftp' ? node.startDir : undefined
-      backend =
-        node.kind === 'ssh' || node.encryption === 'sftp'
-          ? await connectSftp({ host: node.host, port: node.port || 22, username, password, startDir })
-          : await connectFtp({
-              host: node.host,
-              port: node.port || 21,
-              username,
-              password,
-              encryption: node.encryption ?? 'explicit',
-              startDir
-            })
+      if (sftp) {
+        const port = node.port || 22
+        const check = checkOn(node.hostKeyCheck, settings.sshHostKeyCheck)
+        backend = await connectSftp({
+          host: node.host,
+          port,
+          username,
+          password,
+          startDir,
+          verifyHost: check ? hostKeyChecker(req.sessionId, node.host, port) : undefined
+        })
+      } else {
+        const ftp = node as FtpNode
+        const encryption = (ftp.encryption ?? 'explicit') as Exclude<FtpEncryption, 'sftp'>
+        const port = ftp.port || 21
+        const check = encryption !== 'none' && checkOn(ftp.certCheck, settings.ftpsCertCheck)
+        backend = await connectFtp({
+          host: node.host,
+          port,
+          username,
+          password,
+          encryption,
+          startDir,
+          verifyTls: check ? tlsChecker(req.sessionId, node.host, port) : undefined
+        })
+      }
     } catch (e) {
-      return fail((e as Error).message)
+      const message = (e as Error).message
+      return fail(declinedMessage(req.sessionId, message) ?? message)
     }
     if (!files) {
       backend.close()
@@ -416,6 +460,8 @@ function registerFilesIpc(): void {
   )
   ipcMain.on(IPC.filesCancel, (_e, id: string, transferId: string) => files?.cancel(id, transferId))
   ipcMain.on(IPC.filesClose, (_e, id: string) => {
+    trust.cancel(id)
+    declined.delete(id)
     files?.close(id)
     void vpnCtl?.release(id)
   })
@@ -424,7 +470,53 @@ function registerFilesIpc(): void {
   })
 }
 
+/** RDP with the certificate check on: the helper waits for this answer. */
+async function checkRdpCertificate(sessionId: string, host: string, port: number, pem: string): Promise<void> {
+  const chain = parseChain(pem)
+  let ok = false
+  try {
+    if (chain.length) {
+      ok = chainTrusted(chain, host) || (await trust.check(sessionId, 'rdp', host, port, describeCert(chain[0]!, host)))
+    }
+  } catch (e) {
+    log.warn('certificate check failed:', (e as Error).message) // the helper still gets an answer
+  }
+  if (!ok) declined.add(sessionId)
+  log.info(`rdp ${sessionId.slice(0, 8)} certificate ${ok ? 'accepted' : 'declined'}`)
+  rdp?.certAnswer(sessionId, ok)
+}
+
+/** SSH / SFTP with the key check on. */
+function hostKeyChecker(sessionId: string, host: string, port: number) {
+  return async (key: Buffer): Promise<boolean> => {
+    const ok = await trust.check(sessionId, 'ssh', host, port, describeSshKey(key))
+    if (!ok) declined.add(sessionId)
+    return ok
+  }
+}
+
+/** FTPS with the certificate check on: before the password is sent. */
+function tlsChecker(sessionId: string, host: string, port: number) {
+  return async (sock: TLSSocket): Promise<void> => {
+    if (sock.authorized) return // a trusted authority, and the name matches
+    const cert = sock.getPeerX509Certificate()
+    if (!cert || !(await trust.check(sessionId, 'ftps', host, port, describeCert(cert, host)))) {
+      throw new Error(T().trust.declined)
+    }
+  }
+}
+
 function registerIpc(): void {
+  ipcMain.handle(IPC.trustGet, (_e, kind: 'tls' | 'ssh', host: string, port: number) =>
+    vault.status === 'unlocked' ? trust.get(kind, String(host), Number(port)) : null
+  )
+  ipcMain.handle(IPC.trustForget, (_e, kind: 'tls' | 'ssh', host: string, port: number) =>
+    trust.forget(kind, String(host), Number(port))
+  )
+  ipcMain.on(IPC.trustAnswer, (_e, sessionId: string, accept: boolean, remember: boolean) =>
+    trust.answer(sessionId, !!accept, !!remember)
+  )
+
   ipcMain.handle(IPC.appInfo, () => ({
     version: displayVersion(app.getVersion()),
     name: 'Orkestro',
@@ -556,12 +648,16 @@ function registerIpc(): void {
         return { ok: false, error: T().main.decryptFailed }
       }
     }
+    const sshPort = node.port || 22
     ssh.open({
       sessionId: req.sessionId,
       host: node.host,
-      port: node.port || 22,
+      port: sshPort,
       username,
       password,
+      verifyHost: checkOn(node.hostKeyCheck, vault.getSettings().sshHostKeyCheck)
+        ? hostKeyChecker(req.sessionId, node.host, sshPort)
+        : undefined,
       cols: req.cols,
       rows: req.rows,
       cwd: typeof req.cwd === 'string' ? req.cwd : undefined
@@ -571,7 +667,13 @@ function registerIpc(): void {
   registerFilesIpc()
   ipcMain.on(IPC.sshInput, (_e, sessionId: string, data: string) => ssh?.write(sessionId, data))
   ipcMain.on(IPC.sshResize, (_e, sessionId: string, cols: number, rows: number) => ssh?.resize(sessionId, cols, rows))
+  ipcMain.on(IPC.sshCmdKeys, (e, active: boolean) => {
+    sshCmdKeys = !!active
+    if (!sshCmdKeys) e.sender.setIgnoreMenuShortcuts(false)
+  })
   ipcMain.on(IPC.sshClose, (_e, sessionId: string) => {
+    trust.cancel(sessionId)
+    declined.delete(sessionId)
     ssh?.close(sessionId)
     void vpnCtl?.release(sessionId)
   })
@@ -638,6 +740,8 @@ function registerIpc(): void {
   // While an RDP view is focused, app menu shortcuts are ignored so ⌘-combinations reach the server.
   ipcMain.on(IPC.rdpFocus, (e, focused: boolean) => e.sender.setIgnoreMenuShortcuts(!!focused))
   ipcMain.on(IPC.rdpClose, (_e, id: string) => {
+    trust.cancel(id)
+    declined.delete(id)
     rdp?.close(id)
     clipSync?.sessionClosed(id)
     void vpnCtl?.release(id)
@@ -658,6 +762,7 @@ app.whenReady().then(async () => {
   )
   log.info(`chromium switches: disable-features=${app.commandLine.getSwitchValue('disable-features')}`)
   vault = new VaultStore(vaultPaths())
+  trust = new Trust(vault, (sessionId, request) => sendToWindow(IPC.trustAsk, { sessionId, request }))
   // Back up the vault before the first launch of a new version.
   try {
     await vault.backupIfNewVersion(app.getVersion())

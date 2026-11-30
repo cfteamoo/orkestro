@@ -10,7 +10,9 @@ import type {
   RdpResolution,
   RdpSound,
   FtpEncryption,
-  RdpInputMode
+  RdpInputMode,
+  SshCmdKey,
+  TrustEntry
 } from '@shared/model'
 import { PERF_KEYS, MOD_KEYS, RDP_ZOOMS, FTP_ENCRYPTIONS, ftpPort } from '@shared/model'
 import type { VpnService } from '@shared/vpn'
@@ -123,7 +125,14 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
   ]
 
   return (
-    <Modal width={600} height={540} onClose={close}>
+    <Modal
+      width={600}
+      height={540}
+      onClose={close}
+      onEnter={() => {
+        if (!saving && draft.host.trim()) void save()
+      }}
+    >
       <div className="flex items-center gap-3 px-5 pb-3 pt-4">
         <NodeIcon kind={draft.kind} size={28} color={iconColor(draft.kind)} />
         <div className="min-w-0 flex-1">
@@ -227,6 +236,19 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                   />
                 </Row>
               )}
+              {draft.kind === 'ssh' && (
+                <Row label={L.settings.cmdKey}>
+                  <InheritedSelect<SshCmdKey>
+                    value={draft.cmdKey ?? 'default'}
+                    inheritedLabel={L.settings.cmdKeys[settings.sshCmdKey]}
+                    onChange={(v) => set('cmdKey', v === 'default' ? undefined : v)}
+                    options={[
+                      { value: 'app', label: L.settings.cmdKeys.app },
+                      { value: 'ctrl', label: L.settings.cmdKeys.ctrl }
+                    ]}
+                  />
+                </Row>
+              )}
             </Card>
           )}
 
@@ -299,6 +321,15 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
           )}
           {tab === 'login' && draft.kind === 'rdp' && (
             <Card title={L.settings.sections.security}>
+              <Row label={L.settings.certCheck} hint={L.settings.certCheckHint}>
+                <InheritedSelect<'on' | 'off'>
+                  value={draft.certCheck ?? 'default'}
+                  inheritedLabel={settings.rdpCertCheck ? L.common.on : L.common.off}
+                  onChange={(v) => set('certCheck', v === 'default' ? undefined : v)}
+                  options={onOff}
+                />
+              </Row>
+              <RememberedRow kind="tls" host={draft.host} port={draft.port || 3389} />
               <Row label={L.settings.nla} hint={L.settings.nlaHint}>
                 <InheritedSelect<'on' | 'off'>
                   value={draft.nla ?? 'default'}
@@ -310,6 +341,33 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
               <Row label={L.conn.console} hint={L.conn.consoleHint} end>
                 <Toggle value={!!draft.console} onChange={(v) => set('console', v || undefined)} />
               </Row>
+            </Card>
+          )}
+
+          {tab === 'login' && (draft.kind === 'ssh' || (draft.kind === 'ftp' && draft.encryption === 'sftp')) && (
+            <Card title={L.settings.sections.security}>
+              <Row label={L.settings.hostKeyCheck} hint={L.settings.hostKeyCheckHint}>
+                <InheritedSelect<'on' | 'off'>
+                  value={draft.hostKeyCheck ?? 'default'}
+                  inheritedLabel={settings.sshHostKeyCheck ? L.common.on : L.common.off}
+                  onChange={(v) => set('hostKeyCheck', v === 'default' ? undefined : v)}
+                  options={onOff}
+                />
+              </Row>
+              <RememberedRow kind="ssh" host={draft.host} port={draft.port || 22} />
+            </Card>
+          )}
+          {tab === 'login' && draft.kind === 'ftp' && (draft.encryption === 'explicit' || draft.encryption === 'implicit') && (
+            <Card title={L.settings.sections.security}>
+              <Row label={L.settings.certCheck} hint={L.settings.ftpsCertCheckHint}>
+                <InheritedSelect<'on' | 'off'>
+                  value={draft.certCheck ?? 'default'}
+                  inheritedLabel={settings.ftpsCertCheck ? L.common.on : L.common.off}
+                  onChange={(v) => set('certCheck', v === 'default' ? undefined : v)}
+                  options={onOff}
+                />
+              </Row>
+              <RememberedRow kind="tls" host={draft.host} port={draft.port || ftpPort(draft.encryption)} />
             </Card>
           )}
 
@@ -490,6 +548,33 @@ export function VpnSelect({
         </option>
       ))}
     </select>
+  )
+}
+
+/** "Remembered 30.11.2026 · Forget" for a server whose certificate or key was accepted for good. */
+function RememberedRow({ kind, host, port }: { kind: TrustEntry['kind']; host: string; port: number }) {
+  const L = useT()
+  const lang = useStore((s) => s.settings.language)
+  const [entry, setEntry] = useState<TrustEntry | null>(null)
+  useEffect(() => {
+    let live = true
+    if (!host) return setEntry(null)
+    void window.orkestro.trust.get(kind, host, port).then((e) => live && setEntry(e))
+    return () => {
+      live = false
+    }
+  }, [kind, host, port])
+  if (!entry) return null
+  const date = new Date(entry.savedAt).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-GB')
+  return (
+    <Row label={L.conn.remembered(date)} hint={entry.fingerprint} end>
+      <button
+        className="mac-button"
+        onClick={() => void window.orkestro.trust.forget(kind, host, port).then(() => setEntry(null))}
+      >
+        {L.conn.forget}
+      </button>
+    </Row>
   )
 }
 

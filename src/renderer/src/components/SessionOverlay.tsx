@@ -3,6 +3,7 @@ import type { Tab } from '../store'
 import { useStore } from '../store'
 import { useT } from '../i18n'
 import { explainError } from '@shared/errors'
+import { TrustCard } from './TrustCard'
 
 /**
  * Connection state over a session view (RDP and SSH alike): connecting with VPN → server steps
@@ -17,6 +18,7 @@ export function SessionOverlay({ tab }: { tab: Tab }) {
     return n && n.kind !== 'folder' ? n.host : ''
   })
   const vpnStep = useStore((s) => s.vpnSteps[tab.id])
+  const trustAsk = useStore((s) => s.trustAsks[tab.id])
   const [details, setDetails] = useState(false)
   const friendly = explainError(tab.statusMessage)
 
@@ -27,6 +29,15 @@ export function SessionOverlay({ tab }: { tab: Tab }) {
     const t = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 500)
     return () => clearInterval(t)
   }, [tab.status, tab.seq])
+
+  // The server's certificate or key needs a decision (also while an SSH tab reconnects).
+  if (trustAsk) {
+    return (
+      <div className="absolute inset-0 z-10 flex items-center justify-center p-8" style={{ background: 'var(--content)' }}>
+        <TrustCard request={trustAsk} />
+      </div>
+    )
+  }
 
   if (tab.status === 'ready' || !tab.status) return null
 

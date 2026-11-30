@@ -6,6 +6,7 @@ import type {
   Contrast,
   SortMode,
   TermTheme,
+  SshCmdKey,
   GfxMode,
   ModTarget,
   ScrollSpeed,
@@ -50,7 +51,7 @@ export function SettingsDialog() {
   const close = () => useStore.getState().setSettingsOpen(false)
 
   return (
-    <Modal width={720} height={520} onClose={close}>
+    <Modal width={720} height={520} onClose={close} onEnter={close}>
       <div className="flex min-h-0 flex-1">
         <nav className="w-[190px] shrink-0 px-2 pt-4" style={{ background: 'var(--sidebar)' }}>
           {SECTIONS.map((id) => (
@@ -371,6 +372,9 @@ function RdpSettings() {
         </Row>
       </Card>
       <Card title={L.settings.sections.security}>
+        <Row label={L.settings.certCheck} hint={L.settings.certCheckHint} end>
+          <Toggle value={s.rdpCertCheck} onChange={(rdpCertCheck) => update({ rdpCertCheck })} />
+        </Row>
         <Row label={L.settings.nla} hint={L.settings.nlaHint} end>
           <Toggle value={s.rdpNla} onChange={(rdpNla) => update({ rdpNla })} />
         </Row>
@@ -433,6 +437,23 @@ function TerminalSettings() {
         </Row>
         <Row label={L.settings.optionMeta} hint={L.settings.optionMetaHint} end>
           <Toggle value={s.sshOptionMeta} onChange={(sshOptionMeta) => update({ sshOptionMeta })} />
+        </Row>
+      </Card>
+      <Card title={L.settings.keyboard}>
+        <Row label={L.settings.cmdKey} hint={L.settings.cmdKeyHint}>
+          <Select<SshCmdKey>
+            value={s.sshCmdKey}
+            onChange={(sshCmdKey) => update({ sshCmdKey })}
+            options={[
+              { value: 'app', label: L.settings.cmdKeys.app },
+              { value: 'ctrl', label: L.settings.cmdKeys.ctrl }
+            ]}
+          />
+        </Row>
+      </Card>
+      <Card title={L.settings.sections.security}>
+        <Row label={L.settings.hostKeyCheck} hint={L.settings.hostKeyCheckHint} end>
+          <Toggle value={s.sshHostKeyCheck} onChange={(sshHostKeyCheck) => update({ sshHostKeyCheck })} />
         </Row>
       </Card>
     </>
@@ -539,6 +560,11 @@ function FilesSettings() {
           />
         </Row>
       </Card>
+      <Card title={L.settings.sections.security}>
+        <Row label={L.settings.certCheck} hint={L.settings.ftpsCertCheckHint} end>
+          <Toggle value={s.ftpsCertCheck} onChange={(ftpsCertCheck) => update({ ftpsCertCheck })} />
+        </Row>
+      </Card>
     </>
   )
 }
@@ -640,10 +666,24 @@ function Security() {
         ) : (
           <>
             <Row label={L.settings.password}>
-              <input type="password" className="mac-field w-full" value={pw} onChange={(e) => setPw(e.target.value)} />
+              <input
+                type="password"
+                data-own-enter
+                className="mac-field w-full"
+                value={pw}
+                onChange={(e) => setPw(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && !busy && pw && void enable()}
+              />
             </Row>
             <Row label={L.settings.again}>
-              <input type="password" className="mac-field w-full" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+              <input
+                type="password"
+                data-own-enter
+                className="mac-field w-full"
+                value={pw2}
+                onChange={(e) => setPw2(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && !busy && pw && void enable()}
+              />
             </Row>
             <Row label="" end>
               <button className="mac-button primary" disabled={busy || !pw} onClick={enable}>

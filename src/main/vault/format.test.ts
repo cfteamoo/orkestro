@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { migrate } from './format'
+import { migrate, parseVaultFile, VaultFormatError } from './format'
 import { TOOLBAR_VERSION } from '@shared/model'
 
 const sentinel = { ct: '', iv: '', tag: '' }
@@ -59,3 +59,15 @@ describe('settings migration', () => {
   })
 })
 
+
+describe('schema 2 (remembered certificates and keys)', () => {
+  it('a 1.18 file opens with none; a 1.19 file keeps them; a newer file is refused', () => {
+    const v1 = migrate({ app: 'orkestro', schema: 1, kdf: null, sentinel, nodes: [], settings: {} })
+    expect(v1.schema).toBe(2)
+    expect(v1.trust).toBeNull()
+    const trust = { ct: 'x', iv: 'y', tag: 'z' }
+    expect(migrate({ app: 'orkestro', schema: 2, kdf: null, sentinel, nodes: [], settings: {}, trust }).trust).toEqual(trust)
+    const newer = JSON.stringify({ app: 'orkestro', schema: 3, kdf: null, sentinel, nodes: [], settings: {} })
+    expect(() => parseVaultFile(newer)).toThrow(VaultFormatError)
+  })
+})

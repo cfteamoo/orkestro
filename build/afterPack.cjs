@@ -15,6 +15,15 @@ exports.default = async function afterPack(context) {
   const appName = context.packager.appInfo.productFilename
   const app = path.join(context.appOutDir, `${appName}.app`)
 
+  // Chromium's interface languages: keep English and Russian, the app's two (en_GB, ru_FEMININE …
+  // stay too). electronLanguages only trims the app's own (empty) .lproj folders.
+  const fwRes = path.join(app, 'Contents', 'Frameworks', 'Electron Framework.framework', 'Versions', 'A', 'Resources')
+  if (fs.existsSync(fwRes)) {
+    for (const f of fs.readdirSync(fwRes)) {
+      if (f.endsWith('.lproj') && !/^(en|ru|Base)([_.]|$)/.test(f)) fs.rmSync(path.join(fwRes, f), { recursive: true, force: true })
+    }
+  }
+
   const rdpDir = path.join(app, 'Contents', 'Resources', 'rdp')
   const libsDir = path.join(rdpDir, 'libs')
   // All library files, including nested ones (libs/ossl-modules/legacy.dylib).

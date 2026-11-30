@@ -1,6 +1,6 @@
 {
   "name": "orkestro",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "description": "Orkestro — менеджер подключений для macOS",
   "author": "cfteamoo",
   "private": true,
@@ -16,14 +16,8 @@
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",
-    "@xterm/addon-fit": "^0.10.0",
-    "@xterm/addon-search": "^0.15.0",
-    "@xterm/addon-web-links": "^0.11.0",
-    "@xterm/addon-webgl": "^0.18.0",
-    "@xterm/xterm": "^5.5.0",
     "basic-ftp": "^6.2.6",
     "fast-xml-parser": "^4.5.7",
-    "lucide-react": "^1.84.0",
     "ssh2": "^1.17.0"
   },
   "devDependencies": {
@@ -33,9 +27,15 @@
     "@types/react-dom": "^19.0.0",
     "@types/ssh2": "^1.15.6",
     "@vitejs/plugin-react": "^4.3.4",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/addon-search": "^0.15.0",
+    "@xterm/addon-web-links": "^0.11.0",
+    "@xterm/addon-webgl": "^0.18.0",
+    "@xterm/xterm": "^5.5.0",
     "electron": "^45.5.0",
     "electron-builder": "^25.1.8",
     "electron-vite": "^3.0.0",
+    "lucide-react": "^1.84.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwindcss": "^4.0.0",

@@ -3,7 +3,7 @@
 
 import { promises as fs } from 'node:fs'
 import { dirname, join, basename } from 'node:path'
-import type { TreeNode, Settings, Secret, BackupFrequency } from '@shared/model'
+import type { TreeNode, Settings, Secret, BackupFrequency, TrustEntry } from '@shared/model'
 import type { BackupInfo, BackupKind } from '@shared/ipc'
 import { DEFAULT_SETTINGS, SCHEMA_VERSION } from '@shared/model'
 import { newKey, deriveKey, newKdfParams, encryptSecret, decryptSecret, makeSentinel, checkKey, KEY_LEN } from './crypto'
@@ -162,6 +162,25 @@ export class VaultStore {
     await this.write()
   }
 
+  /** Remembered server certificates and keys. */
+  getTrust(): TrustEntry[] {
+    this.requireUnlocked()
+    const t = this.file!.trust
+    if (!t) return []
+    try {
+      const list = JSON.parse(decryptSecret(t, this.key!)) as unknown
+      return Array.isArray(list) ? (list as TrustEntry[]) : []
+    } catch {
+      return []
+    }
+  }
+
+  async saveTrust(entries: TrustEntry[]): Promise<void> {
+    this.requireUnlocked()
+    this.file = { ...this.file!, trust: entries.length ? encryptSecret(JSON.stringify(entries), this.key!) : null }
+    await this.write()
+  }
+
   encrypt(plaintext: string): Secret {
     this.requireUnlocked()
     return encryptSecret(plaintext, this.key!)
@@ -294,7 +313,9 @@ export class VaultStore {
   private rekey(newK: Buffer): void {
     const oldK = this.key!
     const nodes = mapSecrets(this.file!.nodes, (s) => encryptSecret(decryptSecret(s, oldK), newK))
-    this.file = { ...this.file!, nodes, sentinel: makeSentinel(newK) }
+    const t = this.file!.trust
+    const trust = t ? encryptSecret(decryptSecret(t, oldK), newK) : null
+    this.file = { ...this.file!, nodes, trust, sentinel: makeSentinel(newK) }
     this.key = newK
   }
 
@@ -308,7 +329,8 @@ export class VaultStore {
       kdf: null,
       sentinel: makeSentinel(key),
       nodes: [],
-      settings: { ...DEFAULT_SETTINGS }
+      settings: { ...DEFAULT_SETTINGS },
+      trust: null
     }
     await this.write()
   }

@@ -14,6 +14,11 @@ extraResources:
   - from: native/rdp-helper/dist
     to: rdp
 afterPack: build/afterPack.cjs
+# The interface is English and Russian: Chromium's other languages are left out.
+electronLanguages:
+  - en
+  - en-US # Windows / Linux name
+  - ru
 mac:
   target:
     - target: dmg

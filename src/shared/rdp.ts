@@ -56,6 +56,8 @@ export interface RdpDisplay {
   nla: boolean
   /** Console (admin) session. */
   console: boolean
+  /** Check the server certificate (the app decides; off = accept any). */
+  certCheck: boolean
 }
 
 const onOff = (v: 'on' | 'off' | undefined, fallback: boolean) => (v === 'on' ? true : v === 'off' ? false : fallback)
@@ -70,7 +72,8 @@ export function resolveRdp(node: RdpNode | undefined, settings: Settings): RdpDi
     clipboard: onOff(node?.clipboard, settings.rdpClipboard),
     sound: node?.sound ?? settings.rdpSound,
     nla: onOff(node?.nla, settings.rdpNla),
-    console: node?.console ?? false
+    console: node?.console ?? false,
+    certCheck: onOff(node?.certCheck, settings.rdpCertCheck)
   }
 }
 
@@ -137,6 +140,7 @@ export function helperOptions(
   const d = extra?.display
   if (d) parts.push(`bpp=${d.colorDepth}`, `clip=${d.clipboard ? 1 : 0}`, `snd=${d.sound}`, `nla=${d.nla ? 1 : 0}`)
   if (d?.console) parts.push('console=1')
+  if (d?.certCheck) parts.push('cert=1')
   return parts.join(';')
 }
 

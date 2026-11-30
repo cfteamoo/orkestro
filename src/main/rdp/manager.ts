@@ -51,6 +51,8 @@ export interface RdpOut {
   image: (sessionId: string, format: 'png' | 'dib', data: Buffer) => void
   /** The server pastes the Mac image: answer with imageData(). */
   imageRequest: (sessionId: string, format: 'png' | 'dib') => void
+  /** Certificate check on: the server's certificate chain (PEM); answer with certAnswer(). */
+  certificate: (sessionId: string, host: string, port: number, pem: string) => void
 }
 
 export interface RdpTile {
@@ -244,6 +246,14 @@ export class RdpManager {
         case 16:
           if (len >= 1) this.out.imageRequest(sessionId, p.readUInt8(0) === 1 ? 'dib' : 'png')
           break
+        case 17: {
+          // host \n port \n flags \n PEM
+          const text = p.toString('utf8')
+          const [host = '', port = '0'] = text.split('\n', 2)
+          const pem = text.split('\n').slice(3).join('\n')
+          this.out.certificate(sessionId, host, Number(port) || 0, pem)
+          break
+        }
         case 9: {
           const text = p.toString('utf8')
           if (text === 'connected') {
@@ -350,6 +360,11 @@ export class RdpManager {
   /** The Mac clipboard holds an image: the helper offers it to the server (PNG and DIB). */
   imageOffer(sessionId: string): void {
     this.send(sessionId, msg(12, Buffer.alloc(0)))
+  }
+
+  /** Answer to the certificate question: the connection goes on or stops. */
+  certAnswer(sessionId: string, accept: boolean): void {
+    this.send(sessionId, msg(14, Buffer.from([accept ? 1 : 0])))
   }
 
   /** Answer to an image request (null: the image could not be given). */

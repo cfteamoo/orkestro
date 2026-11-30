@@ -92,24 +92,41 @@ Kept up to date for the owner and for future sessions.
   bit fields, V5 alpha) → PNG (own encoder, zlib off the main thread); Mac PNG → nativeImage →
   24-bit DIB over white. 30 MB limit, errors in the transfer card. When polling, two images in a row
   with the same pasteboard types can't be told apart (the second is not offered).
+- **1.19 — server checks, ⌘ as Ctrl, smaller app.** `main/trust.ts`: TLS (RDP, FTPS) and SSH
+  host key checks, off by default (Settings + per-connection override). A CA-valid chain matching
+  the host passes; otherwise the fingerprint is compared with the vault (vault schema 2: `trust`,
+  an encrypted TrustEntry[]); new/changed → TrustCard in the tab; "remember" saves, otherwise
+  accepted until quit. RDP: helper sets FreeRDP_ExternalCertificateManagement (check on) or
+  IgnoreCertificate (off) — FreeRDP's ~/.config store is never written; VerifyX509Certificate sends
+  CERT (17) and blocks on stdin for CERTOK (14); after a slow answer one retry without asking.
+  FTPS: basic-ftp access() split so the certificate is checked before USER/PASS (ftps.test.ts with
+  a tiny TLS FTP server). SSH/SFTP: ssh2 hostVerifier (async), readyTimeout 120 s while asking.
+  SSH ⌘→Ctrl: renderer key handler + main before-input-event lets ⌘ through to the terminal except
+  V, Q, comma, = − 0. Enter = main button in Modal (onEnter, capture phase). Tab right-click doesn't
+  activate. Size: lucide-react/@xterm to devDependencies (app.asar 30 → 4 MB), framework locales
+  other than en/ru removed in afterPack, electronLanguages en/en-US/ru. Release runner pinned to
+  macos-26.
 
 ## Waiting for the owner
 
 - **.rdm files exported with a password** (Devolutions Crypto container): detected and explained,
   not imported. Exports without a password work with passwords.
-- **Testing 1.18 on real servers**: clipboard images and files, the clipboard watcher, High DPI,
-  H.264/RemoteFX, cursor, resize and VPN could only be compiled and unit-tested here, not run against
-  a server or on a Mac.
+- **Testing 1.19 on real servers**: server checks (RDP, FTPS, SSH/SFTP), ⌘ as Ctrl, clipboard
+  images and files, the clipboard watcher, High DPI, H.264/RemoteFX, cursor, resize and VPN could
+  only be compiled and unit-tested here, not run against a server or on a Mac.
 - **RDP local devices (later)**: smart card / e-signature token redirection (default off, global and per
   connection); COM ports only if FreeRDP on macOS supports them.
 - **Local terminal** (node-pty, native; builds on macOS).
-- **Certificate checks** in the RDP helper and for FTPS (currently the server certificate is accepted).
 - **Auto-reconnect** (review item 12): after Mac sleep, Wi-Fi change or a VPN blip, reconnect RDP
-  (FreeRDP can return to the same Windows session) and SSH automatically.
-- **SSH host key check** (review item 20): remember the server key fingerprint on first connect
-  (SSH and SFTP), warn when it changes.
-- **FreeRDP from Homebrew is built for macOS 26** (ld warning in the release build): the bundled
-  helper may not start on older macOS. Building FreeRDP ourselves would fix it.
+  (FreeRDP can return to the same Windows session) and SSH automatically. Worked out with the owner:
+  wait for the network, bring the folder's VPN back once for all its sessions, backoff 2/5/10/20/30 s
+  up to ~10 min, not after logoff / admin disconnect / another user / wrong password. Open
+  questions: keep a one-time password in memory for the tab, reconnect after a long sleep or not,
+  setting on by default (global + per connection).
+- **Own FreeRDP + minimal FFmpeg build** — together with the Windows version. Homebrew's libraries
+  are built for macOS 26 (the helper may not start on 13–15; the runner is pinned to macos-26 so this
+  doesn't move by itself) and bring ~20 MB of FFmpeg encoders and X11 that RDP doesn't use (helper
+  44 MB → ~15 MB). The owner doesn't need macOS 13–15 now.
 - **File tab, later**: drag files out to Finder; Open SFTP from an SSH tab in the terminal's current
   folder (opens in home now); FTP checked only through the library — not yet against a real server.
 - **Quick connect from the Home search (later)**: an address with no matches offers RDP (Enter) and

@@ -110,7 +110,8 @@ describe('display: High DPI and picture scale', () => {
       clipboard: true,
       sound: 'local',
       nla: true,
-      console: false
+      console: false,
+      certCheck: false
     })
     expect(geo(1200, 800, false)).toMatchObject({ w: 1200, h: 800, desktopScale: 100 })
     // Rounded up to an even width: the picture covers the view, no empty strip.
@@ -151,6 +152,15 @@ describe('display: High DPI and picture scale', () => {
     expect(opts).not.toContain('console')
     const admin = resolveRdp(rdp('b', null, { console: true }), DEFAULT_SETTINGS)
     expect(helperOptions('auto', resolvePerf(rdp('b', null), DEFAULT_SETTINGS), { display: admin })).toContain('console=1')
+    expect(opts).not.toContain('cert=')
+  })
+  it('certificate check: connection override, else global', () => {
+    const on = { ...DEFAULT_SETTINGS, rdpCertCheck: true }
+    expect(resolveRdp(undefined, DEFAULT_SETTINGS).certCheck).toBe(false)
+    expect(resolveRdp(rdp('a', null), on).certCheck).toBe(true)
+    expect(resolveRdp(rdp('a', null, { certCheck: 'off' }), on).certCheck).toBe(false)
+    const d = resolveRdp(rdp('a', null, { certCheck: 'on' }), DEFAULT_SETTINGS)
+    expect(helperOptions('auto', resolvePerf(rdp('a', null), DEFAULT_SETTINGS), { display: d })).toContain('cert=1')
   })
   it('keyboard input mode: connection, else global', () => {
     expect(resolveInput(undefined, DEFAULT_SETTINGS)).toBe('keys')

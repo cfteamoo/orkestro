@@ -68,6 +68,24 @@ describe('VaultStore', () => {
     expect(readdirSync(join(paths.vault, '..')).filter((f) => f.endsWith('.tmp'))).toEqual([])
   })
 
+  it('remembered server certificates: encrypted in the file, kept through a master password change', async () => {
+    const s = new VaultStore(paths)
+    await s.open()
+    expect(s.getTrust()).toEqual([])
+    const entry = { kind: 'tls' as const, host: 'dc01.secret-host', port: 3389, fingerprint: 'AA:BB', savedAt: '2026-11-30' }
+    await s.saveTrust([entry])
+    expect(readFileSync(paths.vault, 'utf8')).not.toContain('dc01.secret-host')
+    expect(JSON.parse(readFileSync(paths.vault, 'utf8')).schema).toBe(2)
+    await s.enableMasterPassword('мастер')
+    const s2 = new VaultStore(paths)
+    await s2.open()
+    await s2.unlock('мастер')
+    expect(s2.getTrust()).toEqual([entry])
+    await s2.save([]) // saving the tree keeps them
+    await s2.saveTrust([])
+    expect(JSON.parse(readFileSync(paths.vault, 'utf8')).trust).toBeNull()
+  })
+
   it('master password: the file opens locked, a wrong password does not fit', async () => {
     const s = new VaultStore(paths)
     await s.open()

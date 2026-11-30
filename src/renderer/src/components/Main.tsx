@@ -105,7 +105,10 @@ export function Main() {
                 }
                 finishDrag()
               }}
-              onMouseDown={() => setActiveTab(t.id)}
+              // Left click only: a right click (or ⌃-click) opens the tab's menu without switching.
+              onMouseDown={(e) => {
+                if (e.button === 0 && !e.ctrlKey) setActiveTab(t.id)
+              }}
               onContextMenu={(e) => {
                 e.preventDefault()
                 if (t.kind !== 'home') setTabMenu({ x: e.clientX, y: e.clientY, tab: t })

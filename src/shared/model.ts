@@ -92,6 +92,8 @@ export interface RdpNode extends BaseNode {
   console?: boolean
   /** Keyboard input override; missing = global. */
   input?: RdpInputMode
+  /** Server certificate check override; missing = global. */
+  certCheck?: 'on' | 'off'
   /** Fields from an imported .rdm that Orkestro doesn't manage yet — written back on export. */
   foreign?: Record<string, unknown>
 }
@@ -106,10 +108,17 @@ export interface SshNode extends BaseNode {
   password: Secret | null
   /** Terminal colors for this connection; 'default' = as in the app settings. */
   termTheme?: TermTheme | 'default'
+  /** Server key check override; missing = global. */
+  hostKeyCheck?: 'on' | 'off'
+  /** What ⌘ does in the terminal; missing = global. */
+  cmdKey?: SshCmdKey
   vpnMode?: VpnMode
   vpn?: string
   foreign?: Record<string, unknown>
 }
+
+/** ⌘ in the SSH terminal: the app's shortcuts, or Control for the server. */
+export type SshCmdKey = 'app' | 'ctrl'
 
 /**
  * Protocol of a file connection (kind 'ftp', shown as "SFTP/FTP"): SFTP (servers with file access
@@ -140,12 +149,33 @@ export interface FtpNode extends BaseNode {
   encryption: FtpEncryption
   /** Folder opened first; empty = the server's default. */
   startDir?: string
+  /** FTPS certificate check override; missing = global. */
+  certCheck?: 'on' | 'off'
+  /** SFTP: server key check override; missing = global (the SSH setting). */
+  hostKeyCheck?: 'on' | 'off'
   vpnMode?: VpnMode
   vpn?: string
   foreign?: Record<string, unknown>
 }
 
 export type ConnectionNode = RdpNode | SshNode | FtpNode
+
+/** A server whose certificate (TLS: RDP, FTPS) or key (SSH, SFTP) the user accepted for good. */
+export interface TrustEntry {
+  kind: 'tls' | 'ssh'
+  host: string
+  port: number
+  /** TLS: SHA-256 of the certificate, AA:BB:…; SSH: SHA256:base64, as OpenSSH shows it. */
+  fingerprint: string
+  /** SSH key type (ssh-ed25519 …). */
+  keyType?: string
+  subject?: string
+  issuer?: string
+  /** ISO date the certificate expires. */
+  validTo?: string
+  /** ISO date it was accepted. */
+  savedAt: string
+}
 export type TreeNode = FolderNode | ConnectionNode
 
 export type Theme = 'system' | 'light' | 'dark'
@@ -255,6 +285,12 @@ export interface Settings {
   sshScrollback: number
   /** Option works as Meta (Alt) in the terminal. */
   sshOptionMeta: boolean
+  /** What ⌘ does in the terminal. */
+  sshCmdKey: SshCmdKey
+  /** Check SSH and SFTP server keys (remember them, warn when one changes). */
+  sshHostKeyCheck: boolean
+  /** Check FTPS server certificates. */
+  ftpsCertCheck: boolean
   /** RDP: global graphics mode. */
   rdpGfx: GfxMode
   /** RDP: global performance flags. */
@@ -272,6 +308,8 @@ export interface Settings {
   rdpSound: RdpSound
   /** Network Level Authentication. */
   rdpNla: boolean
+  /** Check RDP server certificates. */
+  rdpCertCheck: boolean
   /** Keyboard input in RDP: keys (as before) or characters in the Mac layout. */
   rdpInput: RdpInputMode
   /** Trackpad scrolling speed in RDP sessions. */
@@ -325,6 +363,9 @@ export const DEFAULT_SETTINGS: Settings = {
   sshFontSize: 13,
   sshScrollback: 10000,
   sshOptionMeta: false,
+  sshCmdKey: 'app',
+  sshHostKeyCheck: false,
+  ftpsCertCheck: false,
   rdpGfx: 'auto',
   rdpPerf: { font: true, comp: true, themes: true, wallpaper: true, menuanim: true, fulldrag: true },
   rdpMods: { shift: 'shift', ctrl: 'ctrl', alt: 'alt', cmd: 'ctrl' },
@@ -335,6 +376,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rdpClipboard: true,
   rdpSound: 'local',
   rdpNla: true,
+  rdpCertCheck: false,
   rdpInput: 'keys',
   scrollSpeed: 'normal',
   vpnDisconnectAfterLast: true,
@@ -347,7 +389,7 @@ export const DEFAULT_SETTINGS: Settings = {
 }
 
 /** File schema version. Bumped by migrations. */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 export interface VaultData {
   schema: number
@@ -357,4 +399,9 @@ export interface VaultData {
 
 export function emptyVault(): VaultData {
   return { schema: SCHEMA_VERSION, nodes: [], settings: { ...DEFAULT_SETTINGS } }
+}
+
+/** A per-connection on/off override, else the global setting. */
+export function checkOn(override: 'on' | 'off' | undefined, global: boolean): boolean {
+  return override === 'on' ? true : override === 'off' ? false : global
 }

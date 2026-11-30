@@ -9,7 +9,8 @@ import type {
   RdmPicked,
   UpdateInfo,
   FilesTransferEvent,
-  SaveResult
+  SaveResult,
+  TrustRequest
 } from '@shared/ipc'
 import type { FilesProto } from '@shared/files'
 import { removeNode, moveNode, nextOrder, newId, descendantIds } from '@shared/tree'
@@ -82,6 +83,8 @@ interface State {
   infoTabId: string | null
   /** VPN step shown on the connecting screen, per session. */
   vpnSteps: Record<string, { name: string; done: boolean }>
+  /** A server certificate or key the user is asked about, per session. */
+  trustAsks: Record<string, TrustRequest>
   /** VPN services currently up because Orkestro started them. */
   activeVpns: string[]
   /** Clipboard file transfer per RDP session (offer, progress, result). */
@@ -114,6 +117,8 @@ interface State {
   setTabInfo(id: string, text: string): void
   setInfoTab(id: string | null): void
   setVpnStep(sessionId: string, step: { name: string; done: boolean } | null): void
+  setTrustAsk(sessionId: string, request: TrustRequest | null): void
+  answerTrust(sessionId: string, accept: boolean, remember: boolean): void
   copyUsername(nodeId: string): void
   /** sessionId: the RDP tab that may receive it (default: the active tab, if it is RDP). */
   copyPassword(nodeId: string, sessionId?: string): Promise<void>
@@ -271,6 +276,7 @@ export const useStore = create<State>((set, get) => ({
   toast: null,
   infoTabId: null,
   vpnSteps: {},
+  trustAsks: {},
   activeVpns: [],
   fileTransfers: {},
   fileJobs: {},
@@ -303,6 +309,20 @@ export const useStore = create<State>((set, get) => ({
         [sessionId]: (s.fileJobs[sessionId] ?? []).filter((x) => x.state === 'queued' || x.state === 'running')
       }
     }))
+  },
+
+  setTrustAsk(sessionId, request) {
+    set((s) => {
+      const trustAsks = { ...s.trustAsks }
+      if (request) trustAsks[sessionId] = request
+      else delete trustAsks[sessionId]
+      return { trustAsks }
+    })
+  },
+
+  answerTrust(sessionId, accept, remember) {
+    window.orkestro.trust.answer(sessionId, accept, remember)
+    get().setTrustAsk(sessionId, null)
   },
 
   setVpnStep(sessionId, step) {

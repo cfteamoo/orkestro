@@ -1,13 +1,15 @@
 // SFTP (ssh2) and FTP/FTPS (basic-ftp) behind one interface for the file tab.
 // Both libraries are plain JavaScript, so this works the same on macOS and Windows.
 
-import { Socket } from 'node:net'
+import { Socket, isIP } from 'node:net'
+import type { TLSSocket } from 'node:tls'
 import { Client as SshClient, type SFTPWrapper, type FileEntryWithStats, type Stats } from 'ssh2'
 import { Client as FtpClient, FileType, type FileInfo } from 'basic-ftp'
 import type { RemoteEntry } from '@shared/files'
 import { joinPath, modeString, ownerFromLongname } from '@shared/files'
 import type { FtpEncryption } from '@shared/model'
 import { T } from '../i18n'
+import { hostKeyOptions } from '../ssh/manager'
 
 const CONNECT_TIMEOUT_MS = 15_000
 
@@ -44,6 +46,8 @@ export interface ConnectOptions {
   password?: string
   /** Folder opened first instead of the home folder. */
   startDir?: string
+  /** SFTP with the key check on: is the server's host key accepted? */
+  verifyHost?: (key: Buffer) => Promise<boolean>
 }
 
 const S_IFMT = 0o170000
@@ -85,7 +89,8 @@ export async function connectSftp(o: ConnectOptions): Promise<Backend> {
         password: o.password,
         tryKeyboard: true,
         keepaliveInterval: 20000,
-        readyTimeout: 20000
+        readyTimeout: 20000,
+        ...hostKeyOptions(o.verifyHost)
       })
     )
   })
@@ -194,6 +199,8 @@ function sftpTransfer(client: SshClient, run: (ch: SFTPWrapper, done: (err?: Err
 
 export interface FtpOptions extends ConnectOptions {
   encryption: Exclude<FtpEncryption, 'sftp'>
+  /** FTPS with the certificate check on: throws if the certificate is not accepted. */
+  verifyTls?: (sock: TLSSocket) => Promise<void>
 }
 
 /** basic-ftp does one command at a time per client: run operations one after another. */
@@ -215,20 +222,33 @@ function permString(f: FileInfo): string | undefined {
 }
 
 export async function connectFtp(o: FtpOptions): Promise<Backend> {
+  // The steps of basic-ftp's access(), so that the certificate is checked before the password is
+  // sent. Self-signed certificates are common on FTP servers: rejected only by the check (if on).
+  const tlsOptions = { rejectUnauthorized: false, servername: isIP(o.host) ? undefined : o.host }
   const access = async (c: FtpClient) => {
-    await c.access({
-      host: o.host,
-      port: o.port,
-      user: o.username || 'anonymous',
-      password: o.password ?? (o.username ? '' : 'guest'),
-      secure: o.encryption === 'explicit' ? true : o.encryption === 'implicit' ? 'implicit' : false,
-      // Many FTP servers use self-signed certificates (certificate checks: see docs/STATUS.md).
-      secureOptions: { rejectUnauthorized: false }
-    })
+    if (o.encryption === 'implicit') await c.connectImplicitTLS(o.host, o.port, tlsOptions)
+    else await c.connect(o.host, o.port)
+    if (o.encryption === 'explicit') await c.useTLS(tlsOptions)
+    if (o.encryption !== 'none' && o.verifyTls) {
+      const sock = c.ftp.socket as TLSSocket
+      sock.setTimeout(0) // the user may take a while to answer
+      try {
+        await o.verifyTls(sock)
+      } finally {
+        sock.setTimeout(CONNECT_TIMEOUT_MS)
+      }
+    }
+    await c.login(o.username || 'anonymous', o.password ?? (o.username ? '' : 'guest'))
+    await c.useDefaultSettings()
   }
   // One client for browsing, one for transfers (a long upload doesn't block the listing).
   const browse = new FtpClient(CONNECT_TIMEOUT_MS)
-  await access(browse)
+  try {
+    await access(browse)
+  } catch (e) {
+    browse.close() // e.g. the certificate was declined: don't leave the connection open
+    throw e
+  }
   const serial = new Serial()
   const ready = async (c: FtpClient) => {
     if (c.closed) await access(c) // FTP servers drop idle connections: reconnect quietly

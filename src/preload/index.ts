@@ -48,7 +48,14 @@ const api: OrkestroApi = {
     resize: (sessionId, cols, rows) => ipcRenderer.send(IPC.sshResize, sessionId, cols, rows),
     close: (sessionId) => ipcRenderer.send(IPC.sshClose, sessionId),
     onData: (cb) => on(IPC.sshData, cb),
-    onStatus: (cb) => on(IPC.sshStatus, cb)
+    onStatus: (cb) => on(IPC.sshStatus, cb),
+    cmdKeys: (active) => ipcRenderer.send(IPC.sshCmdKeys, active)
+  },
+  trust: {
+    get: (kind, host, port) => ipcRenderer.invoke(IPC.trustGet, kind, host, port),
+    forget: (kind, host, port) => ipcRenderer.invoke(IPC.trustForget, kind, host, port),
+    answer: (sessionId, accept, remember) => ipcRenderer.send(IPC.trustAnswer, sessionId, accept, remember),
+    onAsk: (cb) => on(IPC.trustAsk, cb)
   },
   files: {
     open: (req) => ipcRenderer.invoke(IPC.filesOpen, req),

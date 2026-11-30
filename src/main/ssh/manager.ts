@@ -19,6 +19,20 @@ export interface SshConnectInfo {
   cols: number
   rows: number
   cwd?: string
+  /** Key check on: is the server's host key accepted? (may ask the user) */
+  verifyHost?: (key: Buffer) => Promise<boolean>
+}
+
+/** ssh2 options for the host key check: the user may take a while to answer. */
+export function hostKeyOptions(verify?: (key: Buffer) => Promise<boolean>) {
+  if (!verify) return {}
+  return {
+    hostVerifier: (key: Buffer, done: (ok: boolean) => void) => {
+      verify(key).then(done, () => done(false))
+    },
+    // OpenSSH gives a client 2 minutes to log in (LoginGraceTime).
+    readyTimeout: 120_000
+  }
 }
 
 /** Single-quote for POSIX shells. */
@@ -98,7 +112,8 @@ export class SshManager {
         username: info.username,
         password: info.password,
         tryKeyboard: true,
-        keepaliveInterval: 20000
+        keepaliveInterval: 20000,
+        ...hostKeyOptions(info.verifyHost)
       })
     })
 

@@ -42,6 +42,7 @@ export function ConnectionInfoDialog() {
     [L.settings.clipboard, onOff(info.clipboard)],
     [L.settings.sound, info.audio ? (L.settings.sounds as Record<string, string>)[info.audio] ?? info.audio : '—'],
     ['NLA', onOff(info.nla)],
+    [L.settings.certCheck, onOff(info.certificateCheck)],
     [I.graphicsMode, gfx ? `${L.settings.gfx[gfx.value]}${gfx.source === 'global' ? I.fromDefault : gfx.source === 'folder' ? I.fromFolder : ''}` : '—'],
     [I.pipeline, info.graphicsPipeline ?? '—'],
     [I.h264, onOff(info.h264Offered)],

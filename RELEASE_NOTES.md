@@ -1,3 +1,25 @@
+## Orkestro 1.19 — server checks, ⌘ as Ctrl in SSH, a smaller app
+
+Server checks (off by default; Settings, with an override in each connection)
+- **RDP and FTPS certificates**: remembered on first connect, a warning when one changes. A
+  certificate from a trusted authority that matches the address passes without asking.
+  For FTPS the password is sent only after the check.
+- **SSH and SFTP server keys** in the same way (SHA256 fingerprint, as OpenSSH shows it).
+- The question appears in the connection's tab; “Remember” keeps the answer in the encrypted
+  connections file (properties show “Remembered …” with Forget). The file format is new:
+  versions before 1.19 can't open it.
+
+SSH
+- **⌘ as Ctrl** (Settings → SSH → Keyboard, or per connection): ⌘C copies selected text,
+  otherwise sends Ctrl+C; ⌘V pastes; ⌘Q, ⌘, and the text size stay with the app.
+
+Other
+- Enter saves connection and folder properties and closes Settings.
+- A right click on a tab opens its menu without switching to it.
+- The app is about 30 MB smaller: library copies already built into the app are no longer
+  packed twice, and Chromium keeps only English and Russian.
+- Builds run on macOS 26 on purpose, not on whatever macOS GitHub calls “latest”.
+
 ## Orkestro 1.18 — images in the RDP clipboard, Electron 45
 
 RDP clipboard

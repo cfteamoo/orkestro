@@ -23,6 +23,7 @@
 //    14 FRAME  : (empty) end of a frame — the tiles since the last FRAME are drawn together
 //    15 IMAGE  : u8 format (0 PNG, 1 DIB), then the image copied on the server (up to 30 MB)
 //    16 IMGREQ : u8 format (0 PNG, 1 DIB) — the server pastes the Mac image; answered by IMGDATA
+//    17 CERT   : "host\nport\nflags\n" + the server's certificate chain (PEM) — answered by CERTOK
 //   parent → helper (stdin): [u8 type][u32 len][payload]
 //     1 MOUSE  : u16 flags (PTR_FLAGS_*), u16 x, u16 y
 //     2 KEY    : u16 flags (KBD_FLAGS_*), u16 scancode
@@ -37,13 +38,14 @@
 //    11 XMOUSE : u16 flags (PTR_XFLAGS_*: back / forward buttons), u16 x, u16 y
 //    12 IMAGE  : (empty) the Mac clipboard holds an image — offered to the server as PNG and DIB
 //    13 IMGDATA: the image for the oldest unanswered IMGREQ, in the requested format (empty = none)
+//    14 CERTOK : u8 1 = connect, 0 = stop (answer to CERT; read while connecting)
 //   Messages up to INBUF_MAX_MSG (32 MB) are accepted; larger ones are skipped whole (see inbuf.c).
 //
 // Arguments: host port user domain width height
 // Environment:
 //   ORK_RDP_PW   — password (kept out of argv so it does not show up in ps)
 //   ORK_RDP_OPTS — "gfx=auto|noh264|classic;font=1;comp=1;themes=1;wallpaper=1;menuanim=1;fulldrag=1
-//                   [;dsf=200;devsf=180][;bpp=32;clip=1;snd=local|remote|off;nla=1][;console=1]"
+//                   [;dsf=200;devsf=180][;bpp=32;clip=1;snd=local|remote|off;nla=1][;console=1][;cert=1]"
 
 #include <dlfcn.h>
 #include <errno.h>
@@ -98,9 +100,10 @@ typedef struct {
   char snd[8];                                            // local | remote | off
   int nla;                                                // Network Level Authentication
   int console;                                            // console (admin) session, like mstsc /admin
+  int cert;                                               // the app checks the server certificate
 } Options;
 
-static Options g_opt = {"auto", 1, 1, 1, 1, 1, 1, 100, 100, 32, 1, "local", 1, 0};
+static Options g_opt = {"auto", 1, 1, 1, 1, 1, 1, 100, 100, 32, 1, "local", 1, 0, 0};
 
 static void parse_options(const char* s) {
   if (!s) return;
@@ -129,6 +132,7 @@ static void parse_options(const char* s) {
     else if (!strcmp(k, "snd")) snprintf(g_opt.snd, sizeof(g_opt.snd), "%s", v);
     else if (!strcmp(k, "nla")) g_opt.nla = on;
     else if (!strcmp(k, "console")) g_opt.console = on;
+    else if (!strcmp(k, "cert")) g_opt.cert = on;
   }
 }
 
@@ -236,7 +240,8 @@ static void send_info(rdpContext* context) {
            "clipboard=%d\n"
            "audio=%s\n"
            "nla=%d\n"
-           "console=%d\n",
+           "console=%d\n"
+           "certificateCheck=%d\n",
            freerdp_settings_get_uint32(s, FreeRDP_DesktopWidth),
            freerdp_settings_get_uint32(s, FreeRDP_DesktopHeight),
            freerdp_settings_get_uint32(s, FreeRDP_ColorDepth),
@@ -256,7 +261,7 @@ static void send_info(rdpContext* context) {
            freerdp_settings_get_bool(s, FreeRDP_RedirectClipboard),
            g_opt.snd,
            freerdp_settings_get_bool(s, FreeRDP_NlaSecurity),
-           freerdp_settings_get_bool(s, FreeRDP_ConsoleSession));
+           freerdp_settings_get_bool(s, FreeRDP_ConsoleSession), g_opt.cert);
   send_msg(3, buf, (uint32_t)strlen(buf));
 }
 
@@ -827,11 +832,73 @@ static BOOL ork_pre_connect(freerdp* instance) {
 }
 
 // Step 1: accept the server certificate. Proper certificate checks come later.
+// ---- server certificate ----
+// Check off: FreeRDP ignores the certificate (FreeRDP_IgnoreCertificate). Check on: FreeRDP leaves
+// it to the app (FreeRDP_ExternalCertificateManagement) — the chain goes to the parent (CERT), which
+// compares it with the remembered one or asks the user, and the connection waits for the answer
+// (CERTOK on stdin). FreeRDP's own certificate store in ~/.config is never used.
+
+static char* g_accepted_cert = NULL; // accepted in this run: a retry doesn't ask again
+static size_t g_accepted_len = 0;
+static int g_cert_asked = 0;         // the user was asked during this connection attempt
+
+static int read_exact(int fd, void* buf, size_t n) {
+  uint8_t* p = (uint8_t*)buf;
+  while (n) {
+    ssize_t r = read(fd, p, n);
+    if (r < 0 && errno == EINTR) continue;
+    if (r <= 0) return -1;
+    p += r;
+    n -= (size_t)r;
+  }
+  return 0;
+}
+
+/** Wait for CERTOK; nothing else sent before the connection is up matters, so it is dropped. */
+static int wait_cert_answer(void) {
+  for (;;) {
+    uint8_t h[5];
+    if (read_exact(STDIN_FILENO, h, 5) != 0) return 0; // the app is gone: no
+    uint32_t len = ((uint32_t)h[1] << 24) | ((uint32_t)h[2] << 16) | ((uint32_t)h[3] << 8) | h[4];
+    uint8_t first = 0;
+    while (len) {
+      uint8_t chunk[4096];
+      size_t n = len < sizeof(chunk) ? len : sizeof(chunk);
+      if (read_exact(STDIN_FILENO, chunk, n) != 0) return 0;
+      if (!first) first = chunk[0] ? chunk[0] : 2;
+      len -= (uint32_t)n;
+    }
+    if (h[0] == 14) return first == 1;
+  }
+}
+
+static int ork_verify_x509(freerdp* instance, const BYTE* data, size_t length, const char* hostname, UINT16 port,
+                           DWORD flags) {
+  (void)instance;
+  if (!data || !length) return 0;
+  if (g_accepted_cert && g_accepted_len == length && memcmp(g_accepted_cert, data, length) == 0) return 1;
+  char head[512];
+  int hl = snprintf(head, sizeof(head), "%s\n%u\n%u\n", hostname ? hostname : "", (unsigned)port, (unsigned)flags);
+  if (hl < 0 || hl >= (int)sizeof(head)) return 0;
+  g_cert_asked = 1;
+  send_msg2(17, head, (uint32_t)hl, data, (uint32_t)length);
+  if (!wait_cert_answer()) return 0;
+  free(g_accepted_cert);
+  g_accepted_cert = (char*)malloc(length);
+  if (g_accepted_cert) {
+    memcpy(g_accepted_cert, data, length);
+    g_accepted_len = length;
+  }
+  return 1;
+}
+
+// Not used with either setting above; if FreeRDP ever asks, accept for this session only (it
+// would otherwise store the certificate in ~/.config/freerdp).
 static DWORD ork_verify_cert(freerdp* instance, const char* host, UINT16 port, const char* common_name,
                              const char* subject, const char* issuer, const char* fingerprint, DWORD flags) {
   (void)instance; (void)host; (void)port; (void)common_name;
   (void)subject; (void)issuer; (void)fingerprint; (void)flags;
-  return 1; // accept for this session
+  return g_opt.cert ? 0 : 2;
 }
 
 static DWORD ork_verify_changed_cert(freerdp* instance, const char* host, UINT16 port, const char* common_name,
@@ -839,7 +906,7 @@ static DWORD ork_verify_changed_cert(freerdp* instance, const char* host, UINT16
                                      const char* old_subject, const char* old_issuer, const char* old_fp, DWORD flags) {
   (void)instance; (void)host; (void)port; (void)common_name; (void)subject; (void)issuer;
   (void)new_fp; (void)old_subject; (void)old_issuer; (void)old_fp; (void)flags;
-  return 1;
+  return g_opt.cert ? 0 : 2;
 }
 
 static BOOL client_new(freerdp* instance, rdpContext* context) {
@@ -849,6 +916,7 @@ static BOOL client_new(freerdp* instance, rdpContext* context) {
   instance->LoadChannels = freerdp_client_load_channels;
   instance->VerifyCertificateEx = ork_verify_cert;
   instance->VerifyChangedCertificateEx = ork_verify_changed_cert;
+  instance->VerifyX509Certificate = ork_verify_x509;
   return TRUE;
 }
 
@@ -1005,6 +1073,8 @@ static rdpContext* make_context(UINT32 connectionType) {
     freerdp_settings_set_uint32(s, FreeRDP_DeviceScaleFactor, (UINT32)g_opt.devsf);
   }
   freerdp_settings_set_bool(s, FreeRDP_NetworkAutoDetect, TRUE);
+  if (g_opt.cert) freerdp_settings_set_bool(s, FreeRDP_ExternalCertificateManagement, TRUE);
+  else freerdp_settings_set_bool(s, FreeRDP_IgnoreCertificate, TRUE);
   return context;
 }
 
@@ -1074,16 +1144,20 @@ int main(int argc, char** argv) {
   g_context = context;
   if (!freerdp_connect(context->instance)) {
     UINT32 code = freerdp_get_last_error(context);
-    if (!retryable(code)) {
+    // The user accepted the certificate after a while and the server had given up waiting: once
+    // more with the same settings (the certificate is accepted now, no second question).
+    int cert_retry = g_cert_asked && g_accepted_cert && code != FREERDP_ERROR_AUTHENTICATION_FAILED;
+    if (!cert_retry && !retryable(code)) {
       send_error(context);
       freerdp_client_context_free(context);
       return 1;
     }
-    fprintf(stderr, "orkestro: connect failed (0x%08x), retrying with connection type auto-detect\n", code);
+    if (cert_retry) fprintf(stderr, "orkestro: connect failed (0x%08x) after the certificate question, retrying\n", code);
+    else fprintf(stderr, "orkestro: connect failed (0x%08x), retrying with connection type auto-detect\n", code);
     g_context = NULL;
     freerdp_client_context_free(context);
-    g_retried_autodetect = 1;
-    context = make_context(CONNECTION_TYPE_AUTODETECT);
+    g_retried_autodetect = !cert_retry;
+    context = make_context(cert_retry ? CONNECTION_TYPE_LAN : CONNECTION_TYPE_AUTODETECT);
     if (!context) {
       send_log("error: could not create the FreeRDP context");
       return 1;
