@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard, dialog } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard, dialog, type WebContents } from 'electron'
 import { execFile } from 'node:child_process'
 import { join, basename } from 'node:path'
 import { existsSync } from 'node:fs'
@@ -38,10 +38,27 @@ app.commandLine.appendSwitch('disable-features', 'MediaRouter,DialMediaRouteProv
 app.setName('Orkestro')
 
 let win: BrowserWindow | null = null
-/** A terminal with "⌘ → Ctrl" is focused. */
-let sshCmdKeys = false
-/** ⌘ shortcuts the app keeps then: paste, quit, settings, text size. */
+/**
+ * The session view that has the keyboard: an RDP view (every ⌘ shortcut goes to its server) or a
+ * terminal with "⌘ → Ctrl" (all but the few the app keeps). null = the app's menu gets them.
+ * Released when that view loses focus or goes away, when its session ends, and whenever focus
+ * lands on an ordinary control — so the menu shortcuts can never stay switched off.
+ */
+let keyOwner: { kind: 'rdp' | 'ssh'; sessionId: string } | null = null
+/** ⌘ shortcuts the app keeps for a terminal: paste, quit, settings, text size. */
 const APP_KEYS = new Set(['KeyV', 'KeyQ', 'Comma', 'Equal', 'Minus', 'Digit0', 'NumpadAdd', 'NumpadSubtract', 'Numpad0'])
+
+function setKeyOwner(contents: WebContents | null | undefined, owner: typeof keyOwner): void {
+  keyOwner = owner
+  // A terminal decides per key press (before-input-event); an RDP view takes them all.
+  if (contents && !contents.isDestroyed()) contents.setIgnoreMenuShortcuts(owner?.kind === 'rdp')
+}
+
+/** The menu gets ⌘ shortcuts again — if this session (null = any) still had the keyboard. */
+function releaseKeys(sessionId: string | null): void {
+  if (!keyOwner || (sessionId !== null && keyOwner.sessionId !== sessionId)) return
+  setKeyOwner(win?.webContents, null)
+}
 let vault: VaultStore
 let trust: Trust
 /** Sessions whose server identity the user declined: their error says so. */
@@ -179,7 +196,10 @@ function createWindow(): void {
       if (channel === IPC.sshStatus && p.sessionId) {
         if (p.status === 'error') log.warn(`ssh ${p.sessionId.slice(0, 8)} error:`, p.message ?? '')
         else if (p.status === 'ready' || p.status === 'closed') log.info(`ssh ${p.sessionId.slice(0, 8)} ${p.status}`)
-        if (p.status === 'closed' || p.status === 'error') void vpnCtl?.release(p.sessionId)
+        if (p.status === 'closed' || p.status === 'error') {
+          releaseKeys(p.sessionId)
+          void vpnCtl?.release(p.sessionId)
+        }
       }
     },
     { data: IPC.sshData, status: IPC.sshStatus }
@@ -205,10 +225,12 @@ function createWindow(): void {
       else if (status !== 'connecting') log.info(`rdp ${sessionId.slice(0, 8)} ${status}`)
       if (status === 'ready') void clipSync?.sessionReady(sessionId)
       if (status === 'closed' || status === 'error') {
+        releaseKeys(sessionId)
         clipSync?.sessionClosed(sessionId)
         void vpnCtl?.release(sessionId)
       }
     },
+    retrying: (sessionId) => vpnCtl?.retrying(sessionId),
     info: (sessionId, text) => emit(IPC.rdpInfo, { sessionId, text }),
     clipboard: (sessionId, text) => clipSync?.fromRemote(sessionId, text),
     cursor: (sessionId, c) => emit(IPC.rdpCursor, { sessionId, ...c }),
@@ -248,7 +270,7 @@ function createWindow(): void {
   // except the few the app keeps (paste, quit, settings, text size).
   const contents = win.webContents
   contents.on('before-input-event', (_e, input) => {
-    if (sshCmdKeys) contents.setIgnoreMenuShortcuts(input.meta && !APP_KEYS.has(input.code))
+    if (keyOwner?.kind === 'ssh') contents.setIgnoreMenuShortcuts(input.meta && !APP_KEYS.has(input.code))
   })
   win.once('ready-to-show', () => win?.show())
   // Closing the window ends every session (and quits): ask first when connections are open.
@@ -335,11 +357,14 @@ function registerFilesIpc(): void {
     const node = vault.getNodes().find((n) => n.id === req.nodeId)
     if (!node || (node.kind !== 'ssh' && node.kind !== 'ftp')) return fail(T().main.connectionNotFound)
     send('connecting')
+    let fresh = false
     const vpnName = resolveVpn(vault.getNodes(), node.id)
     if (vpnName && vpnCtl) {
-      const err = await vpnCtl.ensure(vpnName, req.sessionId)
-      if (err) return fail(err)
+      const v = await vpnCtl.ensure(vpnName, req.sessionId, node.host)
+      if (v.error) return fail(v.error)
+      fresh = v.fresh
     }
+    const retry = { retry: fresh, onRetry: () => vpnCtl?.retrying(req.sessionId) }
     const username = req.username || node.username
     const sftp = node.kind === 'ssh' || node.encryption === 'sftp'
     if (!username && sftp) return fail(T().main.needUser)
@@ -364,7 +389,8 @@ function registerFilesIpc(): void {
           username,
           password,
           startDir,
-          verifyHost: check ? hostKeyChecker(req.sessionId, node.host, port) : undefined
+          verifyHost: check ? hostKeyChecker(req.sessionId, node.host, port) : undefined,
+          ...retry
         })
       } else {
         const ftp = node as FtpNode
@@ -378,7 +404,8 @@ function registerFilesIpc(): void {
           password,
           encryption,
           startDir,
-          verifyTls: check ? tlsChecker(req.sessionId, node.host, port) : undefined
+          verifyTls: check ? tlsChecker(req.sessionId, node.host, port) : undefined,
+          ...retry
         })
       }
     } catch (e) {
@@ -632,10 +659,12 @@ function registerIpc(): void {
     const node = vault.getNodes().find((n) => n.id === req.nodeId)
     if (!node || node.kind !== 'ssh') return { ok: false, error: T().main.connectionNotFound }
     log.info(`ssh ${req.sessionId.slice(0, 8)} open ${node.host}:${node.port || 22}`)
+    let fresh = false
     const vpnName = resolveVpn(vault.getNodes(), node.id)
     if (vpnName && vpnCtl) {
-      const err = await vpnCtl.ensure(vpnName, req.sessionId)
-      if (err) return { ok: false, error: err }
+      const v = await vpnCtl.ensure(vpnName, req.sessionId, node.host)
+      if (v.error) return { ok: false, error: v.error }
+      fresh = v.fresh
     }
     if (!ssh) return { ok: false, error: T().main.windowClosed }
     const username = req.username || node.username
@@ -660,21 +689,25 @@ function registerIpc(): void {
         : undefined,
       cols: req.cols,
       rows: req.rows,
-      cwd: typeof req.cwd === 'string' ? req.cwd : undefined
+      cwd: typeof req.cwd === 'string' ? req.cwd : undefined,
+      retry: fresh,
+      onRetry: () => vpnCtl?.retrying(req.sessionId)
     })
     return { ok: true }
   })
   registerFilesIpc()
   ipcMain.on(IPC.sshInput, (_e, sessionId: string, data: string) => ssh?.write(sessionId, data))
   ipcMain.on(IPC.sshResize, (_e, sessionId: string, cols: number, rows: number) => ssh?.resize(sessionId, cols, rows))
-  ipcMain.on(IPC.sshCmdKeys, (e, active: boolean) => {
-    sshCmdKeys = !!active
-    if (!sshCmdKeys) e.sender.setIgnoreMenuShortcuts(false)
+  ipcMain.on(IPC.sshCmdKeys, (e, sessionId: string, active: boolean) => {
+    if (typeof sessionId !== 'string') return
+    if (active) setKeyOwner(e.sender, { kind: 'ssh', sessionId })
+    else releaseKeys(sessionId)
   })
   ipcMain.on(IPC.sshClose, (_e, sessionId: string) => {
     trust.cancel(sessionId)
     declined.delete(sessionId)
-    ssh?.close(sessionId)
+    releaseKeys(sessionId)
+    if (ssh?.close(sessionId)) log.info(`ssh ${sessionId.slice(0, 8)} closed`)
     void vpnCtl?.release(sessionId)
   })
 
@@ -683,10 +716,12 @@ function registerIpc(): void {
     const node = vault.getNodes().find((n) => n.id === req.nodeId)
     if (!node || node.kind !== 'rdp') return { ok: false, error: T().main.connectionNotFound }
     log.info(`rdp ${req.sessionId.slice(0, 8)} open ${node.host}:${node.port || 3389}`)
+    let fresh = false
     const vpnName = resolveVpn(vault.getNodes(), node.id)
     if (vpnName && vpnCtl) {
-      const err = await vpnCtl.ensure(vpnName, req.sessionId)
-      if (err) return { ok: false, error: err }
+      const v = await vpnCtl.ensure(vpnName, req.sessionId, node.host)
+      if (v.error) return { ok: false, error: v.error }
+      fresh = v.fresh
     }
     if (!rdp) return { ok: false, error: T().main.windowClosed }
     let username = req.username || node.username
@@ -722,7 +757,8 @@ function registerIpc(): void {
       options: helperOptions(gfx, resolvePerf(node, settings), {
         desktopScale: req.desktopScale,
         deviceScale: req.deviceScale,
-        display: resolveRdp(node, settings)
+        display: resolveRdp(node, settings),
+        retry: fresh
       })
     })
     clipSync?.start()
@@ -738,10 +774,17 @@ function registerIpc(): void {
     rdp?.resize(id, w, h, dsf, devsf)
   )
   // While an RDP view is focused, app menu shortcuts are ignored so ⌘-combinations reach the server.
-  ipcMain.on(IPC.rdpFocus, (e, focused: boolean) => e.sender.setIgnoreMenuShortcuts(!!focused))
+  ipcMain.on(IPC.rdpFocus, (e, sessionId: string, focused: boolean) => {
+    if (typeof sessionId !== 'string') return
+    if (focused) setKeyOwner(e.sender, { kind: 'rdp', sessionId })
+    else releaseKeys(sessionId)
+  })
+  // Focus moved to an ordinary control (a field, a dialog, the tree).
+  ipcMain.on(IPC.keysToMenu, () => releaseKeys(null))
   ipcMain.on(IPC.rdpClose, (_e, id: string) => {
     trust.cancel(id)
     declined.delete(id)
+    releaseKeys(id)
     rdp?.close(id)
     clipSync?.sessionClosed(id)
     void vpnCtl?.release(id)

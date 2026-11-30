@@ -153,6 +153,9 @@ describe('display: High DPI and picture scale', () => {
     const admin = resolveRdp(rdp('b', null, { console: true }), DEFAULT_SETTINGS)
     expect(helperOptions('auto', resolvePerf(rdp('b', null), DEFAULT_SETTINGS), { display: admin })).toContain('console=1')
     expect(opts).not.toContain('cert=')
+    expect(opts).not.toContain('retry=')
+    // Right after Orkestro brought the VPN up: the helper may try once more.
+    expect(helperOptions('auto', resolvePerf(rdp('a', null), DEFAULT_SETTINGS), { display: d, retry: true })).toMatch(/;retry=1$/)
   })
   it('certificate check: connection override, else global', () => {
     const on = { ...DEFAULT_SETTINGS, rdpCertCheck: true }

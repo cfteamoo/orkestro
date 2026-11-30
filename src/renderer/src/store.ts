@@ -13,6 +13,7 @@ import type {
   TrustRequest
 } from '@shared/ipc'
 import type { FilesProto } from '@shared/files'
+import type { VpnService, VpnStep } from '@shared/vpn'
 import { removeNode, moveNode, nextOrder, newId, descendantIds } from '@shared/tree'
 import { strings } from '@shared/i18n'
 
@@ -82,7 +83,11 @@ interface State {
   toast: string | null
   infoTabId: string | null
   /** VPN step shown on the connecting screen, per session. */
-  vpnSteps: Record<string, { name: string; done: boolean }>
+  vpnSteps: Record<string, VpnStep>
+  /** The Mac's VPN services (System Settings → VPN), null until first read; refreshed by refreshVpns(). */
+  vpnServices: VpnService[] | null
+  /** Read the VPN list again; properties dialogs show the last one meanwhile. */
+  refreshVpns(): void
   /** A server certificate or key the user is asked about, per session. */
   trustAsks: Record<string, TrustRequest>
   /** VPN services currently up because Orkestro started them. */
@@ -116,7 +121,7 @@ interface State {
   reconnectTab(id: string): void
   setTabInfo(id: string, text: string): void
   setInfoTab(id: string | null): void
-  setVpnStep(sessionId: string, step: { name: string; done: boolean } | null): void
+  setVpnStep(sessionId: string, step: VpnStep | null): void
   setTrustAsk(sessionId: string, request: TrustRequest | null): void
   answerTrust(sessionId: string, accept: boolean, remember: boolean): void
   copyUsername(nodeId: string): void
@@ -276,6 +281,7 @@ export const useStore = create<State>((set, get) => ({
   toast: null,
   infoTabId: null,
   vpnSteps: {},
+  vpnServices: null,
   trustAsks: {},
   activeVpns: [],
   fileTransfers: {},
@@ -323,6 +329,19 @@ export const useStore = create<State>((set, get) => ({
   answerTrust(sessionId, accept, remember) {
     window.orkestro.trust.answer(sessionId, accept, remember)
     get().setTrustAsk(sessionId, null)
+  },
+
+  refreshVpns() {
+    window.orkestro.vpn.list().then(
+      (list) => {
+        const old = get().vpnServices
+        // Same list: keep the old array, nothing re-renders.
+        if (!old || JSON.stringify(old) !== JSON.stringify(list)) set({ vpnServices: list })
+      },
+      () => {
+        if (get().vpnServices === null) set({ vpnServices: [] })
+      }
+    )
   },
 
   setVpnStep(sessionId, step) {

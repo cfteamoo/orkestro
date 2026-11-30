@@ -133,7 +133,13 @@ export function remoteGeometry(
 export function helperOptions(
   gfx: GfxMode,
   perf: Record<PerfKey, boolean>,
-  extra?: { desktopScale?: number; deviceScale?: number; display?: Omit<RdpDisplay, 'hidpi' | 'zoom' | 'resolution'> }
+  extra?: {
+    desktopScale?: number
+    deviceScale?: number
+    display?: Omit<RdpDisplay, 'hidpi' | 'zoom' | 'resolution'>
+    /** The VPN came up just now: connect once more if the server gives no answer. */
+    retry?: boolean
+  }
 ): string {
   const parts = [`gfx=${gfx}`, ...PERF_KEYS.map((k) => `${k}=${perf[k] ? 1 : 0}`)]
   if (extra?.desktopScale && extra.desktopScale > 100) parts.push(`dsf=${extra.desktopScale}`, `devsf=${extra.deviceScale ?? 100}`)
@@ -141,6 +147,7 @@ export function helperOptions(
   if (d) parts.push(`bpp=${d.colorDepth}`, `clip=${d.clipboard ? 1 : 0}`, `snd=${d.sound}`, `nla=${d.nla ? 1 : 0}`)
   if (d?.console) parts.push('console=1')
   if (d?.certCheck) parts.push('cert=1')
+  if (extra?.retry) parts.push('retry=1')
   return parts.join(';')
 }
 

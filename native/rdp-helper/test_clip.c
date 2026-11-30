@@ -1,6 +1,7 @@
 // Tests for parts of helper.c with fakes, no RDP server needed: the text and image clipboard
 // (which format is fetched when the server copies, how responses are matched to requests, how
-// the Mac image is offered and served) and the certificate question to the app.
+// the Mac image is offered and served), the certificate question to the app and which failures
+// are tried once more after a fresh VPN.
 // Build and run: bash native/rdp-helper/test.sh
 
 #define main helper_main
@@ -236,6 +237,42 @@ static void test_certificate(void) {
   printf("ok: certificate question\n");
 }
 
+static void test_no_answer_retry(void) {
+  // Only "the server never answered" is retried: nothing has been sent to it then.
+  assert(no_answer(FREERDP_ERROR_CONNECT_FAILED));
+  assert(no_answer(FREERDP_ERROR_DNS_NAME_NOT_FOUND));
+  assert(!no_answer(FREERDP_ERROR_AUTHENTICATION_FAILED));
+  assert(!no_answer(FREERDP_ERROR_CONNECT_LOGON_FAILURE));
+  assert(!no_answer(FREERDP_ERROR_CONNECT_WRONG_PASSWORD));
+  assert(!no_answer(FREERDP_ERROR_TLS_CONNECT_FAILED));
+  // The option comes from the app only right after it brought the VPN up.
+  assert(g_opt.retry == 0);
+  parse_options("gfx=auto;cert=0;retry=1");
+  assert(g_opt.retry == 1);
+  parse_options("retry=0");
+  assert(g_opt.retry == 0);
+  // With a second try ahead, the first one gives up sooner; the second waits the usual time.
+  g_host = "dc01";
+  g_port = 3389;
+  g_user = "u";
+  g_width = 1024;
+  g_height = 768;
+  g_opt.retry = 1;
+  rdpContext* c = make_context(CONNECTION_TYPE_LAN);
+  assert(c && freerdp_settings_get_uint32(c->settings, FreeRDP_TcpConnectTimeout) == FIRST_TRY_TIMEOUT_MS);
+  freerdp_client_context_free(c);
+  g_first_try = 0;
+  c = make_context(CONNECTION_TYPE_LAN);
+  assert(c && freerdp_settings_get_uint32(c->settings, FreeRDP_TcpConnectTimeout) == 15000);
+  freerdp_client_context_free(c);
+  g_opt.retry = 0;
+  g_first_try = 1;
+  c = make_context(CONNECTION_TYPE_LAN);
+  assert(c && freerdp_settings_get_uint32(c->settings, FreeRDP_TcpConnectTimeout) == 15000);
+  freerdp_client_context_free(c);
+  printf("ok: no-answer retry\n");
+}
+
 int main(void) {
   g_out = tmpfile();
   assert(g_out);
@@ -254,6 +291,7 @@ int main(void) {
   test_responses_in_order(&clip);
   test_mac_image(&clip);
   test_certificate();
+  test_no_answer_retry();
   printf("all clip tests passed\n");
   return 0;
 }

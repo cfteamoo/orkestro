@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import type { FolderNode, GfxMode } from '@shared/model'
-import type { VpnService } from '@shared/vpn'
 import { resolveGfx } from '@shared/rdp'
 import { useStore } from '../store'
 import { Modal, Card, Row, InheritedSelect, RowLayoutProvider } from './ui'
@@ -17,13 +16,10 @@ export function FolderDialog({ node }: { node: FolderNode }) {
   const iconColor = useIconColor()
   const L = useT()
   const [draft, setDraft] = useState<FolderNode>(node)
-  const [vpns, setVpns] = useState<VpnService[] | null>(null)
-
+  // The list read last time is shown at once; a fresh one replaces it when it comes.
+  const vpns = useStore((s) => s.vpnServices)
   useEffect(() => {
-    void window.orkestro.vpn
-      .list()
-      .then(setVpns)
-      .catch(() => setVpns([]))
+    useStore.getState().refreshVpns()
   }, [])
 
   const close = () => useStore.getState().openEditor(null)

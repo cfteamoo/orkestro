@@ -205,6 +205,7 @@ export const en = {
     theServer: 'the server',
     vpnStep: (name: string) => `VPN “${name}”`,
     serverStep: (host: string) => `Server ${host}`,
+    serverRetry: (host: string) => `Server ${host} did not answer, trying again`,
     seconds: (n: number) => `${n} s`,
     failed: 'Could not connect',
     ended: 'Session ended',

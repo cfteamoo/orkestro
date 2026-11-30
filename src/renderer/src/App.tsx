@@ -31,6 +31,14 @@ export function App() {
   useEffect(() => {
     const st = useStore.getState()
     void st.init()
+    st.refreshVpns() // properties dialogs then show the VPN list at once
+    // Focus on an ordinary control (a field, a dialog, the tree): ⌘ shortcuts belong to the app
+    // again. This also covers a session view removed while it had focus (no blur fires then).
+    const onFocusIn = (e: FocusEvent) => {
+      const t = e.target
+      if (!(t instanceof Element) || !t.closest('[data-session-keys]')) window.orkestro.app.keysToMenu()
+    }
+    document.addEventListener('focusin', onFocusIn)
     const offAccent = window.orkestro.app.onAccentChange((accent) => useStore.setState({ accent }))
     const offStatus = window.orkestro.ssh.onStatus((e) => useStore.getState().setTabStatus(e))
     const offRdpStatus = window.orkestro.rdp.onStatus((e) => useStore.getState().setTabStatus(e))
@@ -84,6 +92,7 @@ export function App() {
       }
     })
     return () => {
+      document.removeEventListener('focusin', onFocusIn)
       offAccent()
       offMenu()
       offStatus()

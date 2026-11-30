@@ -92,7 +92,7 @@ Kept up to date for the owner and for future sessions.
   bit fields, V5 alpha) → PNG (own encoder, zlib off the main thread); Mac PNG → nativeImage →
   24-bit DIB over white. 30 MB limit, errors in the transfer card. When polling, two images in a row
   with the same pasteboard types can't be told apart (the second is not offered).
-- **1.19 — server checks, ⌘ as Ctrl, smaller app.** `main/trust.ts`: TLS (RDP, FTPS) and SSH
+- **1.19 — server checks, steadier VPN connections, ⌘ as Ctrl, smaller app.** `main/trust.ts`: TLS (RDP, FTPS) and SSH
   host key checks, off by default (Settings + per-connection override). A CA-valid chain matching
   the host passes; otherwise the fingerprint is compared with the vault (vault schema 2: `trust`,
   an encrypted TrustEntry[]); new/changed → TrustCard in the tab; "remember" saves, otherwise
@@ -106,14 +106,31 @@ Kept up to date for the owner and for future sessions.
   activate. Size: lucide-react/@xterm to devDependencies (app.asar 30 → 4 MB), framework locales
   other than en/ru removed in afterPack, electronLanguages en/en-US/ru. Release runner pinned to
   macos-26.
+  VPN (`main/vpn.ts`): `ensure(name, session, host)` returns `{error, fresh}`. Before starting a VPN
+  the route interface to the host is read (`route -n get`); after "connected" Orkestro polls until
+  it changes (or appears), at most 5 s. `fresh` sessions retry once when the server never answered
+  (the first try gives up after 8 s instead of 15, except FTP):
+  SSH/SFTP through `main/net.ts` `dial()` (TCP errors ETIMEDOUT/ENETUNREACH/EHOSTUNREACH/…, not
+  ECONNREFUSED), FTP around connect + greeting only, RDP in the helper (`retry=1`, only
+  FREERDP_ERROR_CONNECT_FAILED / DNS_NAME_NOT_FOUND, which FreeRDP sets only in tcp.c) — nothing is
+  sent before, so no password is tried twice; the tab's VPN step shows "trying again". A VPN in
+  state "connecting" is waited for, not started again. Every VPN action is logged with the session.
+  SshManager: an older client's events never touch a reconnected session; one error per failure.
+  Menu shortcuts: main keeps one key owner (RDP view or ⌘→Ctrl terminal, by session id), released
+  on blur, on hide/unmount, on session end and on any focus outside a session view (focusin in
+  App) — a focused RDP tab closed with its × left setIgnoreMenuShortcuts(true) on in 1.18.
+  The VPN list is cached in the store (read at start, refreshed when a dialog opens); the saved
+  VPN shows while the first read is pending.
 
 ## Waiting for the owner
 
 - **.rdm files exported with a password** (Devolutions Crypto container): detected and explained,
   not imported. Exports without a password work with passwords.
 - **Testing 1.19 on real servers**: server checks (RDP, FTPS, SSH/SFTP), ⌘ as Ctrl, clipboard
-  images and files, the clipboard watcher, High DPI, H.264/RemoteFX, cursor, resize and VPN could
-  only be compiled and unit-tested here, not run against a server or on a Mac.
+  images and files, the clipboard watcher, High DPI, H.264/RemoteFX, cursor, resize and VPN (route
+  wait, the second try, `route -n get` output on macOS 27) could only be compiled and unit-tested
+  here, not run against a server or on a Mac. The VPN log lines should show whether the SSH drops
+  seen in 1.18 (EADDRNOTAVAIL / ENETUNREACH) come from the VPN reconnecting.
 - **RDP local devices (later)**: smart card / e-signature token redirection (default off, global and per
   connection); COM ports only if FreeRDP on macOS supports them.
 - **Local terminal** (node-pty, native; builds on macOS).

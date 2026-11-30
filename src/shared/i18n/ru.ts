@@ -214,6 +214,7 @@ export const ru: Strings = {
     theServer: 'серверу',
     vpnStep: (name) => `VPN «${name}»`,
     serverStep: (host) => `Сервер ${host}`,
+    serverRetry: (host) => `Сервер ${host} не ответил, пробую ещё раз`,
     seconds: (n) => `${n} с`,
     failed: 'Не удалось подключиться',
     ended: 'Сессия завершена',

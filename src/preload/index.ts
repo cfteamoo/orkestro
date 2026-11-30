@@ -18,7 +18,8 @@ const api: OrkestroApi = {
     onAccentChange: (cb) => on<string>(IPC.accentChanged, cb),
     onFullScreen: (cb) => on<boolean>(IPC.fullScreen, cb),
     pickApp: () => ipcRenderer.invoke(IPC.appPickApp),
-    pickFolder: () => ipcRenderer.invoke(IPC.appPickFolder)
+    pickFolder: () => ipcRenderer.invoke(IPC.appPickFolder),
+    keysToMenu: () => ipcRenderer.send(IPC.keysToMenu)
   },
   vault: {
     open: () => ipcRenderer.invoke(IPC.vaultOpen),
@@ -49,7 +50,7 @@ const api: OrkestroApi = {
     close: (sessionId) => ipcRenderer.send(IPC.sshClose, sessionId),
     onData: (cb) => on(IPC.sshData, cb),
     onStatus: (cb) => on(IPC.sshStatus, cb),
-    cmdKeys: (active) => ipcRenderer.send(IPC.sshCmdKeys, active)
+    cmdKeys: (sessionId, active) => ipcRenderer.send(IPC.sshCmdKeys, sessionId, active)
   },
   trust: {
     get: (kind, host, port) => ipcRenderer.invoke(IPC.trustGet, kind, host, port),
@@ -99,7 +100,7 @@ const api: OrkestroApi = {
     wheel: (sessionId, delta, horizontal) => ipcRenderer.send(IPC.rdpWheel, sessionId, delta, horizontal),
     resize: (sessionId, width, height, desktopScale, deviceScale) =>
       ipcRenderer.send(IPC.rdpResize, sessionId, width, height, desktopScale, deviceScale),
-    focus: (focused) => ipcRenderer.send(IPC.rdpFocus, focused),
+    focus: (sessionId, focused) => ipcRenderer.send(IPC.rdpFocus, sessionId, focused),
     close: (sessionId) => ipcRenderer.send(IPC.rdpClose, sessionId),
     onFrame: (cb) => on(IPC.rdpFrame, cb),
     onStatus: (cb) => on(IPC.rdpStatus, cb),

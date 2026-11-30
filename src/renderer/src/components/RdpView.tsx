@@ -436,8 +436,23 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   }
 
   useEffect(() => {
-    if (active) canvasRef.current?.focus()
-  }, [active])
+    const canvas = canvasRef.current
+    if (active) {
+      // Already focused: no focus event comes, so main is told here.
+      if (document.activeElement === canvas) window.orkestro.rdp.focus(tab.id, true)
+      else canvas?.focus()
+    }
+    // Hidden or removed while focused: no blur fires, so ⌘ shortcuts are handed back here (main
+    // ignores it if another view has the keyboard by now).
+    else window.orkestro.rdp.focus(tab.id, false)
+    return () => window.orkestro.rdp.focus(tab.id, false)
+  }, [active, tab.id])
+
+  // Main gives ⌘ shortcuts back to the app when a session ends; a reconnect in this view (still
+  // focused) takes them again.
+  useEffect(() => {
+    if (tab.status === 'ready' && document.activeElement === canvasRef.current) window.orkestro.rdp.focus(tab.id, true)
+  }, [tab.status, tab.id])
 
   // Losing focus (switching apps or tabs): release everything so no key stays stuck.
   useEffect(() => {
@@ -471,9 +486,10 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
         onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => onKey(e, false)}
         onKeyUp={(e) => onKey(e, true)}
-        onFocus={() => window.orkestro.rdp.focus(true)}
+        data-session-keys=""
+        onFocus={() => window.orkestro.rdp.focus(tab.id, true)}
         onBlur={() => {
-          window.orkestro.rdp.focus(false)
+          window.orkestro.rdp.focus(tab.id, false)
           releaseAll()
         }}
         className="outline-none"

@@ -53,6 +53,8 @@ export interface RdpOut {
   imageRequest: (sessionId: string, format: 'png' | 'dib') => void
   /** Certificate check on: the server's certificate chain (PEM); answer with certAnswer(). */
   certificate: (sessionId: string, host: string, port: number, pem: string) => void
+  /** The server gave no answer right after the VPN came up: the helper tries once more. */
+  retrying: (sessionId: string) => void
 }
 
 export interface RdpTile {
@@ -259,6 +261,8 @@ export class RdpManager {
           if (text === 'connected') {
             sess.ready = true
             this.out.status(sessionId, 'ready')
+          } else if (text === 'retrying') {
+            this.out.retrying(sessionId)
           } else if (text.startsWith('error:')) {
             sess.error = text.slice(6).trim()
           }

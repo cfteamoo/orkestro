@@ -1,4 +1,4 @@
-## Orkestro 1.19 — server checks, ⌘ as Ctrl in SSH, a smaller app
+## Orkestro 1.19 — server checks, steadier VPN connections, ⌘ as Ctrl in SSH
 
 Server checks (off by default; Settings, with an override in each connection)
 - **RDP and FTPS certificates**: remembered on first connect, a warning when one changes. A
@@ -9,9 +9,24 @@ Server checks (off by default; Settings, with an override in each connection)
   connections file (properties show “Remembered …” with Forget). The file format is new:
   versions before 1.19 can't open it.
 
+VPN
+- **First connection after the VPN comes up**: Orkestro waits until the route to the server goes
+  through the VPN (a few seconds at most) before connecting. If the server still doesn't answer,
+  RDP, SSH, SFTP and FTP try once more by themselves; the tab says so. A server that answers
+  with an error (wrong password) is never tried twice.
+- A VPN that is already reconnecting by itself is waited for, not started again (that dropped
+  the sessions using it).
+- Every VPN action goes to the log: started, stopped, switched, for which session and why.
+- The folder and connection properties show the chosen VPN at once.
+
 SSH
 - **⌘ as Ctrl** (Settings → SSH → Keyboard, or per connection): ⌘C copies selected text,
   otherwise sends Ctrl+C; ⌘V pastes; ⌘Q, ⌘, and the text size stay with the app.
+- A broken connection is reported once (the log had every error twice).
+
+Fixes
+- **⌘C, ⌘V and the other menu shortcuts could stop working** in the whole app until a restart,
+  after an RDP tab was closed while it had the keyboard. They now always come back.
 
 Other
 - Enter saves connection and folder properties and closes Settings.

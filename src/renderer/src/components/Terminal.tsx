@@ -134,8 +134,8 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
     })
     // Main lets ⌘ shortcuts through to the terminal only while it has focus.
     const textarea = term.textarea
-    const onFocus = () => window.orkestro.ssh.cmdKeys(cmdCtrlRef.current)
-    const onBlur = () => window.orkestro.ssh.cmdKeys(false)
+    const onFocus = () => window.orkestro.ssh.cmdKeys(tab.id, cmdCtrlRef.current)
+    const onBlur = () => window.orkestro.ssh.cmdKeys(tab.id, false)
     textarea?.addEventListener('focus', onFocus)
     textarea?.addEventListener('blur', onBlur)
 
@@ -145,7 +145,8 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
     return () => {
       textarea?.removeEventListener('focus', onFocus)
       textarea?.removeEventListener('blur', onBlur)
-      if (document.activeElement === textarea) window.orkestro.ssh.cmdKeys(false)
+      // Removed while focused fires no blur (and by now the textarea is out of the page).
+      window.orkestro.ssh.cmdKeys(tab.id, false)
       offData()
       dispInput.dispose()
       ro.disconnect()
@@ -179,10 +180,17 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
     termRef.current?.write(`\r\n\x1b[90m${L.session.reconnectedLine}\x1b[0m\r\n`)
   }, [tab.status, L])
 
-  // The setting changed while the terminal has focus.
+  // The setting changed while the terminal has focus, or the session (re)connected in it: main
+  // gives ⌘ shortcuts back to the app when a session ends.
   useEffect(() => {
-    if (document.activeElement === termRef.current?.textarea) window.orkestro.ssh.cmdKeys(cmdCtrl)
-  }, [cmdCtrl])
+    if (document.activeElement !== termRef.current?.textarea) return
+    window.orkestro.ssh.cmdKeys(tab.id, cmdCtrl && tab.status !== 'error' && tab.status !== 'closed')
+  }, [cmdCtrl, tab.status, tab.id])
+
+  // Hidden while focused: no blur fires.
+  useEffect(() => {
+    if (!active) window.orkestro.ssh.cmdKeys(tab.id, false)
+  }, [active, tab.id])
 
   // Settings → SSH (and ⌘+ / ⌘−) apply to open terminals right away.
   useEffect(() => {
@@ -201,6 +209,8 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
     requestAnimationFrame(() => {
       refit()
       if (find === null) termRef.current?.focus()
+      // Already focused (no focus event comes): main is told here.
+      if (document.activeElement === termRef.current?.textarea) window.orkestro.ssh.cmdKeys(tab.id, cmdCtrlRef.current)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, tab.id])
@@ -256,7 +266,13 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
           </button>
         </div>
       )}
-      <div ref={boxRef} className="h-full w-full" style={{ padding: '6px 10px' }} />
+      <div
+        ref={boxRef}
+        // Focus in here keeps ⌘ for the terminal (see the focusin listener in App).
+        data-session-keys={cmdCtrl ? '' : undefined}
+        className="h-full w-full"
+        style={{ padding: '6px 10px' }}
+      />
     </div>
   )
 }

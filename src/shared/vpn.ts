@@ -82,6 +82,19 @@ export function parseStatus(out: string): VpnState {
   return toState(out.split('\n')[0] ?? '')
 }
 
+/** The network interface in `route -n get <host>` output ("interface: ppp0"); null if none. */
+export function parseRouteInterface(out: string): string | null {
+  return out.match(/^\s*interface:\s*(\S+)\s*$/m)?.[1] ?? null
+}
+
+/** Progress shown in a connecting tab: the VPN, then the server (retry = its second try). */
+export interface VpnStep {
+  name: string
+  done: boolean
+  /** The server did not answer right after the VPN came up: trying once more. */
+  retry?: boolean
+}
+
 /**
  * The VPN a connection needs: its own service, none, or (default) the nearest folder above
  * it that has one.

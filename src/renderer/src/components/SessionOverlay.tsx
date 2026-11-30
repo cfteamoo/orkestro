@@ -94,7 +94,7 @@ export function SessionOverlay({ tab }: { tab: Tab }) {
                 {vpnStep.done ? '' : '…'}
               </div>
               <div style={{ color: vpnStep.done ? 'var(--text)' : 'var(--text-2)' }}>
-                2. {L.session.serverStep(host)}
+                2. {vpnStep.retry ? L.session.serverRetry(host) : L.session.serverStep(host)}
                 {vpnStep.done ? '…' : ''}
               </div>
             </>

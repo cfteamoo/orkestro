@@ -159,6 +159,8 @@ export interface OrkestroApi {
     pickApp(): Promise<string | null>
     /** Choose a folder (download folder setting); null if cancelled. */
     pickFolder(): Promise<string | null>
+    /** Focus is on an ordinary control: ⌘ shortcuts go to the app's menu (not to a session). */
+    keysToMenu(): void
   }
   vault: {
     open(): Promise<VaultInfo>
@@ -210,7 +212,7 @@ export interface OrkestroApi {
     onData(cb: (e: { sessionId: string; data: string }) => void): () => void
     onStatus(cb: (e: SshStatusEvent) => void): () => void
     /** A terminal with "⌘ → Ctrl" is focused (true) or not: ⌘ shortcuts go to it, except the app's few. */
-    cmdKeys(active: boolean): void
+    cmdKeys(sessionId: string, active: boolean): void
   }
   files: {
     /** Connect; returns the folder to show first. */
@@ -248,7 +250,7 @@ export interface OrkestroApi {
     /** VPN services from System Settings (modems hidden, full names). */
     list(): Promise<import('./vpn').VpnService[]>
     disconnect(name: string): Promise<void>
-    onStep(cb: (e: { sessionId: string; step: { name: string; done: boolean } | null }) => void): () => void
+    onStep(cb: (e: { sessionId: string; step: import('./vpn').VpnStep | null }) => void): () => void
     onActive(cb: (names: string[]) => void): () => void
   }
   backups: {
@@ -275,7 +277,7 @@ export interface OrkestroApi {
     /** Ask the server to resize the remote desktop (Display Control); scale factors for High DPI. */
     resize(sessionId: string, width: number, height: number, desktopScale?: number, deviceScale?: number): void
     /** While an RDP view has focus, menu shortcuts (⌘N, ⌘W, ⌘C…) go to the server. */
-    focus(focused: boolean): void
+    focus(sessionId: string, focused: boolean): void
     close(sessionId: string): void
     onFrame(cb: (e: RdpFrameEvent) => void): () => void
     onStatus(cb: (e: RdpStatusEvent) => void): () => void
@@ -387,6 +389,7 @@ export const IPC = {
   openExternal: 'app:open-external',
   showVault: 'app:show-vault',
   copyText: 'app:copy-text',
+  keysToMenu: 'app:keys-to-menu',
   vaultCopyPassword: 'vault:copy-password',
   vaultReveal: 'vault:reveal',
   menu: 'app:menu',

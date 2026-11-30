@@ -55,13 +55,10 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
   const [pwTouched, setPwTouched] = useState(false)
   const [pwVisible, setPwVisible] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [vpns, setVpns] = useState<VpnService[] | null>(null)
-
+  // The list read last time is shown at once; a fresh one replaces it when it comes.
+  const vpns = useStore((s) => s.vpnServices)
   useEffect(() => {
-    void window.orkestro.vpn
-      .list()
-      .then(setVpns)
-      .catch(() => setVpns([]))
+    useStore.getState().refreshVpns()
   }, [])
 
   const set = (k: string, v: unknown) => setDraft((d) => ({ ...d, [k]: v }) as ConnectionNode)
@@ -537,11 +534,13 @@ export function VpnSelect({
 }) {
   const L = useT()
   const names = services?.map((s) => s.name) ?? []
+  // Until the list comes (the first time only), the saved VPN is shown as it is.
+  const loading = services === null
   const missing = value && !names.includes(value)
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)} className="mac-field w-full !pr-6">
-      <option value="">{services === null ? L.common.loading : (emptyLabel ?? L.conn.choose)}</option>
-      {missing && <option value={value}>{L.conn.notFound(value)}</option>}
+      <option value="">{loading && !value ? L.common.loading : (emptyLabel ?? L.conn.choose)}</option>
+      {missing && <option value={value}>{loading ? value : L.conn.notFound(value)}</option>}
       {names.map((n) => (
         <option key={n} value={n}>
           {n}

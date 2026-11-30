@@ -1,13 +1,9 @@
 // SSH session manager. Each session is an ssh2 client plus an interactive shell stream.
 // Output goes to the renderer as events; input and resize come back by session id.
 
-import { Socket } from 'node:net'
 import { Client, type ClientChannel } from 'ssh2'
 import type { WebContents } from 'electron'
-import { T } from '../i18n'
-
-/** A server that doesn't answer gives up after this long (instead of the system's minute or more). */
-export const CONNECT_TIMEOUT_MS = 15_000
+import { dial } from '../net'
 
 export interface SshConnectInfo {
   sessionId: string
@@ -21,6 +17,9 @@ export interface SshConnectInfo {
   cwd?: string
   /** Key check on: is the server's host key accepted? (may ask the user) */
   verifyHost?: (key: Buffer) => Promise<boolean>
+  /** The VPN came up just now: connect once more if the server gives no answer. */
+  retry?: boolean
+  onRetry?: () => void
 }
 
 /** ssh2 options for the host key check: the user may take a while to answer. */
@@ -45,6 +44,8 @@ export type SshStatus = 'connecting' | 'ready' | 'closed' | 'error'
 interface Session {
   client: Client
   stream?: ClientChannel
+  /** Stops connecting when the tab is closed first. */
+  abort: AbortController
 }
 
 export class SshManager {
@@ -66,59 +67,81 @@ export class SshManager {
   open(info: SshConnectInfo): void {
     if (this.sessions.has(info.sessionId)) this.close(info.sessionId)
 
+    const id = info.sessionId
     const client = new Client()
-    this.sessions.set(info.sessionId, { client })
-    this.emitStatus(info.sessionId, 'connecting')
+    const session: Session = { client, abort: new AbortController() }
+    this.sessions.set(id, session)
+    // A reconnect reuses the id: events of an older client must not touch the new session.
+    const current = () => this.sessions.get(id) === session
+    this.emitStatus(id, 'connecting')
+
+    // The socket and the client both report a broken connection: it is shown (and logged) once.
+    let failed = false
+    const fail = (message: string) => {
+      if (failed || !current()) return
+      failed = true
+      this.emitStatus(id, 'error', message)
+    }
+    // The session ended by itself (shell exited, connection lost or never made). A tab that is
+    // closed or reconnected goes through close() and gets no status.
+    const end = () => {
+      if (!current()) return
+      this.sessions.delete(id)
+      try {
+        session.stream?.close()
+        client.end()
+      } catch {
+        /* already closed */
+      }
+      this.emitStatus(id, 'closed')
+    }
 
     client.on('ready', () => {
       client.shell({ term: 'xterm-256color', cols: info.cols, rows: info.rows }, (err, stream) => {
         if (err) {
-          this.emitStatus(info.sessionId, 'error', err.message)
-          this.close(info.sessionId)
+          fail(err.message)
+          end()
           return
         }
-        const s = this.sessions.get(info.sessionId)
-        if (!s) {
+        if (!current()) {
           stream.close()
           return
         }
-        s.stream = stream
-        this.emitStatus(info.sessionId, 'ready')
+        session.stream = stream
+        this.emitStatus(id, 'ready')
         if (info.cwd) stream.write(`cd ${shellQuote(info.cwd)}\n`)
-        stream.on('data', (d: Buffer) => this.send(this.channels.data, { sessionId: info.sessionId, data: d.toString('base64') }))
-        stream.stderr.on('data', (d: Buffer) =>
-          this.send(this.channels.data, { sessionId: info.sessionId, data: d.toString('base64') })
-        )
-        stream.on('close', () => this.close(info.sessionId))
+        stream.on('data', (d: Buffer) => this.send(this.channels.data, { sessionId: id, data: d.toString('base64') }))
+        stream.stderr.on('data', (d: Buffer) => this.send(this.channels.data, { sessionId: id, data: d.toString('base64') }))
+        stream.on('close', end)
       })
     })
 
-    client.on('error', (err) => this.emitStatus(info.sessionId, 'error', err.message))
-    client.on('close', () => {
-      this.sessions.delete(info.sessionId)
-      this.emitStatus(info.sessionId, 'closed')
-    })
-
-    // Own socket with TCP_NODELAY: every keystroke goes out at once, no Nagle delay.
-    const sock = new Socket()
-    sock.setNoDelay(true)
-    sock.setTimeout(CONNECT_TIMEOUT_MS)
-    sock.once('timeout', () => sock.destroy(new Error(T().main.noResponse(CONNECT_TIMEOUT_MS / 1000))))
-    sock.on('error', (err) => this.emitStatus(info.sessionId, 'error', err.message))
-    sock.connect(info.port, info.host, () => {
-      sock.setTimeout(0)
-      client.connect({
-        sock,
-        username: info.username,
-        password: info.password,
-        tryKeyboard: true,
-        keepaliveInterval: 20000,
-        ...hostKeyOptions(info.verifyHost)
-      })
-    })
+    client.on('error', (err) => fail(err.message))
+    client.on('close', end)
 
     // keyboard-interactive with the same password (many servers ask this way).
     client.on('keyboard-interactive', (_n, _i, _l, _p, finish) => finish([info.password ?? '']))
+
+    dial(info.host, info.port, { retry: info.retry, onRetry: info.onRetry, signal: session.abort.signal }).then(
+      (sock) => {
+        if (!current()) {
+          sock.destroy()
+          return
+        }
+        client.connect({
+          sock,
+          username: info.username,
+          password: info.password,
+          tryKeyboard: true,
+          keepaliveInterval: 20000,
+          ...hostKeyOptions(info.verifyHost)
+        })
+      },
+      (err: Error) => {
+        fail(err.message) // no connection at all: the client never started
+        end()
+      }
+    )
   }
 
   write(sessionId: string, data: string): void {
@@ -129,16 +152,19 @@ export class SshManager {
     this.sessions.get(sessionId)?.stream?.setWindow(rows, cols, 0, 0)
   }
 
-  close(sessionId: string): void {
+  /** Close a session (tab closed or reconnecting); false if it had ended already. */
+  close(sessionId: string): boolean {
     const s = this.sessions.get(sessionId)
-    if (!s) return
+    if (!s) return false
+    this.sessions.delete(sessionId)
+    s.abort.abort()
     try {
       s.stream?.close()
       s.client.end()
     } catch {
       /* already closed */
     }
-    this.sessions.delete(sessionId)
+    return true
   }
 
   closeAll(): void {

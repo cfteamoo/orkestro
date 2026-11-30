@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { TreeNode, FolderNode, RdpNode } from './model'
-import { mergeVpnList, parseStatus, resolveVpn, isL2tp, fullName } from './vpn'
+import { mergeVpnList, parseStatus, parseRouteInterface, resolveVpn, isL2tp, fullName } from './vpn'
 
 const NC = `Available network connection services in the current set (*=enabled):
 * (Disconnected)   5D0B9A3C-1A2B-4C5D-8E9F-0123456789AB PPP --> L2TP       "Office VPN L2TP very long n" [PPP:L2TP]
@@ -44,6 +44,26 @@ describe('VPN list parsing', () => {
   })
   it('ambiguous prefix keeps the short name', () => {
     expect(fullName('Office', ['Office A', 'Office B'])).toBe('Office')
+  })
+})
+
+describe('route to a server', () => {
+  it('reads the interface from `route -n get`', () => {
+    const out = [
+      '   route to: 10.89.133.20',
+      'destination: 10.0.0.0',
+      '       mask: 255.0.0.0',
+      '  interface: ppp0',
+      '      flags: <UP,DONE,STATIC,PRCLONING>',
+      ' recvpipe  sendpipe  ssthresh  rtt,msec    rttvar  hopcount      mtu     expire',
+      '       0         0         0         0         0         0      1280         0'
+    ].join('\n')
+    expect(parseRouteInterface(out)).toBe('ppp0')
+  })
+
+  it('no route: null', () => {
+    expect(parseRouteInterface('route: writing to routing socket: not in table')).toBeNull()
+    expect(parseRouteInterface('')).toBeNull()
   })
 })
 

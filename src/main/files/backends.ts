@@ -1,17 +1,15 @@
 // SFTP (ssh2) and FTP/FTPS (basic-ftp) behind one interface for the file tab.
 // Both libraries are plain JavaScript, so this works the same on macOS and Windows.
 
-import { Socket, isIP } from 'node:net'
+import { isIP } from 'node:net'
 import type { TLSSocket } from 'node:tls'
 import { Client as SshClient, type SFTPWrapper, type FileEntryWithStats, type Stats } from 'ssh2'
 import { Client as FtpClient, FileType, type FileInfo } from 'basic-ftp'
 import type { RemoteEntry } from '@shared/files'
 import { joinPath, modeString, ownerFromLongname } from '@shared/files'
 import type { FtpEncryption } from '@shared/model'
-import { T } from '../i18n'
 import { hostKeyOptions } from '../ssh/manager'
-
-const CONNECT_TIMEOUT_MS = 15_000
+import { CONNECT_TIMEOUT_MS, dial, noAnswer, withRetry } from '../net'
 
 export interface Backend {
   /** Folder opened first (home or the configured start folder). */
@@ -48,6 +46,9 @@ export interface ConnectOptions {
   startDir?: string
   /** SFTP with the key check on: is the server's host key accepted? */
   verifyHost?: (key: Buffer) => Promise<boolean>
+  /** The VPN came up just now: connect once more if the server gives no answer. */
+  retry?: boolean
+  onRetry?: () => void
 }
 
 const S_IFMT = 0o170000
@@ -64,35 +65,30 @@ export async function connectSftp(o: ConnectOptions): Promise<Backend> {
   const client = new SshClient()
   let closedByUs = false
   let lost: ((m?: string) => void) | null = null
+  const sock = await dial(o.host, o.port, { retry: o.retry, onRetry: o.onRetry })
   await new Promise<void>((resolve, reject) => {
     let settled = false
     const fail = (e: Error) => {
       if (settled) return
       settled = true
+      sock.destroy()
       reject(e)
     }
     client.on('ready', () => {
       settled = true
-      sock.setTimeout(0)
       resolve()
     })
     client.on('error', fail)
     client.on('keyboard-interactive', (_n, _i, _l, _p, finish) => finish([o.password ?? '']))
-    const sock = new Socket()
-    sock.setTimeout(CONNECT_TIMEOUT_MS)
-    sock.once('timeout', () => sock.destroy(new Error(T().main.noResponse(CONNECT_TIMEOUT_MS / 1000))))
-    sock.on('error', fail)
-    sock.connect(o.port, o.host, () =>
-      client.connect({
-        sock,
-        username: o.username,
-        password: o.password,
-        tryKeyboard: true,
-        keepaliveInterval: 20000,
-        readyTimeout: 20000,
-        ...hostKeyOptions(o.verifyHost)
-      })
-    )
+    client.connect({
+      sock,
+      username: o.username,
+      password: o.password,
+      tryKeyboard: true,
+      keepaliveInterval: 20000,
+      readyTimeout: 20000,
+      ...hostKeyOptions(o.verifyHost)
+    })
   })
   client.on('close', () => {
     if (!closedByUs) lost?.()
@@ -203,6 +199,11 @@ export interface FtpOptions extends ConnectOptions {
   verifyTls?: (sock: TLSSocket) => Promise<void>
 }
 
+/** basic-ftp's own "no answer": "Timeout (control socket)", without an error code. */
+function ftpNoAnswer(e: unknown): boolean {
+  return noAnswer(e) || (e instanceof Error && e.message.startsWith('Timeout ('))
+}
+
 /** basic-ftp does one command at a time per client: run operations one after another. */
 class Serial {
   private tail: Promise<unknown> = Promise.resolve()
@@ -225,9 +226,15 @@ export async function connectFtp(o: FtpOptions): Promise<Backend> {
   // The steps of basic-ftp's access(), so that the certificate is checked before the password is
   // sent. Self-signed certificates are common on FTP servers: rejected only by the check (if on).
   const tlsOptions = { rejectUnauthorized: false, servername: isIP(o.host) ? undefined : o.host }
-  const access = async (c: FtpClient) => {
+  const connect = async (c: FtpClient) => {
     if (o.encryption === 'implicit') await c.connectImplicitTLS(o.host, o.port, tlsOptions)
     else await c.connect(o.host, o.port)
+  }
+  // first = the connection the tab opens with: tried once more after a fresh VPN (the
+  // greeting comes before anything is sent; idle reconnects later are not retried).
+  const access = async (c: FtpClient, first = false) => {
+    if (first) await withRetry(() => connect(c), o, ftpNoAnswer)
+    else await connect(c)
     if (o.encryption === 'explicit') await c.useTLS(tlsOptions)
     if (o.encryption !== 'none' && o.verifyTls) {
       const sock = c.ftp.socket as TLSSocket
@@ -244,7 +251,7 @@ export async function connectFtp(o: FtpOptions): Promise<Backend> {
   // One client for browsing, one for transfers (a long upload doesn't block the listing).
   const browse = new FtpClient(CONNECT_TIMEOUT_MS)
   try {
-    await access(browse)
+    await access(browse, true)
   } catch (e) {
     browse.close() // e.g. the certificate was declined: don't leave the connection open
     throw e

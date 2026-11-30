@@ -15,7 +15,7 @@
 //     6 CURSET : u32 id
 //     7 CURHIDE: (empty)
 //     8 CURDEF : (empty)
-//     9 LOG    : utf8 text ("connected", "error: ...", "closed", ...)
+//     9 LOG    : utf8 text ("connected", "retrying", "error: ...", "closed", ...)
 //    10 FILES  : files copied on the server, lines "isDir\tsize\trelative/path"
 //    11 FPROGRESS: u8 direction (0 down, 1 up), u32 index, u32 count, u64 done, u64 total
 //    12 FDONE  : utf8 folder the files were downloaded to
@@ -45,7 +45,8 @@
 // Environment:
 //   ORK_RDP_PW   — password (kept out of argv so it does not show up in ps)
 //   ORK_RDP_OPTS — "gfx=auto|noh264|classic;font=1;comp=1;themes=1;wallpaper=1;menuanim=1;fulldrag=1
-//                   [;dsf=200;devsf=180][;bpp=32;clip=1;snd=local|remote|off;nla=1][;console=1][;cert=1]"
+//                   [;dsf=200;devsf=180][;bpp=32;clip=1;snd=local|remote|off;nla=1][;console=1][;cert=1]
+//                   [;retry=1]"
 
 #include <dlfcn.h>
 #include <errno.h>
@@ -101,9 +102,10 @@ typedef struct {
   int nla;                                                // Network Level Authentication
   int console;                                            // console (admin) session, like mstsc /admin
   int cert;                                               // the app checks the server certificate
+  int retry;                                              // the VPN just came up: retry once if no answer
 } Options;
 
-static Options g_opt = {"auto", 1, 1, 1, 1, 1, 1, 100, 100, 32, 1, "local", 1, 0, 0};
+static Options g_opt = {"auto", 1, 1, 1, 1, 1, 1, 100, 100, 32, 1, "local", 1, 0, 0, 0};
 
 static void parse_options(const char* s) {
   if (!s) return;
@@ -133,6 +135,7 @@ static void parse_options(const char* s) {
     else if (!strcmp(k, "nla")) g_opt.nla = on;
     else if (!strcmp(k, "console")) g_opt.console = on;
     else if (!strcmp(k, "cert")) g_opt.cert = on;
+    else if (!strcmp(k, "retry")) g_opt.retry = on;
   }
 }
 
@@ -214,6 +217,10 @@ static void send_tile(rdpGdi* gdi, int x, int y, int w, int h) {
 
 static int g_gfx_active = 0;
 static int g_retried_autodetect = 0;
+// The first connection attempt when a second may follow (retry=1): a server silent for 8 s is not
+// coming, so the second attempt starts sooner (the TCP handshake takes well under a second).
+#define FIRST_TRY_TIMEOUT_MS 8000
+static int g_first_try = 1;
 
 static void send_info(rdpContext* context) {
   rdpSettings* s = context->settings;
@@ -1067,6 +1074,7 @@ static rdpContext* make_context(UINT32 connectionType) {
   // LAN: otherwise Windows ignores the performance flags. Bandwidth auto-detect stays on
   // (Windows Server 2012 breaks without it).
   freerdp_settings_set_uint32(s, FreeRDP_ConnectionType, connectionType);
+  if (g_opt.retry && g_first_try) freerdp_settings_set_uint32(s, FreeRDP_TcpConnectTimeout, FIRST_TRY_TIMEOUT_MS);
   // High DPI: tell the server the Windows scale for the full-resolution desktop.
   if (g_opt.dsf > 100) {
     freerdp_settings_set_uint32(s, FreeRDP_DesktopScaleFactor, (UINT32)g_opt.dsf);
@@ -1113,6 +1121,12 @@ static int retryable(UINT32 code) {
   return 1;
 }
 
+// The server never answered: no TCP connection, or its name did not resolve. FreeRDP sets these
+// only while connecting the socket, so nothing (no password) has reached the server.
+static int no_answer(UINT32 code) {
+  return code == FREERDP_ERROR_CONNECT_FAILED || code == FREERDP_ERROR_DNS_NAME_NOT_FOUND;
+}
+
 int main(int argc, char** argv) {
   g_proto_fd = dup(STDOUT_FILENO);
   if (g_proto_fd < 0) g_proto_fd = STDOUT_FILENO;
@@ -1144,20 +1158,28 @@ int main(int argc, char** argv) {
   g_context = context;
   if (!freerdp_connect(context->instance)) {
     UINT32 code = freerdp_get_last_error(context);
+    g_first_try = 0;
     // The user accepted the certificate after a while and the server had given up waiting: once
     // more with the same settings (the certificate is accepted now, no second question).
     int cert_retry = g_cert_asked && g_accepted_cert && code != FREERDP_ERROR_AUTHENTICATION_FAILED;
-    if (!cert_retry && !retryable(code)) {
+    // The VPN came up just now and the server did not answer (its route may not have been
+    // ready): once more with the same settings. The app shows "trying again".
+    int net_retry = !cert_retry && g_opt.retry && no_answer(code);
+    if (!cert_retry && !net_retry && !retryable(code)) {
       send_error(context);
       freerdp_client_context_free(context);
       return 1;
     }
     if (cert_retry) fprintf(stderr, "orkestro: connect failed (0x%08x) after the certificate question, retrying\n", code);
-    else fprintf(stderr, "orkestro: connect failed (0x%08x), retrying with connection type auto-detect\n", code);
+    else if (net_retry) {
+      fprintf(stderr, "orkestro: no answer from the server (0x%08x) right after the VPN came up, retrying\n", code);
+      send_log("retrying");
+    } else
+      fprintf(stderr, "orkestro: connect failed (0x%08x), retrying with connection type auto-detect\n", code);
     g_context = NULL;
     freerdp_client_context_free(context);
-    g_retried_autodetect = !cert_retry;
-    context = make_context(cert_retry ? CONNECTION_TYPE_LAN : CONNECTION_TYPE_AUTODETECT);
+    g_retried_autodetect = !cert_retry && !net_retry;
+    context = make_context(cert_retry || net_retry ? CONNECTION_TYPE_LAN : CONNECTION_TYPE_AUTODETECT);
     if (!context) {
       send_log("error: could not create the FreeRDP context");
       return 1;
