@@ -36,9 +36,10 @@ jobs:
   build:
     needs: check
     if: needs.check.outputs.build == 'true'
-    # Pinned: Homebrew's libraries require the macOS they were built on, so a newer runner
-    # would raise the macOS the app needs. Move on deliberately.
-    runs-on: macos-26
+    # Pinned: Homebrew's libraries require the macOS they were built on, so the runner sets the
+    # oldest macOS the app runs on (here macOS 15; macos-26 had no free machines for hours in
+    # November 2026). Move on deliberately.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 

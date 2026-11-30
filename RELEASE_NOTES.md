@@ -33,7 +33,8 @@ Other
 - A right click on a tab opens its menu without switching to it.
 - The app is about 30 MB smaller: library copies already built into the app are no longer
   packed twice, and Chromium keeps only English and Russian.
-- Builds run on macOS 26 on purpose, not on whatever macOS GitHub calls “latest”.
+- RDP works on macOS 15 again: the app is built on macOS 15 on purpose (1.18 was built on
+  macOS 26, and its RDP part needed macOS 26).
 
 ## Orkestro 1.18 — images in the RDP clipboard, Electron 45
 

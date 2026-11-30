@@ -105,7 +105,8 @@ Kept up to date for the owner and for future sessions.
   V, Q, comma, = − 0. Enter = main button in Modal (onEnter, capture phase). Tab right-click doesn't
   activate. Size: lucide-react/@xterm to devDependencies (app.asar 30 → 4 MB), framework locales
   other than en/ru removed in afterPack, electronLanguages en/en-US/ru. Release runner pinned to
-  macos-26.
+  macos-15 (macos-26 jobs were not acquired for hours on 30.11.2026; the owner chose 15): sequoia
+  bottles, so RDP needs macOS 15+ (1.18, built on macos-26, needed 26).
   VPN (`main/vpn.ts`): `ensure(name, session, host)` returns `{error, fresh}`. Before starting a VPN
   the route interface to the host is read (`route -n get`); after "connected" Orkestro polls until
   it changes (or appears), at most 5 s. `fresh` sessions retry once when the server never answered
@@ -141,9 +142,9 @@ Kept up to date for the owner and for future sessions.
   questions: keep a one-time password in memory for the tab, reconnect after a long sleep or not,
   setting on by default (global + per connection).
 - **Own FreeRDP + minimal FFmpeg build** — together with the Windows version. Homebrew's libraries
-  are built for macOS 26 (the helper may not start on 13–15; the runner is pinned to macos-26 so this
-  doesn't move by itself) and bring ~20 MB of FFmpeg encoders and X11 that RDP doesn't use (helper
-  44 MB → ~15 MB). The owner doesn't need macOS 13–15 now.
+  are built for the runner's macOS (15 now, so the helper may not start on 13–14; the runner is
+  pinned so this doesn't move by itself) and bring ~20 MB of FFmpeg encoders and X11 that RDP
+  doesn't use (helper 44 MB → ~15 MB). The owner doesn't need macOS 13–14.
 - **File tab, later**: drag files out to Finder; Open SFTP from an SSH tab in the terminal's current
   folder (opens in home now); FTP checked only through the library — not yet against a real server.
 - **Quick connect from the Home search (later)**: an address with no matches offers RDP (Enter) and
