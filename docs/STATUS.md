@@ -125,6 +125,10 @@ Kept up to date for the owner and for future sessions.
   Menu: Settings first in the app menu, About only in Help; the Help menu has no role 'help'
   and a zero-width space in its title, so macOS adds no search field (to be checked on a Mac).
   File connections are named FTP/SFTP in both languages (owner's choice).
+  Notifications: one stack in App (fixed, bottom 60 px, right 12 px; clear of a 40–48 px Windows
+  taskbar): toast on top, the active RDP tab's FileTransfer card below. File sets up to
+  QUIET_TRANSFER_LIMIT (1 MB) get no card either way (download: a 'clear' instead of progress
+  and done; upload: by the set's total), errors always show.
 
 ## Waiting for the owner
 

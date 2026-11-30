@@ -14,6 +14,7 @@
 // clipboard, ready to paste in Finder.
 // Files, Mac → server: paths copied in Finder are sent to the helper, which offers them to
 // the server; the server pulls the contents while pasting.
+// Sets up to QUIET_TRANSFER_LIMIT go either way without a card in the tab; errors still show.
 //
 // Images, server → Mac: the helper sends the server's PNG or DIB (turned into PNG here).
 // Images, Mac → server: the helper offers PNG and DIB; when the server pastes, it asks for the
@@ -25,7 +26,14 @@
 
 import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { AUTO_DOWNLOAD_LIMIT, describeSet, parseFileList, summarize, type FileSetSummary } from '@shared/clipfiles'
+import {
+  AUTO_DOWNLOAD_LIMIT,
+  QUIET_TRANSFER_LIMIT,
+  describeSet,
+  parseFileList,
+  summarize,
+  type FileSetSummary
+} from '@shared/clipfiles'
 import type { RdpFileEvent } from '@shared/ipc'
 import type { RdpFileProgress, RdpManager } from './manager'
 import type { MacClip, MacClipboard } from './macclip'
@@ -56,6 +64,8 @@ interface Offer {
   summary: FileSetSummary
   label: string
   dir?: string
+  /** Small: downloaded without a card (only an error shows). */
+  quiet: boolean
 }
 
 export class ClipboardSync {
@@ -291,7 +301,7 @@ export class ClipboardSync {
     const list = parseFileList(listText)
     if (!list.length) return
     const summary = summarize(list)
-    const offer: Offer = { summary, label: describeSet(summary, T()) }
+    const offer: Offer = { summary, label: describeSet(summary, T()), quiet: summary.bytes <= QUIET_TRANSFER_LIMIT }
     this.offers.set(sessionId, offer)
     if (summary.bytes <= AUTO_DOWNLOAD_LIMIT) this.download(sessionId)
     else this.emit({ sessionId, kind: 'offer', label: offer.label, files: summary.files, bytes: summary.bytes })
@@ -310,7 +320,9 @@ export class ClipboardSync {
       return
     }
     offer.dir = dir
-    this.emit({ sessionId, kind: 'progress', direction: 'download', label: offer.label, done: 0, total: offer.summary.bytes })
+    // A small set comes without a card; an older card (another copy) would no longer be true.
+    if (offer.quiet) this.emit({ sessionId, kind: 'clear' })
+    else this.emit({ sessionId, kind: 'progress', direction: 'download', label: offer.label, done: 0, total: offer.summary.bytes })
     this.rdp.filesDownload(sessionId, dir)
   }
 
@@ -327,9 +339,10 @@ export class ClipboardSync {
     this.lastProgress.set(sessionId, now)
     if (p.direction === 'download') {
       const offer = this.offers.get(sessionId)
-      if (!offer?.dir) return
+      if (!offer?.dir || offer.quiet) return
       this.emit({ sessionId, kind: 'progress', direction: 'download', label: offer.label, done: p.done, total: p.total })
     } else {
+      if (p.total <= QUIET_TRANSFER_LIMIT) return // small files pasted on the server: no card
       const counts = { sessionId, direction: 'upload' as const, label: this.localLabel, done: p.done, total: p.total }
       this.emit(finished ? { ...counts, kind: 'done' } : { ...counts, kind: 'progress' })
     }
@@ -362,6 +375,7 @@ export class ClipboardSync {
     const others = this.others(sessionId)
     if (others.length) this.sendFiles(others, paths)
     const total = offer?.summary.bytes ?? 0
+    if (offer?.quiet) return
     this.emit({ sessionId, kind: 'done', direction: 'download', label: offer?.label ?? names[0]!, done: total, total })
   }
 

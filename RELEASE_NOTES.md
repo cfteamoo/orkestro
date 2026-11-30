@@ -28,6 +28,13 @@ Fixes
 - **⌘C, ⌘V and the other menu shortcuts could stop working** in the whole app until a restart,
   after an RDP tab was closed while it had the keyboard. They now always come back.
 
+Notifications
+- All of them in the bottom-right corner, above the Windows taskbar of an RDP session (they used
+  to cover its clock); short messages such as “Password copied” look like the file card and sit
+  above it.
+- Files up to 1 MB copied on a server, or pasted onto one, go without a card; larger ones show
+  their progress as before, and an error always shows.
+
 Other
 - Enter saves connection and folder properties and closes Settings.
 - A right click on a tab opens its menu without switching to it.

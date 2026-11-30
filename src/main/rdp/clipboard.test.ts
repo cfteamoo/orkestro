@@ -278,6 +278,37 @@ describe('ClipboardSync', () => {
     expect(rdp.take()).toEqual([])
   })
 
+  it('shows no card for files up to 1 MB either way, but does for larger ones and for errors', async () => {
+    setup()
+    const dir = join(temp, 'small')
+    mkdirSync(dir)
+    writeFileSync(join(dir, 'a.txt'), 'a')
+    sync.remoteFiles('A', '0\t1\ta.txt\n')
+    sync.progress('A', { direction: 'download', index: 0, count: 1, done: 1, total: 1 })
+    await sync.downloaded('A', dir)
+    expect(mac.clip).toEqual({ kind: 'files', paths: [join(dir, 'a.txt')] })
+    expect(events.map((e) => e.kind)).toEqual(['clear']) // an older card would no longer be true
+
+    events = []
+    const big = join(temp, 'big')
+    mkdirSync(big)
+    writeFileSync(join(big, 'b.bin'), 'b')
+    sync.remoteFiles('A', `0\t${2 * 1024 * 1024}\tb.bin\n`) // 2 MB: still downloaded at once
+    await sync.downloaded('A', big)
+    expect(events.map((e) => e.kind)).toEqual(['progress', 'done'])
+
+    events = []
+    sync.remoteFiles('A', '0\t1\tc.txt\n')
+    await sync.downloaded('A', join(temp, 'missing')) // nothing arrived
+    expect(events.map((e) => e.kind)).toEqual(['clear', 'error'])
+
+    events = []
+    sync.progress('A', { direction: 'upload', index: 0, count: 1, done: 500, total: 500 })
+    expect(events).toEqual([])
+    sync.progress('B', { direction: 'upload', index: 0, count: 1, done: 3 * 1024 * 1024, total: 3 * 1024 * 1024 })
+    expect(events.map((e) => [e.sessionId, e.kind])).toEqual([['B', 'done']])
+  })
+
   it('polls when the watcher fails or misses a write', async () => {
     vi.useFakeTimers()
     setup()

@@ -11,6 +11,7 @@ import { ConnectionInfoDialog } from './components/ConnectionInfo'
 import { sendCtrlAltDel } from './components/RdpView'
 import { RdmImportDialog, RdmExportDialog } from './components/RdmDialogs'
 import { FolderDialog } from './components/FolderDialog'
+import { FileTransfer } from './components/FileTransfer'
 import { FIND_EVENT } from './components/Terminal'
 import { DEFAULT_SETTINGS } from '@shared/model'
 import type { ConnectionNode, FolderNode } from '@shared/model'
@@ -153,7 +154,7 @@ export function App() {
       {aboutOpen && <AboutDialog />}
       <NoticeDialog />
       <ConnectPrompt />
-      <Toast />
+      <Notifications />
       <ConnectionInfoDialog />
       {importFlow && <RdmImportDialog key={`${importFlow.picked.token}-${!!importFlow.picked.needPassword}`} />}
       {exportFlow && <RdmExportDialog />}
@@ -322,15 +323,32 @@ function AboutDialog() {
   )
 }
 
-function Toast() {
+/**
+ * Notifications in the bottom-right corner, 60 px up: clear of a remote Windows taskbar (40 px
+ * on Windows 10, 48 on 11). Short messages on top, the active RDP tab's file card below.
+ */
+function Notifications() {
   const toast = useStore((s) => s.toast)
-  if (!toast) return null
+  const rdpTab = useStore((s) => {
+    const t = s.tabs.find((x) => x.id === s.activeTab)
+    return t?.kind === 'rdp' ? t.id : null
+  })
   return (
-    <div
-      className="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-[8px] px-4 py-2 text-[12px] shadow-lg"
-      style={{ background: 'color-mix(in srgb, var(--card) 94%, transparent)', border: '0.5px solid var(--card-border)', color: 'var(--text)' }}
-    >
-      {toast}
+    <div className="pointer-events-none fixed bottom-[60px] right-3 z-50 flex w-[320px] flex-col gap-2">
+      {toast && (
+        <div
+          className="rounded-[10px] px-3.5 py-[11px] text-[12px] shadow-lg"
+          style={{
+            background: 'color-mix(in srgb, var(--card) 96%, transparent)',
+            border: '0.5px solid var(--card-border)',
+            color: 'var(--text)',
+            backdropFilter: 'blur(12px)'
+          }}
+        >
+          {toast}
+        </div>
+      )}
+      {rdpTab && <FileTransfer sessionId={rdpTab} />}
     </div>
   )
 }

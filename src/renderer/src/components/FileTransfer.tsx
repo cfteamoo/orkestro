@@ -8,7 +8,7 @@ import { CloseIcon } from '../icons'
 const DONE_HIDE_MS = 6000
 const ERROR_HIDE_MS = 10000
 
-/** Clipboard file transfer card in the corner of an RDP view. */
+/** Clipboard file transfer card of an RDP session (shown in the notification corner, see App). */
 export function FileTransfer({ sessionId }: { sessionId: string }) {
   const t = useStore((s) => s.fileTransfers[sessionId])
   const L = useT()
@@ -92,7 +92,7 @@ export function FileTransfer({ sessionId }: { sessionId: string }) {
 
   return (
     <div
-      className="absolute bottom-3 right-3 z-20 w-[320px] rounded-[10px] px-3.5 py-3 text-[12px] shadow-lg"
+      className="pointer-events-auto rounded-[10px] px-3.5 py-3 text-[12px] shadow-lg"
       style={{
         background: 'color-mix(in srgb, var(--card) 96%, transparent)',
         border: '0.5px solid var(--card-border)',
