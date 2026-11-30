@@ -122,6 +122,9 @@ Kept up to date for the owner and for future sessions.
   App) — a focused RDP tab closed with its × left setIgnoreMenuShortcuts(true) on in 1.18.
   The VPN list is cached in the store (read at start, refreshed when a dialog opens); the saved
   VPN shows while the first read is pending.
+  Menu: Settings first in the app menu, About only in Help; the Help menu has no role 'help'
+  and a zero-width space in its title, so macOS adds no search field (to be checked on a Mac).
+  File connections are named FTP/SFTP in both languages (owner's choice).
 
 ## Waiting for the owner
 

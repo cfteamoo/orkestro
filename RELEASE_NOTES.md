@@ -31,6 +31,10 @@ Fixes
 Other
 - Enter saves connection and folder properties and closes Settings.
 - A right click on a tab opens its menu without switching to it.
+- The Orkestro menu starts with Settings (About is in the Help menu); the Help menu has no
+  search field.
+- File connections are called FTP/SFTP everywhere (in Russian «FTP/SFTP-подключение», like the
+  RDP and SSH ones); the settings section is FTP/SFTP.
 - The app is about 30 MB smaller: library copies already built into the app are no longer
   packed twice, and Chromium keeps only English and Russian.
 - RDP works on macOS 15 again: the app is built on macOS 15 on purpose (1.18 was built on

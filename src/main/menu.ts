@@ -14,11 +14,10 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
   const template: MenuItemConstructorOptions[] = [
     {
       label: 'Orkestro',
+      // About is in the Help menu.
       submenu: [
-        { label: M.about, click: () => send('about') },
-        { label: M.checkUpdates, click: () => send('check-updates') },
-        { type: 'separator' },
         { label: M.settings, accelerator: 'Cmd+,', click: () => send('settings') },
+        { label: M.checkUpdates, click: () => send('check-updates') },
         { type: 'separator' },
         { role: 'services', label: M.services },
         { type: 'separator' },
@@ -102,8 +101,9 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
       ]
     },
     {
-      role: 'help',
-      label: M.help,
+      // No search field: macOS adds one to the menu marked as Help (role 'help') or titled
+      // "Help"; the invisible zero-width space keeps the title from matching.
+      label: `${M.help}\u200B`,
       submenu: [
         { label: M.about, click: () => send('about') },
         { label: M.github, click: () => void shell.openExternal(REPO_URL) },

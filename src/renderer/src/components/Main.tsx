@@ -294,7 +294,7 @@ function HomeView() {
                     L.home.total(total),
                     `RDP ${rdp}`,
                     `SSH ${ssh}`,
-                    ...(ftp ? [`SFTP/FTP ${ftp}`] : []),
+                    ...(ftp ? [`${L.settings.typeNames.ftp} ${ftp}`] : []),
                     L.home.folders(count('folder'))
                   ].join('  ·  ')}
             </div>

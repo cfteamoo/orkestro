@@ -121,7 +121,7 @@ export interface SshNode extends BaseNode {
 export type SshCmdKey = 'app' | 'ctrl'
 
 /**
- * Protocol of a file connection (kind 'ftp', shown as "SFTP/FTP"): SFTP (servers with file access
+ * Protocol of a file connection (kind 'ftp', shown as "FTP/SFTP"): SFTP (servers with file access
  * over SSH only), FTPS with explicit TLS (port 21), implicit TLS (port 990), or plain FTP.
  * Stored in `encryption` for compatibility with 1.15.
  */
@@ -275,7 +275,7 @@ export interface Settings {
   filesShowHidden: boolean
   /** Transfers running at the same time, 1–4. */
   filesParallel: number
-  /** Protocol of new SFTP/FTP connections. */
+  /** Protocol of new FTP/SFTP connections. */
   ftpDefaultProtocol: FtpEncryption
   /** Default terminal colors. */
   terminalTheme: TermTheme
