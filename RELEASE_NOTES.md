@@ -37,8 +37,8 @@ Other
   RDP and SSH ones); the settings section is FTP/SFTP.
 - The app is about 30 MB smaller: library copies already built into the app are no longer
   packed twice, and Chromium keeps only English and Russian.
-- RDP works on macOS 15 again: the app is built on macOS 15 on purpose (1.18 was built on
-  macOS 26, and its RDP part needed macOS 26).
+- RDP also works on macOS 15: the app is now built on macOS 15 on purpose (earlier versions
+  were built on macOS 26, and their RDP part needed macOS 26).
 
 ## Orkestro 1.18 — images in the RDP clipboard, Electron 45
 
