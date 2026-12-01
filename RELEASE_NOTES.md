@@ -11,6 +11,9 @@
   starts. A VPN that no folder or connection uses (a personal one) is left alone.
 - If a VPN connected by hand is also needed by a browser, it now goes down with the last
   session: turn off “Disconnect after the last session” to keep it.
+- **Moving a tab to the end works now**: release it anywhere on the free space after the tabs
+  (the change in 1.20 didn't work on macOS). The dragged tab follows the pointer, a marker shows
+  where it will land, Esc cancels. The free space still moves the window as before.
 
 ## Orkestro 1.20 — small things
 

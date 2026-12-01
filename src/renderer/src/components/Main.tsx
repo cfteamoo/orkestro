@@ -12,6 +12,7 @@ import type { Tab } from '../store'
 import type { TreeNode } from '@shared/model'
 import type { BackupStatus } from '@shared/ipc'
 import { useT } from '../i18n'
+import { dropTarget, dropBefore, type DropAt } from '../tabDrop'
 
 /** Room for the window's traffic lights when the sidebar (which normally leaves it) is hidden. */
 const LIGHTS_W = 78
@@ -37,17 +38,52 @@ export function Main() {
   const { setActiveTab, closeTab } = useStore.getState()
   const L = useT()
   const [tabMenu, setTabMenu] = useState<{ x: number; y: number; tab: Tab } | null>(null)
-  // Tab drag: which tab is dragged, and where it would land (before/after this tab; id null =
-  // at the end, dropped on the free space after the tabs).
-  const dragTab = useRef<string | null>(null)
-  const [dragging, setDragging] = useState(false)
-  const [dropAt, setDropAt] = useState<{ id: string | null; side: 'before' | 'after' } | null>(null)
-  const finishDrag = () => {
-    dragTab.current = null
-    setDragging(false)
+
+  // Tab drag with the pointer, not HTML5 drag and drop: the tab bar is the window's drag area,
+  // and macOS delivers no drops there. A press on a tab becomes a drag after a few pixels; the
+  // pointer is captured, so the drag goes on over the free space, the content below and outside
+  // the window. The tab follows the pointer, a marker shows where it lands (before/after a tab;
+  // id null = past the last tab, at the end), Esc cancels.
+  const bar = useRef<HTMLDivElement>(null)
+  const press = useRef<{ id: string; el: HTMLElement; pointerId: number; x: number; y: number; dragging: boolean } | null>(null)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dropAt, setDropAt] = useState<DropAt | null>(null)
+  const endDrag = () => {
+    if (press.current) press.current.el.style.transform = ''
+    press.current = null
+    setDragId(null)
     setDropAt(null)
   }
-  const lastTabId = tabs[tabs.length - 1]?.id
+  /** Where the dragged tab lands for the pointer at x (see tabDrop.ts). */
+  const dropAtPointer = (x: number, dragged: string): DropAt => {
+    const boxes = Array.from(bar.current?.querySelectorAll<HTMLElement>('[data-tab]') ?? []).map((el) => {
+      const r = el.getBoundingClientRect()
+      return { id: el.dataset.tab!, left: r.left, right: r.right, home: el.dataset.home !== undefined }
+    })
+    return dropTarget(boxes, x, dragged)
+  }
+  const dropTab = (id: string, at: DropAt) => {
+    const before = dropBefore(tabs.map((x) => x.id), id, at)
+    if (before !== undefined) useStore.getState().moveTab(id, before)
+  }
+  useEffect(() => {
+    if (!dragId) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      endDrag()
+    }
+    const onBlur = () => endDrag()
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [dragId])
+  // The marker for "at the end" goes after the last tab other than the dragged one.
+  const endTabId = [...tabs].reverse().find((x) => x.id !== dragId)?.id
 
   // Copy username / password first, then Reconnect and Connection Info, then Close.
   const tabMenuItems = (t: Tab): MenuEntry[] => {
@@ -73,6 +109,7 @@ export function Main() {
   return (
     <main className="flex h-full min-w-0 flex-1 flex-col" style={{ background: 'var(--content)' }}>
       <div
+        ref={bar}
         className="drag flex h-[38px] shrink-0 items-center gap-1 px-2"
         style={{
           borderBottom: '1px solid var(--separator)',
@@ -85,31 +122,38 @@ export function Main() {
           return (
             <div
               key={t.id}
+              data-tab={t.id}
+              data-home={t.kind === 'home' ? '' : undefined}
               title={err ?? (t.kind === 'home' ? L.tabs.home : t.title)}
-              draggable={t.kind !== 'home'}
-              onDragStart={(e) => {
-                dragTab.current = t.id
-                setDragging(true)
-                e.dataTransfer.effectAllowed = 'move'
-                e.dataTransfer.setData('text/plain', t.title)
+              onPointerDown={(e) => {
+                if (e.button !== 0 || e.ctrlKey || t.kind === 'home') return
+                if ((e.target as HTMLElement).closest('button')) return // the × closes the tab
+                press.current = { id: t.id, el: e.currentTarget, pointerId: e.pointerId, x: e.clientX, y: e.clientY, dragging: false }
+                e.currentTarget.setPointerCapture(e.pointerId)
               }}
-              onDragEnd={finishDrag}
-              onDragOver={(e) => {
-                if (!dragTab.current) return
-                e.preventDefault()
-                const r = e.currentTarget.getBoundingClientRect()
-                const side = t.kind === 'home' || e.clientX > r.left + r.width / 2 ? 'after' : 'before'
-                setDropAt({ id: t.id, side })
-              }}
-              onDrop={(e) => {
-                e.preventDefault()
-                const id = dragTab.current
-                if (id && dropAt) {
-                  const i = tabs.findIndex((x) => x.id === dropAt.id)
-                  const before = dropAt.side === 'before' ? dropAt.id : (tabs[i + 1]?.id ?? null)
-                  if (before !== id) useStore.getState().moveTab(id, before)
+              onPointerMove={(e) => {
+                const p = press.current
+                if (!p || p.id !== t.id || p.pointerId !== e.pointerId) return
+                const dx = e.clientX - p.x
+                if (!p.dragging) {
+                  if (Math.hypot(dx, e.clientY - p.y) < 4) return
+                  p.dragging = true
+                  setDragId(p.id)
                 }
-                finishDrag()
+                p.el.style.transform = `translateX(${dx}px)`
+                const at = dropAtPointer(e.clientX, p.id)
+                setDropAt((cur) => (cur && cur.id === at.id && cur.side === at.side ? cur : at))
+              }}
+              onPointerUp={(e) => {
+                const p = press.current
+                if (!p || p.id !== t.id || p.pointerId !== e.pointerId) return
+                const at = p.dragging ? dropAtPointer(e.clientX, p.id) : null
+                endDrag()
+                if (at) dropTab(p.id, at)
+              }}
+              onPointerCancel={endDrag}
+              onLostPointerCapture={(e) => {
+                if (press.current?.pointerId === e.pointerId) endDrag()
               }}
               // Left click only: a right click (or ⌃-click) opens the tab's menu without switching.
               onMouseDown={(e) => {
@@ -120,8 +164,8 @@ export function Main() {
                 if (t.kind !== 'home') setTabMenu({ x: e.clientX, y: e.clientY, tab: t })
               }}
               // Every tab is a chip (see .tab-chip in styles.css); the active one is accent-tinted.
-              className={`tab-chip no-drag group relative flex h-[26px] max-w-[200px] items-center gap-[6px] rounded-[6px] px-[9px] text-[12px]${act ? ' active' : ''}`}
-              style={{ opacity: t.status === 'closed' ? 0.5 : 1 }}
+              className={`tab-chip no-drag group relative flex h-[26px] max-w-[200px] items-center gap-[6px] rounded-[6px] px-[9px] text-[12px]${act ? ' active' : ''}${dragId === t.id ? ' z-10' : ''}`}
+              style={{ opacity: t.status === 'closed' ? 0.5 : dragId === t.id ? 0.8 : 1 }}
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
                 <span className={t.kind === 'home' ? '' : 'group-hover:invisible'}>
@@ -148,7 +192,7 @@ export function Main() {
                 )}
               </span>
               <span className="truncate">{t.kind === 'home' ? L.tabs.home : t.title}</span>
-              {dropAt && (dropAt.id === t.id || (dropAt.id === null && t.id === lastTabId)) && (
+              {dropAt && (dropAt.id === t.id || (dropAt.id === null && t.id === endTabId)) && (
                 <span
                   className="pointer-events-none absolute top-[3px] bottom-[3px] w-[2px] rounded"
                   style={{ background: 'var(--accent)', [dropAt.id !== null && dropAt.side === 'before' ? 'left' : 'right']: -3 }}
@@ -157,21 +201,8 @@ export function Main() {
             </div>
           )
         })}
-        {/* The free space after the tabs: drags the window, and takes a dragged tab to the end
-            (it stops being a window-drag area only while a tab is dragged). */}
-        <div
-          className={`flex-1 self-stretch${dragging ? ' no-drag' : ''}`}
-          onDragOver={(e) => {
-            if (!dragTab.current) return
-            e.preventDefault()
-            setDropAt({ id: null, side: 'after' })
-          }}
-          onDrop={(e) => {
-            e.preventDefault()
-            if (dragTab.current) useStore.getState().moveTab(dragTab.current, null)
-            finishDrag()
-          }}
-        />
+        {/* The free space after the tabs drags the window; a tab released over it goes to the end. */}
+        <div className="flex-1" />
         {showVpns && activeVpns.map((name) => (
           <button
             key={name}

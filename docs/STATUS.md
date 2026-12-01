@@ -131,7 +131,8 @@ Kept up to date for the owner and for future sessions.
   and done; upload: by the set's total), errors always show.
   Released 1 Dec 2026 after ~14 h in GitHub's macOS queue (macOS arm64 runners short; ~40 tries).
 - **1.20 — small things.** The free tab-bar space after the tabs takes a dragged tab to the end
-  (no-drag only while a tab is dragged, so it still moves the window). `vpnShowInTabBar` setting
+  (no-drag only while a tab is dragged, so it still moves the window; didn't work on macOS,
+  replaced in 1.21). `vpnShowInTabBar` setting
   (default on) for the VPN indicator. "Password copied for 60 seconds". Workflows on
   actions/checkout@v6 and setup-node@v6 (Node 24).
 - **1.21 — a VPN connected by hand counts too** (owner's report: such a VPN wasn't shown, wasn't
@@ -147,6 +148,13 @@ Kept up to date for the owner and for future sessions.
   none when no session is left, as before) and any other company VPN that is up
   (`companyVpns(nodes)`: folder VPNs and connections with their own VPN), always with a question
   ("It will be disconnected" when no session uses it). VPNs chosen nowhere (personal) stay.
+  Tab drag no longer uses HTML5 drag and drop: macOS delivers no drops in `-webkit-app-region:
+  drag` areas, and switching the free space to no-drag during the drag (1.20) didn't help (owner
+  checked). Now pointer events on the tab (setPointerCapture, so moves and the release arrive
+  over the drag area and outside the window; a drag starts after 4 px): the tab follows via
+  translateX, `tabDrop.ts` (`dropTarget` from the tabs' boxes and the pointer x, past the last
+  tab = end; `dropBefore` for moveTab) decides the place, Esc / window blur cancel, the × and
+  Home don't start a drag.
 
 ## Waiting for the owner
 
