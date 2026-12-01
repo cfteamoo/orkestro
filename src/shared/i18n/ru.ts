@@ -148,7 +148,7 @@ export const ru: Strings = {
   toast: {
     noUsername: 'Логин не задан',
     usernameCopied: 'Логин скопирован',
-    passwordCopied: 'Пароль скопирован — очистится через 60 с',
+    passwordCopied: 'Пароль скопирован на 60 секунд',
     noPassword: 'Пароль не сохранён',
     passwordCopyFailed: 'Не удалось скопировать пароль',
     empty: (what) => `${what}: пусто`,
@@ -423,6 +423,7 @@ export const ru: Strings = {
     vpnHint: 'VPN задаётся у папки (Свойства папки). Здесь — что делать с VPN, который подняла программа.',
     vpnAfterLast: 'Отключать после последней сессии',
     vpnOnQuit: 'Отключать при выходе из Orkestro',
+    vpnShowInTabBar: 'Показывать на панели вкладок',
     terminalHint: 'Цвета терминала SSH. На отдельном подключении можно задать свой вариант в его свойствах.',
     termThemes: { app: 'Как тема программы', dark: 'Всегда тёмная', light: 'Всегда светлая' },
     terminal: 'Терминал',

@@ -129,6 +129,11 @@ Kept up to date for the owner and for future sessions.
   taskbar): toast on top, the active RDP tab's FileTransfer card below. File sets up to
   QUIET_TRANSFER_LIMIT (1 MB) get no card either way (download: a 'clear' instead of progress
   and done; upload: by the set's total), errors always show.
+  Released 1 Dec 2026 after ~14 h in GitHub's macOS queue (macOS arm64 runners short; ~40 tries).
+- **1.20 — small things.** The free tab-bar space after the tabs takes a dragged tab to the end
+  (no-drag only while a tab is dragged, so it still moves the window). `vpnShowInTabBar` setting
+  (default on) for the VPN indicator. "Password copied for 60 seconds". Workflows on
+  actions/checkout@v6 and setup-node@v6 (Node 24).
 
 ## Waiting for the owner
 

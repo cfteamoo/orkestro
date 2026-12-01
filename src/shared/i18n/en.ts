@@ -139,7 +139,7 @@ export const en = {
   toast: {
     noUsername: 'No username set',
     usernameCopied: 'Username copied',
-    passwordCopied: 'Password copied — cleared in 60 s',
+    passwordCopied: 'Password copied for 60 seconds',
     noPassword: 'No password saved',
     passwordCopyFailed: 'Could not copy the password',
     empty: (what: string) => `${what}: empty`,
@@ -412,6 +412,7 @@ export const en = {
     vpnHint: 'VPN is set on a folder (folder Properties). Here: what to do with a VPN that Orkestro brought up.',
     vpnAfterLast: 'Disconnect after the last session',
     vpnOnQuit: 'Disconnect when Orkestro quits',
+    vpnShowInTabBar: 'Show in the tab bar',
     terminalHint: 'SSH terminal colors. A connection can choose its own in its properties.',
     termThemes: { app: 'Same as the app', dark: 'Always dark', light: 'Always light' },
     terminal: 'Terminal',

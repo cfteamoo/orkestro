@@ -24,6 +24,7 @@ export function Main() {
   const allTabs = useStore((s) => s.tabs)
   const activeTab = useStore((s) => s.activeTab)
   const activeVpns = useStore((s) => s.activeVpns)
+  const showVpns = useStore((s) => s.settings.vpnShowInTabBar)
   const showHome = useStore((s) => s.settings.showHome)
   const sidebarVisible = useStore((s) => s.sidebarVisible)
   const fullScreen = useStore((s) => s.fullScreen)
@@ -36,13 +37,17 @@ export function Main() {
   const { setActiveTab, closeTab } = useStore.getState()
   const L = useT()
   const [tabMenu, setTabMenu] = useState<{ x: number; y: number; tab: Tab } | null>(null)
-  // Tab drag: which tab is dragged, and where it would land (before this tab / at the end).
+  // Tab drag: which tab is dragged, and where it would land (before/after this tab; id null =
+  // at the end, dropped on the free space after the tabs).
   const dragTab = useRef<string | null>(null)
+  const [dragging, setDragging] = useState(false)
   const [dropAt, setDropAt] = useState<{ id: string | null; side: 'before' | 'after' } | null>(null)
   const finishDrag = () => {
     dragTab.current = null
+    setDragging(false)
     setDropAt(null)
   }
+  const lastTabId = tabs[tabs.length - 1]?.id
 
   // Copy username / password first, then Reconnect and Connection Info, then Close.
   const tabMenuItems = (t: Tab): MenuEntry[] => {
@@ -84,6 +89,7 @@ export function Main() {
               draggable={t.kind !== 'home'}
               onDragStart={(e) => {
                 dragTab.current = t.id
+                setDragging(true)
                 e.dataTransfer.effectAllowed = 'move'
                 e.dataTransfer.setData('text/plain', t.title)
               }}
@@ -142,17 +148,31 @@ export function Main() {
                 )}
               </span>
               <span className="truncate">{t.kind === 'home' ? L.tabs.home : t.title}</span>
-              {dropAt?.id === t.id && (
+              {dropAt && (dropAt.id === t.id || (dropAt.id === null && t.id === lastTabId)) && (
                 <span
                   className="pointer-events-none absolute top-[3px] bottom-[3px] w-[2px] rounded"
-                  style={{ background: 'var(--accent)', [dropAt.side === 'before' ? 'left' : 'right']: -3 }}
+                  style={{ background: 'var(--accent)', [dropAt.id !== null && dropAt.side === 'before' ? 'left' : 'right']: -3 }}
                 />
               )}
             </div>
           )
         })}
-        <div className="flex-1" />
-        {activeVpns.map((name) => (
+        {/* The free space after the tabs: drags the window, and takes a dragged tab to the end
+            (it stops being a window-drag area only while a tab is dragged). */}
+        <div
+          className={`flex-1 self-stretch${dragging ? ' no-drag' : ''}`}
+          onDragOver={(e) => {
+            if (!dragTab.current) return
+            e.preventDefault()
+            setDropAt({ id: null, side: 'after' })
+          }}
+          onDrop={(e) => {
+            e.preventDefault()
+            if (dragTab.current) useStore.getState().moveTab(dragTab.current, null)
+            finishDrag()
+          }}
+        />
+        {showVpns && activeVpns.map((name) => (
           <button
             key={name}
             title={L.tabs.vpnTitle(name)}

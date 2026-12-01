@@ -318,6 +318,8 @@ export interface Settings {
   vpnDisconnectAfterLast: boolean
   /** Disconnect VPNs brought up by Orkestro when quitting. */
   vpnDisconnectOnQuit: boolean
+  /** Show VPNs brought up by Orkestro at the right of the tab bar (a click disconnects). */
+  vpnShowInTabBar: boolean
   /** Check for updates on launch. */
   checkUpdates: boolean
   /** Automatic backups of the connections file (Settings → Security → Backup). */
@@ -381,6 +383,7 @@ export const DEFAULT_SETTINGS: Settings = {
   scrollSpeed: 'normal',
   vpnDisconnectAfterLast: true,
   vpnDisconnectOnQuit: true,
+  vpnShowInTabBar: true,
   checkUpdates: true,
   backupEnabled: true,
   backupFrequency: 'daily',

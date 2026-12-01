@@ -1,3 +1,13 @@
+## Orkestro 1.20 — small things
+
+- A tab can be dropped on the free space after the tabs to move it to the end (before, only the
+  right half of the last tab took it).
+- Settings → VPN: “Show in the tab bar” hides the VPN indicator (the green dot and VPN name at the
+  right of the tab bar). On by default, as before.
+- Copying a password now says “Password copied for 60 seconds”; it is still cleared from the
+  clipboard after a minute if it is still there.
+- The GitHub build steps run on the current Node.js 24 actions.
+
 ## Orkestro 1.19 — server checks, steadier VPN connections, ⌘ as Ctrl in SSH
 
 Server checks (off by default; Settings, with an override in each connection)

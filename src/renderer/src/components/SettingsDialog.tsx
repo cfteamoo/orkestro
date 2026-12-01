@@ -395,6 +395,9 @@ function VpnSettings() {
       <Row label={L.settings.vpnOnQuit} end>
         <Toggle value={s.vpnDisconnectOnQuit} onChange={(vpnDisconnectOnQuit) => update({ vpnDisconnectOnQuit })} />
       </Row>
+      <Row label={L.settings.vpnShowInTabBar} end>
+        <Toggle value={s.vpnShowInTabBar} onChange={(vpnShowInTabBar) => update({ vpnShowInTabBar })} />
+      </Row>
     </Card>
   )
 }
