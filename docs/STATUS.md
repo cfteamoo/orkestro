@@ -173,6 +173,10 @@ Kept up to date for the owner and for future sessions.
   SSH "⌘ → Control" removed (owner: nano's ^O/^X are just Control; the mode also sent Ctrl+V with
   ⌘V): setting, per-connection override, terminal-keys.ts, the terminal key handler, ssh.cmdKeys
   IPC and main's ssh key owner / APP_KEYS. `migrate()` drops stale `sshCmdKey` and SSH `cmdKey`.
+  `.github/workflows/retry-release.yml` (Linux, free): when the newest Release run's build was
+  dropped with "not acquired" (no steps, that annotation), it reruns the failed jobs — on the
+  Release run's completion and every 15 min as a fallback. Replaces the reruns done by hand or
+  from a Claude session (which cost the owner's Claude usage).
 
 ## Waiting for the owner
 
