@@ -1,3 +1,17 @@
+## Orkestro 1.21 — a VPN connected by hand counts too
+
+- **The VPN indicator shows every connected VPN**, whoever connected it, and so does the VPN line
+  on Home. A VPN connected or disconnected by hand (in the menu bar or System Settings) appears
+  or goes within a few seconds. A click on the indicator disconnects any of them, after asking.
+- **A VPN connected by hand is looked after like one Orkestro brought up** as soon as a session
+  goes through it: it is disconnected after the last session and when Orkestro quits (Settings →
+  VPN, both on by default as before), and switching away from it asks first.
+- **Opening a server of another company asks before switching** also when the other company's
+  VPN was connected by hand and no tab uses it. The old VPN is fully down before the new one
+  starts. A VPN that no folder or connection uses (a personal one) is left alone.
+- If a VPN connected by hand is also needed by a browser, it now goes down with the last
+  session: turn off “Disconnect after the last session” to keep it.
+
 ## Orkestro 1.20 — small things
 
 - A tab can be dropped on the free space after the tabs to move it to the end (before, only the

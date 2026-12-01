@@ -164,7 +164,7 @@ export const ru: Strings = {
     openSftp: 'Открыть SFTP',
     close: 'Закрыть вкладку',
     connectionError: 'Ошибка подключения',
-    vpnTitle: (name) => `VPN «${name}» подключён Orkestro — нажмите, чтобы отключить`,
+    vpnTitle: (name) => `VPN «${name}» подключён — нажмите, чтобы отключить`,
     vpnConfirm: (name) => `Отключить VPN «${name}»?`
   },
 
@@ -420,7 +420,8 @@ export const ru: Strings = {
     scrollingHint: 'Движение трекпада складывается в целые «щелчки» колеса, без разгона. Обычное колесо — один шаг на щелчок.',
     speed: 'Скорость',
     speeds: { slow: 'Медленно', normal: 'Нормально', fast: 'Быстро' },
-    vpnHint: 'VPN задаётся у папки (Свойства папки). Здесь — что делать с VPN, который подняла программа.',
+    vpnHint:
+      'VPN задаётся у папки (Свойства папки). Здесь — что делать с VPN, через который работают сессии, даже если он подключён вручную.',
     vpnAfterLast: 'Отключать после последней сессии',
     vpnOnQuit: 'Отключать при выходе из Orkestro',
     vpnShowInTabBar: 'Показывать на панели вкладок',
@@ -644,6 +645,7 @@ export const ru: Strings = {
     switch: 'Переключить',
     switchQuestion: (name) => `Переключить VPN на «${name}»?`,
     switchDetail: (other, n) => `Сейчас подключён «${other}». Открытые через него сессии (${n}) потеряют связь.`,
+    switchDetailIdle: (other) => `Сейчас подключён «${other}». Он будет отключён.`,
     switchCanceled: 'Подключение отменено: VPN не переключён',
     canceled: 'Подключение отменено',
     failed: (name, m) => `VPN «${name}»: ${m}`,

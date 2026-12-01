@@ -314,11 +314,14 @@ export interface Settings {
   rdpInput: RdpInputMode
   /** Trackpad scrolling speed in RDP sessions. */
   scrollSpeed: ScrollSpeed
-  /** Disconnect a VPN brought up by Orkestro when its last session closes. */
+  /**
+   * Disconnect a VPN when its last session closes: one Orkestro brought up, or one connected by
+   * hand that a session went through.
+   */
   vpnDisconnectAfterLast: boolean
-  /** Disconnect VPNs brought up by Orkestro when quitting. */
+  /** Disconnect such VPNs when quitting. */
   vpnDisconnectOnQuit: boolean
-  /** Show VPNs brought up by Orkestro at the right of the tab bar (a click disconnects). */
+  /** Show the connected VPNs (whoever connected them) at the right of the tab bar; a click disconnects. */
   vpnShowInTabBar: boolean
   /** Check for updates on launch. */
   checkUpdates: boolean

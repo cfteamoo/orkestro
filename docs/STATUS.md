@@ -134,6 +134,19 @@ Kept up to date for the owner and for future sessions.
   (no-drag only while a tab is dragged, so it still moves the window). `vpnShowInTabBar` setting
   (default on) for the VPN indicator. "Password copied for 60 seconds". Workflows on
   actions/checkout@v6 and setup-node@v6 (Node 24).
+- **1.21 — a VPN connected by hand counts too** (owner's report: such a VPN wasn't shown, wasn't
+  disconnected after the last tab and wasn't switched with a question). `main/vpn.ts` has no
+  "borrowed" VPNs any more: a VPN that is up (or connecting by itself) when a session needs it is
+  taken over into `owned`, so it is stopped after the last session / on quit (same settings) and
+  switched with a question. The tab bar and Home show every connected VPN from `scutil --nc list`
+  (`refresh()`: every 3 s while the window is focused, every 15 s while only visible, on focus,
+  and forced by the renderer at start through `vpn:refresh`); a VPN Orkestro stops leaves the bar
+  at once (`hide()`), and a click disconnects any VPN. An owned VPN that went down with no session
+  is dropped, so connecting it by hand later doesn't make quitting stop it. Switching (`switchTo`)
+  asks all its questions first, then stops: Orkestro's VPNs (a question when sessions use them,
+  none when no session is left, as before) and any other company VPN that is up
+  (`companyVpns(nodes)`: folder VPNs and connections with their own VPN), always with a question
+  ("It will be disconnected" when no session uses it). VPNs chosen nowhere (personal) stay.
 
 ## Waiting for the owner
 

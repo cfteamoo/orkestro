@@ -111,3 +111,16 @@ export function resolveVpn(nodes: TreeNode[], nodeId: string): string | null {
   }
   return null
 }
+
+/**
+ * The companies' VPNs: every VPN chosen for a folder or a connection. Opening a server of one
+ * company takes another company's VPN down; a VPN chosen nowhere (a personal one) stays.
+ */
+export function companyVpns(nodes: TreeNode[]): Set<string> {
+  const names = new Set<string>()
+  for (const n of nodes) {
+    const vpn = n.kind === 'folder' ? n.vpn : n.vpnMode === 'custom' ? n.vpn : undefined
+    if (vpn) names.add(vpn)
+  }
+  return names
+}

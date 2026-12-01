@@ -48,6 +48,7 @@ export function App() {
     const offVpnStep = window.orkestro.vpn.onStep((e) => useStore.getState().setVpnStep(e.sessionId, e.step))
     const offTrust = window.orkestro.trust.onAsk((e) => useStore.getState().setTrustAsk(e.sessionId, e.request))
     const offVpnActive = window.orkestro.vpn.onActive((activeVpns) => useStore.setState({ activeVpns }))
+    void window.orkestro.vpn.refresh() // the VPNs connected before this page loaded
     const offFull = window.orkestro.app.onFullScreen((fullScreen) => useStore.setState({ fullScreen }))
     const offFilesStatus = window.orkestro.files.onStatus((e) => useStore.getState().setTabStatus(e))
     const offFilesJob = window.orkestro.files.onTransfer((e) => useStore.getState().setFileJob(e))

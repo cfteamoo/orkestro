@@ -79,6 +79,7 @@ const api: OrkestroApi = {
   vpn: {
     list: () => ipcRenderer.invoke(IPC.vpnList),
     disconnect: (name) => ipcRenderer.invoke(IPC.vpnDisconnect, name),
+    refresh: () => ipcRenderer.invoke(IPC.vpnRefresh),
     onStep: (cb) => on(IPC.vpnStep, cb),
     onActive: (cb) => on(IPC.vpnActive, cb)
   },

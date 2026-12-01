@@ -90,7 +90,7 @@ interface State {
   refreshVpns(): void
   /** A server certificate or key the user is asked about, per session. */
   trustAsks: Record<string, TrustRequest>
-  /** VPN services currently up because Orkestro started them. */
+  /** VPN services connected now, whoever connected them (tab bar and Home). */
   activeVpns: string[]
   /** Clipboard file transfer per RDP session (offer, progress, result). */
   fileTransfers: Record<string, Exclude<RdpFileEvent, { kind: 'clear' }>>

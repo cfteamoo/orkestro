@@ -1,5 +1,6 @@
-// VPN per folder (macOS). Brings up the VPN service a connection needs before connecting,
-// remembers which VPNs Orkestro itself started and disconnects them when no longer needed.
+// VPN per folder (macOS). Brings up the VPN service a connection needs before connecting and
+// looks after the VPNs its sessions use, whether Orkestro started them or they were connected by
+// hand: they are disconnected when no longer needed and switched with a question.
 //
 // - The service list comes from `scutil --nc list`; full names from
 //   `networksetup -listallnetworkservices` (scutil truncates long names). Modems are hidden.
@@ -8,6 +9,8 @@
 // - Right after a VPN reports "connected", macOS may not have its routes yet: a connection made
 //   then leaves the old way and never gets an answer. So Orkestro waits (briefly) until the
 //   route to the server changes, and the session tries once more if the server stays silent.
+// - The tab bar shows every VPN that is connected, whoever connected it: refresh() is called
+//   every few seconds while the window is visible.
 // - Every VPN action goes to the log (which session, and why).
 
 import { execFile } from 'node:child_process'
@@ -83,19 +86,29 @@ interface Owned {
   sessions: Set<string>
 }
 
+/** A VPN that goes down before another company's VPN comes up. */
+interface Leaving {
+  service: VpnService
+  /** Orkestro sessions that lose their connection. */
+  sessions: number
+  /** Orkestro looks after it (false: connected by hand, no session has used it). */
+  ours: boolean
+}
+
 /** System calls, replaceable in tests. */
 export interface VpnOps {
   list(): Promise<VpnService[]>
   status(v: VpnService): Promise<VpnState>
   start(v: VpnService): Promise<void>
   stop(v: VpnService): Promise<void>
-  /** Ask before switching companies: true = switch. */
+  /** Ask before switching companies: true = switch. sessions = 0: no Orkestro session uses it. */
   confirmSwitch(name: string, otherName: string, sessions: number): Promise<boolean>
   routeInterface(host: string): Promise<string | null>
 }
 
 export interface VpnEvents {
   step: (sessionId: string, step: VpnStep | null) => void
+  /** The VPNs connected now, whoever connected them (the tab bar shows them). */
   active: (names: string[]) => void
 }
 
@@ -122,11 +135,15 @@ const isDown = (s: VpnState) => s === 'disconnected' || s === 'invalid' || s ===
 const tag = (sessionId: string) => sessionId.slice(0, 8)
 const secs = (ms: number) => (ms / 1000).toFixed(1)
 
+const sameNames = (a: string[], b: string[]) => a.length === b.length && a.every((n, i) => n === b[i])
+
 export class VpnController {
-  /** VPNs that Orkestro started (and may disconnect), by name. */
+  /**
+   * VPNs Orkestro looks after, by name: started by it, or already up when one of its sessions
+   * needed them (connected by hand or by another app). They are disconnected after their last
+   * session and on quit (if enabled), and switched only with a question.
+   */
   private owned = new Map<string, Owned>()
-  /** Sessions using a VPN that was already up (not ours to disconnect). */
-  private borrowed = new Map<string, string>()
   /**
    * ensure() calls run one after another: several servers of one company opened at once share
    * the VPN (the second waits for the first, then finds it connected) instead of racing.
@@ -135,6 +152,12 @@ export class VpnController {
   /** Sessions waiting in ensure(); closed while waiting → released once it finishes. */
   private pending = new Set<string>()
   private cancelled = new Set<string>()
+  /** The connected VPNs last sent to the tab bar; null = none sent yet. */
+  private shown: string[] | null = null
+  /** The window asked for the list: the next update is sent even if nothing changed. */
+  private resend = false
+  /** Counts the checks of refresh(): only the latest one updates the tab bar. */
+  private checks = 0
   private ops: VpnOps
   private timing: VpnTiming
 
@@ -142,6 +165,8 @@ export class VpnController {
     private events: VpnEvents,
     private settings: () => { vpnDisconnectAfterLast: boolean; vpnDisconnectOnQuit: boolean },
     private window: () => BrowserWindow | null,
+    /** VPNs chosen for a folder or a connection: the companies' VPNs, switched one for another. */
+    private companyVpns: () => ReadonlySet<string>,
     ops?: Partial<VpnOps>,
     timing?: Partial<VpnTiming>
   ) {
@@ -159,7 +184,7 @@ export class VpnController {
           defaultId: 0,
           cancelId: 1,
           message: T().vpn.switchQuestion(name),
-          detail: T().vpn.switchDetail(otherName, sessions)
+          detail: sessions > 0 ? T().vpn.switchDetail(otherName, sessions) : T().vpn.switchDetailIdle(otherName)
         }
         const { dialog } = await import('electron') // loaded here: tests run without Electron
         const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)
@@ -170,16 +195,17 @@ export class VpnController {
     this.timing = { ...TIMING, ...timing }
   }
 
-  private emitActive(): void {
-    this.events.active([...this.owned.keys()])
-  }
-
-  /** The VPN a session uses (started by Orkestro or not). */
+  /** The VPN a session uses. */
   private vpnOf(sessionId: string): string | undefined {
-    const name = this.borrowed.get(sessionId)
-    if (name !== undefined) return name
     for (const [n, o] of this.owned) if (o.sessions.has(sessionId)) return n
     return undefined
+  }
+
+  /** Orkestro looks after this VPN from now on; the session uses it. */
+  private own(service: VpnService, sessionId: string): void {
+    const o = this.owned.get(service.name)
+    if (o) o.sessions.add(sessionId)
+    else this.owned.set(service.name, { service, sessions: new Set([sessionId]) })
   }
 
   /** Make sure the named VPN is up before a session to `host` connects. */
@@ -208,31 +234,15 @@ export class VpnController {
 
     this.events.step(sessionId, { name, done: false })
     try {
-      // Switching to another company's VPN: Orkestro's other VPNs go down (ask first if
-      // open sessions would lose their connection).
-      for (const [otherName, other] of this.owned) {
-        if (otherName === name) continue
-        if (other.sessions.size > 0 && !(await this.ops.confirmSwitch(name, otherName, other.sessions.size))) {
-          log.info(`vpn switch to "${name}" cancelled by the user (session ${id})`)
-          return { error: T().vpn.switchCanceled, fresh: false }
-        }
-        log.info(`vpn "${otherName}" stop: switching to "${name}" (${other.sessions.size} sessions used it)`)
-        await this.ops.stop(other.service)
-        this.owned.delete(otherName)
-        // Fully down before the next one starts: its routes go away first (they could otherwise
-        // still carry this server's traffic, or be removed under the new VPN).
-        if (!(await this.waitFor(other.service, isDown, 10_000))) {
-          log.warn(`vpn "${otherName}" still not down after 10 s, starting "${name}" anyway`)
-        }
-      }
+      if (!(await this.switchTo(name, list, id))) return { error: T().vpn.switchCanceled, fresh: false }
 
-      const owned = this.owned.get(name)
+      const known = this.owned.has(name)
       const state = await this.ops.status(svc)
       if (state === 'connected') {
-        if (owned) owned.sessions.add(sessionId)
-        // Already up (started by the user or another app): use it, never disconnect it.
-        else this.borrowed.set(sessionId, name)
-        log.info(`vpn "${name}" already connected (${owned ? 'started by Orkestro' : 'not started by Orkestro'}), session ${id}`)
+        // Up already. Connected by hand or by another app: Orkestro looks after it from now on,
+        // as if it had started it.
+        this.own(svc, sessionId)
+        log.info(`vpn "${name}" already connected${known ? '' : ' (not by Orkestro: taken over)'}, session ${id}`)
         this.events.step(sessionId, { name, done: true })
         return { error: null, fresh: false }
       }
@@ -257,21 +267,56 @@ export class VpnController {
       log.info(`vpn "${name}" connected in ${secs(Date.now() - t0)} s`)
       await this.waitRoute(name, host, before)
 
-      if (startNow || owned) {
-        const sessions = owned?.sessions ?? new Set<string>()
-        sessions.add(sessionId)
-        this.owned.set(name, { service: svc, sessions })
-      } else {
-        this.borrowed.set(sessionId, name)
-      }
+      this.own(svc, sessionId)
       this.events.step(sessionId, { name, done: true })
       return { error: null, fresh: true }
     } catch (e) {
       log.warn(`vpn "${name}" failed (session ${id}):`, (e as Error).message)
       return { error: T().vpn.failed(name, (e as Error).message), fresh: false }
     } finally {
-      this.emitActive()
+      void this.refresh()
     }
+  }
+
+  /**
+   * Switching companies: the other VPNs go down before this one comes up. Orkestro's own go
+   * (with a question when open sessions would lose their connection), and so does any other
+   * company's VPN that is up (always with a question: it was connected by hand and may be in
+   * use). A VPN no folder or connection uses, such as a personal one, is left alone.
+   * false = the user said no; then every VPN stays as it was.
+   */
+  private async switchTo(name: string, list: VpnService[], id: string): Promise<boolean> {
+    const stateOf = (n: string) => list.find((v) => v.name === n)?.state ?? 'unknown'
+    const leaving: Leaving[] = []
+    for (const [n, o] of this.owned) {
+      if (n === name) continue
+      if (o.sessions.size === 0 && isDown(stateOf(n))) this.owned.delete(n) // down already
+      else leaving.push({ service: o.service, sessions: o.sessions.size, ours: true })
+    }
+    const company = this.companyVpns()
+    for (const v of list) {
+      if (v.name === name || this.owned.has(v.name) || !company.has(v.name)) continue
+      if (v.state === 'connected' || v.state === 'connecting') leaving.push({ service: v, sessions: 0, ours: false })
+    }
+
+    for (const l of leaving) {
+      if ((l.sessions > 0 || !l.ours) && !(await this.ops.confirmSwitch(name, l.service.name, l.sessions))) {
+        log.info(`vpn switch to "${name}" cancelled by the user (session ${id})`)
+        return false
+      }
+    }
+    for (const l of leaving) {
+      const other = l.service.name
+      log.info(`vpn "${other}" stop: switching to "${name}" (${l.ours ? `${l.sessions} sessions used it` : 'connected outside Orkestro'})`)
+      await this.ops.stop(l.service)
+      this.owned.delete(other)
+      // Fully down before the next one starts: its routes go away first (they could otherwise
+      // still carry this server's traffic, or be removed under the new VPN).
+      if (!(await this.waitFor(l.service, isDown, 10_000))) {
+        log.warn(`vpn "${other}" still not down after 10 s, starting "${name}" anyway`)
+      }
+    }
+    return true
   }
 
   private async waitFor(v: VpnService, ok: (s: VpnState) => boolean, timeoutMs: number): Promise<boolean> {
@@ -314,7 +359,7 @@ export class VpnController {
     if (name !== undefined) this.events.step(sessionId, { name, done: true, retry: true })
   }
 
-  /** A session ended: disconnect its VPN if Orkestro started it and nobody else uses it. */
+  /** A session ended: disconnect its VPN when no other session uses it (if enabled). */
   async release(sessionId: string): Promise<void> {
     this.events.step(sessionId, null)
     if (this.pending.has(sessionId)) {
@@ -322,34 +367,66 @@ export class VpnController {
       return
     }
     const id = tag(sessionId)
-    const borrowed = this.borrowed.get(sessionId)
-    if (borrowed !== undefined) {
-      this.borrowed.delete(sessionId)
-      log.info(`vpn "${borrowed}" (not started by Orkestro): session ${id} ended`)
-    }
     for (const [name, o] of this.owned) {
       if (!o.sessions.delete(sessionId)) continue
       if (o.sessions.size === 0 && this.settings().vpnDisconnectAfterLast) {
         this.owned.delete(name)
         log.info(`vpn "${name}" stop: its last session ${id} ended`)
         await this.ops.stop(o.service)
+        this.hide(name)
       } else {
         // Its state tells whether the VPN itself dropped when a session broke off.
         const state = await this.ops.status(o.service)
         log.info(`vpn "${name}" (${state}): session ${id} ended, ${o.sessions.size} still use it`)
       }
     }
-    this.emitActive()
   }
 
-  /** Green dot in the tab bar → disconnect. */
+  /** Green dot in the tab bar → disconnect, whoever connected the VPN. */
   async disconnect(name: string): Promise<void> {
     const o = this.owned.get(name)
-    if (!o) return
+    const service = o?.service ?? (await this.ops.list().catch(() => [] as VpnService[])).find((v) => v.name === name)
+    if (!service) return
     this.owned.delete(name)
-    log.info(`vpn "${name}" stop: disconnected from the tab bar (${o.sessions.size} sessions used it)`)
-    await this.ops.stop(o.service)
-    this.emitActive()
+    log.info(`vpn "${name}" stop: disconnected from the tab bar (${o ? `${o.sessions.size} sessions used it` : 'connected outside Orkestro'})`)
+    await this.ops.stop(service)
+    this.hide(name)
+  }
+
+  /**
+   * Check which VPNs are up and update the tab bar: every connected VPN, whoever connected it.
+   * force = send the list even if it hasn't changed (a freshly loaded window has none).
+   */
+  async refresh(force = false): Promise<void> {
+    if (force) this.resend = true
+    const check = ++this.checks
+    let list: VpnService[]
+    try {
+      list = await this.ops.list()
+    } catch {
+      return
+    }
+    if (check !== this.checks) return // a newer check is under way, or a VPN was just stopped
+    // A VPN that went down with no session left is not Orkestro's any more: if it is connected
+    // again by hand, quitting Orkestro leaves it alone.
+    for (const [name, o] of this.owned) {
+      const v = list.find((s) => s.name === name)
+      if (o.sessions.size === 0 && (!v || isDown(v.state))) this.owned.delete(name)
+    }
+    this.show(list.filter((v) => v.state === 'connected').map((v) => v.name))
+  }
+
+  /** A VPN Orkestro has just stopped leaves the tab bar at once; the next check confirms it. */
+  private hide(name: string): void {
+    this.checks++ // a check that started before the stop could still see it connected
+    if (this.shown?.includes(name)) this.show(this.shown.filter((n) => n !== name))
+  }
+
+  private show(names: string[]): void {
+    if (!this.resend && this.shown && sameNames(names, this.shown)) return
+    this.resend = false
+    this.shown = names
+    this.events.active(names)
   }
 
   async quit(): Promise<void> {

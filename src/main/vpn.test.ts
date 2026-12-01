@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { VpnController, type VpnOps } from './vpn'
+import { VpnController, type VpnOps, type VpnEvents } from './vpn'
 import type { VpnService, VpnState, VpnStep } from '@shared/vpn'
 
 const svc: VpnService = { id: 'A1', type: 'IPSec', state: 'disconnected', name: 'Office' }
@@ -19,7 +19,7 @@ function fake(delay = 30, routeDelay = 0, initial: VpnState = 'disconnected') {
     }, delay)
   if (initial === 'connecting') connect()
   const ops: Partial<VpnOps> = {
-    list: async () => [svc],
+    list: async () => [{ ...svc, state }],
     status: async () => state,
     start: async () => {
       calls.start++
@@ -37,17 +37,53 @@ function fake(delay = 30, routeDelay = 0, initial: VpnState = 'disconnected') {
       return routed ? 'ppp0' : 'en0'
     }
   }
-  return { ops, calls, state: () => state }
+  return { ops, calls, state: () => state, set: (s: VpnState) => (state = s) }
+}
+
+/** Several VPN services with their states; the questions asked and the stops are recorded. */
+function services(states: Record<string, VpnState>, answer = true) {
+  const all = Object.keys(states).map((name, i): VpnService => ({ id: `S${i}`, type: 'IPSec', state: 'disconnected', name }))
+  const timeline: string[] = []
+  const asked: [string, string, number][] = []
+  const ops: Partial<VpnOps> = {
+    list: async () => all.map((v) => ({ ...v, state: states[v.name]! })),
+    status: async (v) => states[v.name]!,
+    start: async (v) => {
+      timeline.push(`start ${v.name}`)
+      states[v.name] = 'connecting'
+      setTimeout(() => (states[v.name] = 'connected'), 20)
+    },
+    stop: async (v) => {
+      timeline.push(`stop ${v.name}`)
+      states[v.name] = 'disconnecting'
+      setTimeout(() => {
+        states[v.name] = 'disconnected'
+        timeline.push(`${v.name} down`)
+      }, 40)
+    },
+    confirmSwitch: async (name, other, sessions) => {
+      asked.push([name, other, sessions])
+      return answer
+    },
+    routeInterface: async () => 'ppp0'
+  }
+  return { ops, timeline, asked }
 }
 
 const settings = () => ({ vpnDisconnectAfterLast: true, vpnDisconnectOnQuit: true })
-const events = { step: () => undefined, active: () => undefined }
+const events: VpnEvents = { step: () => undefined, active: () => undefined }
 const timing = { statusPollMs: 10, routeWaitMs: 300, routePollMs: 10 }
+/** The VPNs chosen for folders or connections; "Personal" is chosen nowhere. */
+const companies = () => new Set(['Office', 'Other'])
+
+function make(ops: Partial<VpnOps>, opts: { events?: VpnEvents; settings?: typeof settings } = {}) {
+  return new VpnController(opts.events ?? events, opts.settings ?? settings, () => null, companies, ops, timing)
+}
 
 describe('VPN for several sessions', () => {
   it('three servers opened at once start the VPN once and keep it until the last closes', async () => {
     const f = fake()
-    const vpn = new VpnController(events, settings, () => null, f.ops, timing)
+    const vpn = make(f.ops)
     const results = await Promise.all(['s1', 's2', 's3'].map((s) => vpn.ensure('Office', s, '10.0.0.5')))
     expect(results.map((r) => r.error)).toEqual([null, null, null])
     // Only the session that brought the VPN up may need a second try.
@@ -63,7 +99,7 @@ describe('VPN for several sessions', () => {
 
   it('a tab closed while its VPN is coming up does not keep the VPN', async () => {
     const f = fake(60)
-    const vpn = new VpnController(events, settings, () => null, f.ops, timing)
+    const vpn = make(f.ops)
     const pending = vpn.ensure('Office', 's1', '10.0.0.5')
     await new Promise((r) => setTimeout(r, 10))
     await vpn.release('s1') // closed before the VPN connected
@@ -76,7 +112,7 @@ describe('VPN for several sessions', () => {
 describe('VPN route', () => {
   it('waits until the route to the server goes through the VPN', async () => {
     const f = fake(20, 150)
-    const vpn = new VpnController(events, settings, () => null, f.ops, timing)
+    const vpn = make(f.ops)
     const t0 = Date.now()
     const r = await vpn.ensure('Office', 's1', '10.0.0.5')
     expect(r).toEqual({ error: null, fresh: true })
@@ -87,32 +123,70 @@ describe('VPN route', () => {
 
   it('gives up waiting for a route that never changes and connects anyway', async () => {
     const f = fake(10, 1500)
-    const vpn = new VpnController(events, settings, () => null, f.ops, timing)
+    const vpn = make(f.ops)
     const t0 = Date.now()
     const r = await vpn.ensure('Office', 's1', '203.0.113.7')
     expect(r).toEqual({ error: null, fresh: true })
     expect(Date.now() - t0).toBeGreaterThanOrEqual(300)
     expect(Date.now() - t0).toBeLessThan(1000)
   })
+})
 
-  it('a VPN that is up already: no waiting, not fresh, not ours to stop', async () => {
+describe('VPN connected by hand', () => {
+  it('is used without waiting and looked after like Orkestro’s own: stopped after the last session', async () => {
     const f = fake(10, 0, 'connected')
-    const vpn = new VpnController(events, settings, () => null, f.ops, timing)
+    const vpn = make(f.ops)
     expect(await vpn.ensure('Office', 's1', '10.0.0.5')).toEqual({ error: null, fresh: false })
+    expect(await vpn.ensure('Office', 's2', '10.0.0.6')).toEqual({ error: null, fresh: false })
     expect(f.calls.route).toBe(0)
+    expect(f.calls.start).toBe(0)
     await vpn.release('s1')
+    expect(f.calls.stop).toBe(0)
+    await vpn.release('s2')
+    expect(f.calls.stop).toBe(1)
+  })
+
+  it('is stopped on quit once a session has used it', async () => {
+    const f = fake(10, 0, 'connected')
+    const keep = () => ({ vpnDisconnectAfterLast: false, vpnDisconnectOnQuit: true })
+    const vpn = make(f.ops, { settings: keep })
+    await vpn.ensure('Office', 's1', '10.0.0.5')
+    await vpn.release('s1')
+    expect(f.calls.stop).toBe(0) // kept after the last session (setting off)
+    await vpn.quit()
+    expect(f.calls.stop).toBe(1)
+  })
+
+  it('no session has used it: quitting leaves it up', async () => {
+    const f = fake(10, 0, 'connected')
+    const vpn = make(f.ops)
+    await vpn.refresh()
+    await vpn.quit()
+    expect(f.calls.stop).toBe(0)
+  })
+
+  it('went down with no session left, then connected by hand again: quitting leaves it up', async () => {
+    const f = fake(10, 0, 'connected')
+    const keep = () => ({ vpnDisconnectAfterLast: false, vpnDisconnectOnQuit: true })
+    const vpn = make(f.ops, { settings: keep })
+    await vpn.ensure('Office', 's1', '10.0.0.5')
+    await vpn.release('s1')
+    f.set('disconnected') // disconnected in the menu bar
+    await vpn.refresh()
+    f.set('connected') // and connected again there, for something else
+    await vpn.quit()
     expect(f.calls.stop).toBe(0)
   })
 })
 
 describe('VPN that is reconnecting by itself', () => {
-  it('is waited for, not started again, and not stopped by Orkestro', async () => {
+  it('is waited for, not started again, and looked after from then on', async () => {
     const f = fake(40, 0, 'connecting')
-    const vpn = new VpnController(events, settings, () => null, f.ops, timing)
+    const vpn = make(f.ops)
     expect(await vpn.ensure('Office', 's1', '10.0.0.5')).toEqual({ error: null, fresh: true })
     expect(f.calls.start).toBe(0)
     await vpn.release('s1')
-    expect(f.calls.stop).toBe(0)
+    expect(f.calls.stop).toBe(1)
   })
 })
 
@@ -120,13 +194,7 @@ describe('second try', () => {
   it('the tab shows that the server is tried once more', async () => {
     const steps: (VpnStep | null)[] = []
     const f = fake()
-    const vpn = new VpnController(
-      { step: (_id, step) => steps.push(step), active: () => undefined },
-      settings,
-      () => null,
-      f.ops,
-      timing
-    )
+    const vpn = make(f.ops, { events: { step: (_id, step) => steps.push(step), active: () => undefined } })
     await vpn.ensure('Office', 's1', '10.0.0.5')
     vpn.retrying('s1')
     expect(steps).toEqual([
@@ -139,31 +207,91 @@ describe('second try', () => {
 
 describe('switching to another company', () => {
   it('the other VPN is fully down before this one starts', async () => {
-    const other: VpnService = { id: 'B2', type: 'PPP:L2TP', state: 'disconnected', name: 'Other' }
-    const state: Record<string, VpnState> = { Office: 'disconnected', Other: 'disconnected' }
-    const timeline: string[] = []
-    const ops: Partial<VpnOps> = {
-      list: async () => [svc, other],
-      status: async (v) => state[v.name]!,
-      start: async (v) => {
-        timeline.push(`start ${v.name}`)
-        state[v.name] = 'connecting'
-        setTimeout(() => (state[v.name] = 'connected'), 20)
-      },
-      stop: async (v) => {
-        timeline.push(`stop ${v.name}`)
-        state[v.name] = 'disconnecting'
-        setTimeout(() => {
-          state[v.name] = 'disconnected'
-          timeline.push(`${v.name} down`)
-        }, 60)
-      },
-      confirmSwitch: async () => true,
-      routeInterface: async () => 'ppp0'
-    }
-    const vpn = new VpnController(events, settings, () => null, ops, timing)
+    const s = services({ Office: 'disconnected', Other: 'disconnected' })
+    const vpn = make(s.ops)
     await vpn.ensure('Other', 's1', '10.1.0.5')
     await vpn.ensure('Office', 's2', '10.0.0.5')
-    expect(timeline).toEqual(['start Other', 'stop Other', 'Other down', 'start Office'])
+    expect(s.asked).toEqual([['Office', 'Other', 1]]) // s1 would lose its connection
+    expect(s.timeline).toEqual(['start Other', 'stop Other', 'Other down', 'start Office'])
+  })
+
+  it('Orkestro’s own VPN with no session left goes without a question', async () => {
+    const s = services({ Office: 'disconnected', Other: 'disconnected' })
+    const vpn = make(s.ops, { settings: () => ({ vpnDisconnectAfterLast: false, vpnDisconnectOnQuit: true }) })
+    await vpn.ensure('Other', 's1', '10.1.0.5')
+    await vpn.release('s1') // kept up (setting off)
+    await vpn.ensure('Office', 's2', '10.0.0.5')
+    expect(s.asked).toEqual([])
+    expect(s.timeline).toEqual(['start Other', 'stop Other', 'Other down', 'start Office'])
+  })
+
+  it('a company VPN connected by hand is switched with a question, even with no session through it', async () => {
+    const s = services({ Office: 'disconnected', Other: 'connected' })
+    const vpn = make(s.ops)
+    expect((await vpn.ensure('Office', 's1', '10.0.0.5')).error).toBeNull()
+    expect(s.asked).toEqual([['Office', 'Other', 0]])
+    expect(s.timeline).toEqual(['stop Other', 'Other down', 'start Office'])
+  })
+
+  it('a company VPN connected by hand and used by a session: the question counts the session', async () => {
+    const s = services({ Office: 'disconnected', Other: 'connected' })
+    const vpn = make(s.ops)
+    await vpn.ensure('Other', 's1', '10.1.0.5') // taken over
+    await vpn.ensure('Office', 's2', '10.0.0.5')
+    expect(s.asked).toEqual([['Office', 'Other', 1]])
+    expect(s.timeline).toEqual(['stop Other', 'Other down', 'start Office'])
+  })
+
+  it('“Cancel” leaves every VPN as it was', async () => {
+    const s = services({ Office: 'disconnected', Other: 'connected' }, false)
+    const vpn = make(s.ops)
+    expect((await vpn.ensure('Office', 's1', '10.0.0.5')).error).not.toBeNull()
+    expect(s.timeline).toEqual([])
+  })
+
+  it('a VPN no folder or connection uses (a personal one) is left alone', async () => {
+    const s = services({ Office: 'disconnected', Personal: 'connected' })
+    const vpn = make(s.ops)
+    expect((await vpn.ensure('Office', 's1', '10.0.0.5')).error).toBeNull()
+    expect(s.asked).toEqual([])
+    expect(s.timeline).toEqual(['start Office'])
+  })
+})
+
+describe('tab bar', () => {
+  it('shows every connected VPN, whoever connected it, and sends only changes', async () => {
+    const sent: string[][] = []
+    const states: Record<string, VpnState> = { Office: 'connected', Other: 'disconnected', Personal: 'connected' }
+    const s = services(states)
+    const vpn = make(s.ops, { events: { step: () => undefined, active: (names) => sent.push(names) } })
+    await vpn.refresh()
+    await vpn.refresh()
+    expect(sent).toEqual([['Office', 'Personal']])
+    states.Office = 'disconnected' // disconnected by hand
+    await vpn.refresh()
+    expect(sent).toEqual([['Office', 'Personal'], ['Personal']])
+    await vpn.refresh(true) // a freshly loaded window asks for the list
+    expect(sent).toEqual([['Office', 'Personal'], ['Personal'], ['Personal']])
+  })
+
+  it('a click disconnects a VPN connected by hand too, and it leaves the bar at once', async () => {
+    const sent: string[][] = []
+    const states: Record<string, VpnState> = { Office: 'disconnected', Other: 'connected' }
+    const s = services(states)
+    const vpn = make(s.ops, { events: { step: () => undefined, active: (names) => sent.push(names) } })
+    await vpn.refresh()
+    await vpn.disconnect('Other')
+    expect(s.timeline).toEqual(['stop Other'])
+    expect(sent).toEqual([['Other'], []]) // gone before it is fully down
+  })
+
+  it('a VPN stopped after its last session leaves the bar at once', async () => {
+    const sent: string[][] = []
+    const f = fake(10, 0, 'connected')
+    const vpn = make(f.ops, { events: { step: () => undefined, active: (names) => sent.push(names) } })
+    await vpn.ensure('Office', 's1', '10.0.0.5')
+    await vpn.refresh()
+    await vpn.release('s1')
+    expect(sent).toEqual([['Office'], []])
   })
 })

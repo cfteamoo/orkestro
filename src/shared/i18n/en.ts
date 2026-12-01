@@ -155,7 +155,7 @@ export const en = {
     openSftp: 'Open SFTP',
     close: 'Close Tab',
     connectionError: 'Connection error',
-    vpnTitle: (name: string) => `VPN “${name}” connected by Orkestro — click to disconnect`,
+    vpnTitle: (name: string) => `VPN “${name}” is connected — click to disconnect`,
     vpnConfirm: (name: string) => `Disconnect VPN “${name}”?`
   },
 
@@ -409,7 +409,8 @@ export const en = {
       'Trackpad movement adds up to whole wheel “clicks”, without acceleration. A mouse wheel gives one step per click.',
     speed: 'Speed',
     speeds: { slow: 'Slow', normal: 'Normal', fast: 'Fast' },
-    vpnHint: 'VPN is set on a folder (folder Properties). Here: what to do with a VPN that Orkestro brought up.',
+    vpnHint:
+      'VPN is set on a folder (folder Properties). Here: what to do with a VPN that sessions go through, even one connected by hand.',
     vpnAfterLast: 'Disconnect after the last session',
     vpnOnQuit: 'Disconnect when Orkestro quits',
     vpnShowInTabBar: 'Show in the tab bar',
@@ -635,6 +636,7 @@ export const en = {
     switchQuestion: (name: string) => `Switch VPN to “${name}”?`,
     switchDetail: (other: string, n: number) =>
       `“${other}” is connected now. Sessions opened through it (${n}) will lose their connection.`,
+    switchDetailIdle: (other: string) => `“${other}” is connected now. It will be disconnected.`,
     switchCanceled: 'Connection canceled: VPN was not switched',
     canceled: 'Connection canceled',
     failed: (name: string, m: string) => `VPN “${name}”: ${m}`,

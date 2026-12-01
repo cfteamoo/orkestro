@@ -12,7 +12,7 @@ import { loadWindowState, initialSize, trackWindowState } from './windowState'
 import { pickRdm, importPicked, exportRdmFile, unlockShare, exportShareFile } from './rdm/service'
 import { SshManager } from './ssh/manager'
 import { VpnController, listVpns } from './vpn'
-import { resolveVpn } from '@shared/vpn'
+import { resolveVpn, companyVpns } from '@shared/vpn'
 import { RdpManager } from './rdp/manager'
 import type { SshOpenRequest, RdpOpenRequest, FilesOpenRequest } from '@shared/ipc'
 import { FilesManager } from './files/manager'
@@ -147,6 +147,20 @@ function startAutoBackup(): void {
   if (!backupTimer) backupTimer = setInterval(() => void run(), 60 * 60 * 1000)
 }
 
+/**
+ * The tab bar shows every connected VPN, also one connected or disconnected by hand: checked
+ * every 3 s while the window is in front, every 15 s while it is only visible, not at all while
+ * it is hidden or minimized (and at once when it comes to the front).
+ */
+function startVpnWatch(): void {
+  let ticks = 0
+  setInterval(() => {
+    ticks++
+    if (!win || win.isDestroyed() || !win.isVisible() || win.isMinimized()) return
+    if (win.isFocused() || ticks % 5 === 0) void vpnCtl?.refresh()
+  }, 3000)
+}
+
 function rebuildMenu(): void {
   buildMenu((cmd) => win?.webContents.send(IPC.menu, cmd))
 }
@@ -265,7 +279,10 @@ function createWindow(): void {
   )
 
   trackWindowState(win, winState)
-  win.on('focus', () => clipSync?.windowFocused())
+  win.on('focus', () => {
+    clipSync?.windowFocused()
+    void vpnCtl?.refresh()
+  })
   // SSH "⌘ → Ctrl": while such a terminal is focused, ⌘ shortcuts go to it instead of the menu,
   // except the few the app keeps (paste, quit, settings, text size).
   const contents = win.webContents
@@ -793,6 +810,7 @@ function registerIpc(): void {
   ipcMain.on(IPC.rdpFilesDismiss, (_e, id: string) => clipSync?.dismiss(id))
   ipcMain.handle(IPC.vpnList, () => listVpns())
   ipcMain.handle(IPC.vpnDisconnect, (_e, name: string) => vpnCtl?.disconnect(name))
+  ipcMain.handle(IPC.vpnRefresh, () => vpnCtl?.refresh(true))
 }
 
 process.on('uncaughtException', (e) => log.error('uncaught exception', e))
@@ -819,8 +837,16 @@ app.whenReady().then(async () => {
       active: (names) => sendToWindow(IPC.vpnActive, names)
     },
     () => vault.getSettings(),
-    () => win
+    () => win,
+    () => {
+      try {
+        return companyVpns(vault.getNodes())
+      } catch {
+        return new Set<string>() // locked
+      }
+    }
   )
+  startVpnWatch()
   registerIpc()
   loadLang(app.getPath('userData'))
   rebuildMenu()
@@ -839,8 +865,8 @@ app.on('window-all-closed', () => {
   app.quit()
 })
 
-// Before quitting: ask when connections are open, then disconnect VPNs that Orkestro started
-// (if enabled).
+// Before quitting: ask when connections are open, then disconnect the VPNs Orkestro looks after
+// (started by it or used by its sessions; if enabled).
 app.on('before-quit', (e) => {
   if (quitting) return
   e.preventDefault()

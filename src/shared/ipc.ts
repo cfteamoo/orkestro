@@ -250,7 +250,10 @@ export interface OrkestroApi {
     /** VPN services from System Settings (modems hidden, full names). */
     list(): Promise<import('./vpn').VpnService[]>
     disconnect(name: string): Promise<void>
+    /** Send the connected VPNs to onActive now, even if they haven't changed. */
+    refresh(): Promise<void>
     onStep(cb: (e: { sessionId: string; step: import('./vpn').VpnStep | null }) => void): () => void
+    /** The VPNs connected now, whoever connected them. */
     onActive(cb: (names: string[]) => void): () => void
   }
   backups: {
@@ -457,6 +460,7 @@ export const IPC = {
   rdpFiles: 'rdp:files',
   vpnList: 'vpn:list',
   vpnDisconnect: 'vpn:disconnect',
+  vpnRefresh: 'vpn:refresh',
   vpnStep: 'vpn:step',
   vpnActive: 'vpn:active',
   trustGet: 'trust:get',

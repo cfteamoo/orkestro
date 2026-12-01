@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { TreeNode, FolderNode, RdpNode } from './model'
-import { mergeVpnList, parseStatus, parseRouteInterface, resolveVpn, isL2tp, fullName } from './vpn'
+import { mergeVpnList, parseStatus, parseRouteInterface, resolveVpn, companyVpns, isL2tp, fullName } from './vpn'
 
 const NC = `Available network connection services in the current set (*=enabled):
 * (Disconnected)   5D0B9A3C-1A2B-4C5D-8E9F-0123456789AB PPP --> L2TP       "Office VPN L2TP very long n" [PPP:L2TP]
@@ -84,4 +84,10 @@ describe('which VPN a connection uses', () => {
   it('can go without VPN', () => expect(resolveVpn(nodes, 'none')).toBeNull())
   it('can use its own VPN', () => expect(resolveVpn(nodes, 'own')).toBe('Other VPN'))
   it('no folder VPN — none', () => expect(resolveVpn(nodes, 'top')).toBeNull())
+
+  it("the companies' VPNs: chosen for a folder or a connection", () => {
+    const more: TreeNode[] = [...nodes, r('stale', 'dc', { vpnMode: 'folder', vpn: 'Old VPN' })]
+    // A connection that follows its folder keeps no VPN of its own, even with an old value saved.
+    expect([...companyVpns(more)].sort()).toEqual(['Acme VPN', 'Other VPN'])
+  })
 })
