@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Tab } from '../store'
 import { useStore, takeCreds } from '../store'
+import { focusSoon } from '../focus'
 import { SessionOverlay } from './SessionOverlay'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
 import { Modal } from './ui'
@@ -260,9 +261,19 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
     }
   }
 
+  // Shown (or another folder opened): the list takes the keyboard once the click is over.
   useEffect(() => {
-    if (active && path) listRef.current?.focus()
+    if (!active || !path) return
+    return focusSoon(() => listRef.current?.focus())
   }, [active, path])
+
+  // The tab was chosen again (its tab, the tree): the keyboard comes back here even if it was shown.
+  const focusAsk = useStore((s) => (s.sessionFocus?.id === tab.id ? s.sessionFocus.n : 0))
+  useEffect(() => {
+    if (!focusAsk || !active) return
+    return focusSoon(() => listRef.current?.focus())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusAsk])
 
   // ─── menus ─────────────────────────────────────────────────────────────────
 
@@ -376,7 +387,9 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
         ref={listRef}
         tabIndex={0}
         onKeyDown={onKey}
-        className="relative min-h-0 flex-1 overflow-y-auto outline-none"
+        // The scrollbar track is always reserved (scroll-stable): the right padding below is 8 px
+        // smaller than the left one, so the columns don't move when the list starts to scroll.
+        className="scroll-stable relative min-h-0 flex-1 overflow-y-auto outline-none"
         onDragOver={(e) => {
           if (![...e.dataTransfer.types].includes('Files')) return
           e.preventDefault()
@@ -401,7 +414,7 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
             color: 'var(--text-2)',
             background: 'var(--content)',
             borderBottom: '1px solid var(--separator)',
-            padding: '5px 12px'
+            padding: '5px 4px 5px 12px'
           }}
         >
           {header('name', T.cols.name)}
@@ -427,7 +440,7 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
           </div>
         )}
 
-        <div className="px-2 py-1" style={{ opacity: loading ? 0.6 : 1 }}>
+        <div className="py-1 pl-2 pr-0" style={{ opacity: loading ? 0.6 : 1 }}>
           {shown.map((e) => {
             const on = selected.has(e.name)
             return (
@@ -478,7 +491,7 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
 
         {dragOver && path && (
           <div
-            className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-[10px] text-[13px]"
+            className="pointer-events-none absolute top-2 right-0 bottom-2 left-2 flex items-center justify-center rounded-[10px] text-[13px]"
             style={{
               border: '2px dashed var(--accent)',
               background: 'color-mix(in srgb, var(--accent) 8%, transparent)',

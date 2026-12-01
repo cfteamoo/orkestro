@@ -92,6 +92,20 @@ export function ancestry(nodes: TreeNode[], id: string): TreeNode[] {
 }
 
 /**
+ * The tree with every collapsed folder above the node opened, so the node can be seen; the same
+ * array when nothing had to open.
+ */
+export function expandTo(nodes: TreeNode[], id: string): TreeNode[] {
+  const closed = new Set(
+    ancestry(nodes, id)
+      .filter((n) => n.id !== id && n.kind === 'folder' && n.collapsed)
+      .map((n) => n.id)
+  )
+  if (closed.size === 0) return nodes
+  return nodes.map((n) => (closed.has(n.id) && n.kind === 'folder' ? { ...n, collapsed: false } : n))
+}
+
+/**
  * Setting inheritance: connection → folders up the tree → global value.
  * getter returns the node's value, or 'default'/undefined when not set.
  */

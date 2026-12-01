@@ -1,5 +1,6 @@
-## Orkestro 1.21 — a VPN connected by hand counts too
+## Orkestro 1.21 — a VPN connected by hand counts too; the keyboard goes to the chosen server
 
+VPN
 - **The VPN indicator shows every connected VPN**, whoever connected it, and so does the VPN line
   on Home. A VPN connected or disconnected by hand (in the menu bar or System Settings) appears
   or goes within a few seconds. A click on the indicator disconnects any of them, after asking.
@@ -11,9 +12,24 @@
   starts. A VPN that no folder or connection uses (a personal one) is left alone.
 - If a VPN connected by hand is also needed by a browser, it now goes down with the last
   session: turn off “Disconnect after the last session” to keep it.
+
+Tabs and the tree
+- **A chosen server takes the keyboard at once**: click its tab, or the connected server in the
+  tree, and type or paste (⌘V / Ctrl+V) right away — no extra click into the remote desktop, the
+  terminal or the file list. Before, the server showed but the keys went nowhere.
+- **The tree follows the tabs**: the server of the current tab is selected in the tree, and the
+  folders above it open if they were collapsed.
 - **Moving a tab to the end works now**: release it anywhere on the free space after the tabs
   (the change in 1.20 didn't work on macOS). The dragged tab follows the pointer, a marker shows
   where it will land, Esc cancels. The free space still moves the window as before.
+- **Lists keep their width when a scrollbar appears** — the connection tree, the FTP/SFTP file
+  list and Home: the selection no longer gets narrower and the columns don't move.
+
+SSH
+- **“Command (⌘) in the terminal: Control” is gone.** ⌘ is for the app again everywhere (⌘C / ⌘V
+  copy and paste); keys like ^O and ^X in nano are the Control key (⌃). The choice is removed
+  from Settings and from connection properties; terminals that had it work the usual way. (In
+  that mode ⌘V also sent Ctrl+V to the server, which nano takes as “next page”.)
 
 ## Orkestro 1.20 — small things
 

@@ -7,10 +7,10 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import type { Tab } from '../store'
 import { useStore, takeCreds } from '../store'
+import { focusSoon } from '../focus'
 import { SessionOverlay } from './SessionOverlay'
 import type { TermTheme } from '@shared/model'
 import { useT } from '../i18n'
-import { ctrlSequence } from './terminal-keys'
 
 function b64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64)
@@ -53,13 +53,6 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
   const fontSize = useStore((s) => s.settings.sshFontSize)
   const scrollback = useStore((s) => s.settings.sshScrollback)
   const optionMeta = useStore((s) => s.settings.sshOptionMeta)
-  // ⌘ → Ctrl for this connection (else ⌘ is for the app's shortcuts).
-  const cmdCtrl = useStore((s) => {
-    const n = s.nodes.find((x) => x.id === tab.nodeId)
-    return ((n?.kind === 'ssh' ? n.cmdKey : undefined) ?? s.settings.sshCmdKey) === 'ctrl'
-  })
-  const cmdCtrlRef = useRef(cmdCtrl)
-  cmdCtrlRef.current = cmdCtrl
   // The padding around the terminal takes the terminal's own background (no frame in the app color).
   const [bg, setBg] = useState<string | undefined>(undefined)
   const [find, setFind] = useState<string | null>(null)
@@ -117,36 +110,11 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
       if (e.sessionId === tab.id) term.write(b64ToBytes(e.data))
     })
     const dispInput = term.onData((d) => window.orkestro.ssh.input(tab.id, d))
-    term.attachCustomKeyEventHandler((e) => {
-      if (!cmdCtrlRef.current || !e.metaKey || e.type !== 'keydown') return true
-      // ⌘C with text selected copies it (as in Windows Terminal); otherwise Ctrl+C goes out.
-      if (e.code === 'KeyC' && term.hasSelection()) {
-        void window.orkestro.app.copyText(term.getSelection())
-        term.clearSelection()
-        return false
-      }
-      const seq = ctrlSequence(e.code)
-      if (seq !== null) {
-        e.preventDefault()
-        window.orkestro.ssh.input(tab.id, seq)
-      }
-      return false // ⌘V, ⌘Q, ⌘, and text size are handled by the menu
-    })
-    // Main lets ⌘ shortcuts through to the terminal only while it has focus.
-    const textarea = term.textarea
-    const onFocus = () => window.orkestro.ssh.cmdKeys(tab.id, cmdCtrlRef.current)
-    const onBlur = () => window.orkestro.ssh.cmdKeys(tab.id, false)
-    textarea?.addEventListener('focus', onFocus)
-    textarea?.addEventListener('blur', onBlur)
 
     const ro = new ResizeObserver(() => refit()) // hidden tab: refit skips it
     ro.observe(boxRef.current!)
 
     return () => {
-      textarea?.removeEventListener('focus', onFocus)
-      textarea?.removeEventListener('blur', onBlur)
-      // Removed while focused fires no blur (and by now the textarea is out of the page).
-      window.orkestro.ssh.cmdKeys(tab.id, false)
       offData()
       dispInput.dispose()
       ro.disconnect()
@@ -180,18 +148,6 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
     termRef.current?.write(`\r\n\x1b[90m${L.session.reconnectedLine}\x1b[0m\r\n`)
   }, [tab.status, L])
 
-  // The setting changed while the terminal has focus, or the session (re)connected in it: main
-  // gives ⌘ shortcuts back to the app when a session ends.
-  useEffect(() => {
-    if (document.activeElement !== termRef.current?.textarea) return
-    window.orkestro.ssh.cmdKeys(tab.id, cmdCtrl && tab.status !== 'error' && tab.status !== 'closed')
-  }, [cmdCtrl, tab.status, tab.id])
-
-  // Hidden while focused: no blur fires.
-  useEffect(() => {
-    if (!active) window.orkestro.ssh.cmdKeys(tab.id, false)
-  }, [active, tab.id])
-
   // Settings → SSH (and ⌘+ / ⌘−) apply to open terminals right away.
   useEffect(() => {
     const t = termRef.current
@@ -203,17 +159,29 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fontSize, scrollback, optionMeta])
 
-  // Became active: re-measure and focus.
+  // Became active: re-measure and take the keyboard (unless the search bar has it).
   useEffect(() => {
     if (!active) return
-    requestAnimationFrame(() => {
-      refit()
+    const frame = requestAnimationFrame(() => refit())
+    const cancel = focusSoon(() => {
       if (find === null) termRef.current?.focus()
-      // Already focused (no focus event comes): main is told here.
-      if (document.activeElement === termRef.current?.textarea) window.orkestro.ssh.cmdKeys(tab.id, cmdCtrlRef.current)
     })
+    return () => {
+      cancelAnimationFrame(frame)
+      cancel()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, tab.id])
+
+  // The tab was chosen again (its tab, the tree): the keyboard comes back here even if it was shown.
+  const focusAsk = useStore((s) => (s.sessionFocus?.id === tab.id ? s.sessionFocus.n : 0))
+  useEffect(() => {
+    if (!focusAsk || !active) return
+    return focusSoon(() => {
+      if (find === null) termRef.current?.focus()
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusAsk])
 
   // ⌘F in this tab: the search bar.
   useEffect(() => {
@@ -268,8 +236,6 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
       )}
       <div
         ref={boxRef}
-        // Focus in here keeps ⌘ for the terminal (see the focusin listener in App).
-        data-session-keys={cmdCtrl ? '' : undefined}
         className="h-full w-full"
         style={{ padding: '6px 10px' }}
       />

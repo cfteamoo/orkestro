@@ -37,7 +37,7 @@ export function Modal({
     return () => window.removeEventListener('keydown', onKey, true)
   }, [onClose, onEnter])
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.25)' }}>
+    <div data-modal="" className="fixed inset-0 z-40 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.25)' }}>
       <div
         className="flex flex-col overflow-hidden rounded-[12px] shadow-2xl"
         style={{

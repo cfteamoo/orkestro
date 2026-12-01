@@ -35,6 +35,14 @@ export function Main() {
   useEffect(() => {
     if (homeHidden && tabs.length) useStore.getState().setActiveTab(tabs[tabs.length - 1]!.id)
   }, [homeHidden, tabs])
+  // The tree follows the tabs: the current session's connection is selected, its folders opened.
+  // Choosing the shown tab again (focus request) brings the selection back to it too.
+  const focusAsks = useStore((s) => s.sessionFocus?.n ?? 0)
+  useEffect(() => {
+    const st = useStore.getState()
+    const nodeId = st.tabs.find((t) => t.id === activeTab)?.nodeId
+    if (nodeId && !st.renamingId) st.revealNode(nodeId)
+  }, [activeTab, focusAsks])
   const { setActiveTab, closeTab } = useStore.getState()
   const L = useT()
   const [tabMenu, setTabMenu] = useState<{ x: number; y: number; tab: Tab } | null>(null)
@@ -284,7 +292,7 @@ function HomeView() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="scroll-stable-both min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[640px] px-6 pt-10">
           <div className="relative">
             <span className="absolute left-[9px] top-1/2 -translate-y-1/2" style={{ color: 'var(--text-2)' }}>

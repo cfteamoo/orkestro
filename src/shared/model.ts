@@ -110,15 +110,10 @@ export interface SshNode extends BaseNode {
   termTheme?: TermTheme | 'default'
   /** Server key check override; missing = global. */
   hostKeyCheck?: 'on' | 'off'
-  /** What ⌘ does in the terminal; missing = global. */
-  cmdKey?: SshCmdKey
   vpnMode?: VpnMode
   vpn?: string
   foreign?: Record<string, unknown>
 }
-
-/** ⌘ in the SSH terminal: the app's shortcuts, or Control for the server. */
-export type SshCmdKey = 'app' | 'ctrl'
 
 /**
  * Protocol of a file connection (kind 'ftp', shown as "FTP/SFTP"): SFTP (servers with file access
@@ -285,8 +280,6 @@ export interface Settings {
   sshScrollback: number
   /** Option works as Meta (Alt) in the terminal. */
   sshOptionMeta: boolean
-  /** What ⌘ does in the terminal. */
-  sshCmdKey: SshCmdKey
   /** Check SSH and SFTP server keys (remember them, warn when one changes). */
   sshHostKeyCheck: boolean
   /** Check FTPS server certificates. */
@@ -368,7 +361,6 @@ export const DEFAULT_SETTINGS: Settings = {
   sshFontSize: 13,
   sshScrollback: 10000,
   sshOptionMeta: false,
-  sshCmdKey: 'app',
   sshHostKeyCheck: false,
   ftpsCertCheck: false,
   rdpGfx: 'auto',

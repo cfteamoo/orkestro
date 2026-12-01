@@ -155,9 +155,35 @@ Kept up to date for the owner and for future sessions.
   translateX, `tabDrop.ts` (`dropTarget` from the tabs' boxes and the pointer x, past the last
   tab = end; `dropBefore` for moveTab) decides the place, Esc / window blur cancel, the × and
   Home don't start a drag.
+  The 1.22 list went into 1.21 too (it had not been built yet; the owner asked):
+  Keyboard to the chosen session: RdpView and FilesView focused themselves inside the mousedown
+  that switched the tab, and the browser's default action then focused the clicked tab chip
+  (→ body) or the tree. Now `focusSoon()` (renderer/focus.ts: requestAnimationFrame, skipped
+  while a `[data-modal]` dialog is open) in RdpView, Terminal and FilesView, on `active` and on
+  each `sessionFocus` request — `setActiveTab` raises one for every chosen session tab (tab chip,
+  tree click on a live connection via focusNode, open of an already open connection), so the
+  tab that is already shown takes the keyboard back too. Main's `rdpFocus` claims ⌘ shortcuts
+  only for a ready session (`rdp.isReady`), so a connecting or ended tab keeps the menu.
+  Tree follows the tabs: an effect in Main on activeTab / sessionFocus calls `revealNode`
+  (selects the tab's node; `expandTo` in shared/tree opens collapsed folders above it and the
+  change is saved; skipped while renaming).
+  Scrollbars: the custom `::-webkit-scrollbar` makes Chromium use classic 8 px scrollbars that
+  take layout width; `.scroll-stable` (`scrollbar-gutter: stable`) with 8 px less right padding
+  on the tree and the file list (rows and header), `.scroll-stable-both` on Home's centered column.
+  SSH "⌘ → Control" removed (owner: nano's ^O/^X are just Control; the mode also sent Ctrl+V with
+  ⌘V): setting, per-connection override, terminal-keys.ts, the terminal key handler, ssh.cmdKeys
+  IPC and main's ssh key owner / APP_KEYS. `migrate()` drops stale `sshCmdKey` and SSH `cmdKey`.
 
 ## Waiting for the owner
 
+- **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
+  only an explicit choice per connection (Password / Key), no automatic trying of the Mac's
+  keys (rejected keys count as failed logins on some servers); the key stays a file in `~/.ssh`
+  and the connection keeps its path (file picker), not a copy in the vault; an optional
+  passphrase is stored encrypted like passwords and asked once if missing; on connect the key,
+  then the saved password if any; clear errors (file missing, wrong passphrase, key rejected).
+  A key on a folder (inherited like VPN) only helps when companies issue different keys —
+  probably not needed. ssh2 already supports keys; ~250–400 lines with tests.
 - **.rdm files exported with a password** (Devolutions Crypto container): detected and explained,
   not imported. Exports without a password work with passwords.
 - **Testing 1.19 on real servers**: server checks (RDP, FTPS, SSH/SFTP), ⌘ as Ctrl, clipboard

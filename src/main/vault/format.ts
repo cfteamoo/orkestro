@@ -79,6 +79,8 @@ export function migrate(obj: Record<string, unknown>): VaultFile {
   delete (settings as { rdpScale?: number }).rdpScale
   // Before 1.10 the row height was "density": regular = 28 px.
   if (savedSettings.listRowHeight === undefined && savedSettings.density === 'regular') settings.listRowHeight = 28
+  // 1.19–1.20 had "⌘ → Control" for SSH terminals (removed in 1.21).
+  delete (settings as { sshCmdKey?: unknown }).sshCmdKey
   // Toolbars saved before v2 don't know the new buttons: append them once.
   const savedVersion = savedSettings.toolbarVersion ?? 1
   if (savedSettings.toolbar && savedVersion < TOOLBAR_VERSION) {
@@ -101,9 +103,16 @@ export function migrate(obj: Record<string, unknown>): VaultFile {
   return file
 }
 
-/** Per-connection "Windows scale" (before 1.12) → picture scale, when High DPI was on for it. */
+/**
+ * Per-connection "Windows scale" (before 1.12) → picture scale, when High DPI was on for it.
+ * SSH connections drop their "⌘ → Control" choice (1.19–1.20, removed in 1.21).
+ */
 function migrateNodes(nodes: TreeNode[], globalHighDpi: boolean): TreeNode[] {
   return nodes.map((n) => {
+    if (n.kind === 'ssh' && 'cmdKey' in n) {
+      const { cmdKey: _cmdKey, ...rest } = n as TreeNode & { cmdKey?: unknown }
+      return rest as TreeNode
+    }
     const old = n as TreeNode & { scale?: number }
     if (n.kind !== 'rdp' || old.scale === undefined) return n
     const { scale, ...rest } = old

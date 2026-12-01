@@ -423,11 +423,6 @@ export const en = {
     scrollbackLines: (n: number) => `${n.toLocaleString('en')} lines`,
     optionMeta: 'Option as Meta',
     optionMetaHint: 'For Alt shortcuts in bash, emacs and mc. Option then no longer types special characters.',
-    keyboard: 'Keyboard',
-    cmdKey: 'Command (⌘) in the terminal',
-    cmdKeyHint:
-      'Control: ⌘ shortcuts go to the server as Ctrl (⌘C copies selected text, otherwise sends Ctrl+C). ⌘V, ⌘Q, ⌘, and the text size stay with the app.',
-    cmdKeys: { app: 'App commands', ctrl: 'Control (Ctrl)' },
     certCheck: 'Check server certificate',
     certCheckHint: 'Remember the certificate on first connect and warn when it changes. Off: any certificate is accepted.',
     ftpsCertCheckHint: 'For FTPS. Remember the certificate on first connect and warn when it changes. Off: any certificate is accepted.',

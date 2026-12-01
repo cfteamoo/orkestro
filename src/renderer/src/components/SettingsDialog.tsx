@@ -6,7 +6,6 @@ import type {
   Contrast,
   SortMode,
   TermTheme,
-  SshCmdKey,
   GfxMode,
   ModTarget,
   ScrollSpeed,
@@ -440,18 +439,6 @@ function TerminalSettings() {
         </Row>
         <Row label={L.settings.optionMeta} hint={L.settings.optionMetaHint} end>
           <Toggle value={s.sshOptionMeta} onChange={(sshOptionMeta) => update({ sshOptionMeta })} />
-        </Row>
-      </Card>
-      <Card title={L.settings.keyboard}>
-        <Row label={L.settings.cmdKey} hint={L.settings.cmdKeyHint}>
-          <Select<SshCmdKey>
-            value={s.sshCmdKey}
-            onChange={(sshCmdKey) => update({ sshCmdKey })}
-            options={[
-              { value: 'app', label: L.settings.cmdKeys.app },
-              { value: 'ctrl', label: L.settings.cmdKeys.ctrl }
-            ]}
-          />
         </Row>
       </Card>
       <Card title={L.settings.sections.security}>

@@ -11,7 +11,6 @@ import type {
   RdpSound,
   FtpEncryption,
   RdpInputMode,
-  SshCmdKey,
   TrustEntry
 } from '@shared/model'
 import { PERF_KEYS, MOD_KEYS, RDP_ZOOMS, FTP_ENCRYPTIONS, ftpPort } from '@shared/model'
@@ -229,19 +228,6 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                       { value: 'app', label: L.settings.termThemes.app },
                       { value: 'dark', label: L.settings.termThemes.dark },
                       { value: 'light', label: L.settings.termThemes.light }
-                    ]}
-                  />
-                </Row>
-              )}
-              {draft.kind === 'ssh' && (
-                <Row label={L.settings.cmdKey}>
-                  <InheritedSelect<SshCmdKey>
-                    value={draft.cmdKey ?? 'default'}
-                    inheritedLabel={L.settings.cmdKeys[settings.sshCmdKey]}
-                    onChange={(v) => set('cmdKey', v === 'default' ? undefined : v)}
-                    options={[
-                      { value: 'app', label: L.settings.cmdKeys.app },
-                      { value: 'ctrl', label: L.settings.cmdKeys.ctrl }
                     ]}
                   />
                 </Row>

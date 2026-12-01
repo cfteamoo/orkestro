@@ -211,8 +211,6 @@ export interface OrkestroApi {
     close(sessionId: string): void
     onData(cb: (e: { sessionId: string; data: string }) => void): () => void
     onStatus(cb: (e: SshStatusEvent) => void): () => void
-    /** A terminal with "⌘ → Ctrl" is focused (true) or not: ⌘ shortcuts go to it, except the app's few. */
-    cmdKeys(sessionId: string, active: boolean): void
   }
   files: {
     /** Connect; returns the folder to show first. */
@@ -466,8 +464,7 @@ export const IPC = {
   trustGet: 'trust:get',
   trustForget: 'trust:forget',
   trustAnswer: 'trust:answer',
-  trustAsk: 'trust:ask',
-  sshCmdKeys: 'ssh:cmd-keys'
+  trustAsk: 'trust:ask'
 } as const
 
 export const REPO_OWNER = 'cfteamoo'

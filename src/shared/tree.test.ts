@@ -5,6 +5,7 @@ import {
   removeNode,
   moveNode,
   ancestry,
+  expandTo,
   resolveInherited,
   searchNodes
 } from './tree'
@@ -56,6 +57,26 @@ describe('remove and move', () => {
     const base: TreeNode[] = [f('F'), r('a', 'F', 0), r('b', 'F', 1), r('c')]
     const moved = moveNode(base, 'c', 'F', 'b')
     expect(childrenOf(moved, 'F', 'manual').map((n) => n.id)).toEqual(['a', 'c', 'b'])
+  })
+})
+
+describe('showing a connection in the tree', () => {
+  it('opens every collapsed folder above it, and nothing else', () => {
+    const nodes: TreeNode[] = [
+      { ...f('A'), collapsed: true },
+      { ...f('B', 'A'), collapsed: true },
+      r('x', 'B'),
+      { ...f('C'), collapsed: true },
+      r('y', 'C')
+    ]
+    const open = expandTo(nodes, 'x')
+    const collapsed = (id: string) => (open.find((n) => n.id === id) as FolderNode).collapsed
+    expect([collapsed('A'), collapsed('B'), collapsed('C')]).toEqual([false, false, true])
+  })
+
+  it('folders already open: the tree stays the same object', () => {
+    const nodes: TreeNode[] = [f('A'), r('x', 'A')]
+    expect(expandTo(nodes, 'x')).toBe(nodes)
   })
 })
 

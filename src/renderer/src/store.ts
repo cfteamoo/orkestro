@@ -14,7 +14,7 @@ import type {
 } from '@shared/ipc'
 import type { FilesProto } from '@shared/files'
 import type { VpnService, VpnStep } from '@shared/vpn'
-import { removeNode, moveNode, nextOrder, newId, descendantIds } from '@shared/tree'
+import { removeNode, moveNode, nextOrder, newId, descendantIds, expandTo } from '@shared/tree'
 import { strings } from '@shared/i18n'
 
 export type SessionStatus = 'connecting' | 'ready' | 'closed' | 'error'
@@ -79,6 +79,11 @@ interface State {
   notice: { title: string; lines: string[]; tone: 'ok' | 'warn' | 'error' } | null
   tabs: Tab[]
   activeTab: string
+  /**
+   * The session whose view should take the keyboard now (n counts the requests, so choosing the
+   * tab that is already shown asks again). Raised whenever a session tab is chosen.
+   */
+  sessionFocus: { id: string; n: number } | null
   pendingConnect: PendingConnect | null
   toast: string | null
   infoTabId: string | null
@@ -149,6 +154,8 @@ interface State {
   liveNodeIds(): Set<string>
   unlock(password: string): Promise<string | null>
   select(id: string | null): void
+  /** Select a connection and open the collapsed folders above it (the tree follows the tabs). */
+  revealNode(id: string): void
   setQuery(q: string): void
   setRenaming(id: string | null): void
   openEditor(id: string | null): void
@@ -277,6 +284,7 @@ export const useStore = create<State>((set, get) => ({
   notice: null,
   tabs: [{ id: 'home', kind: 'home', title: 'Home' }],
   activeTab: 'home',
+  sessionFocus: null,
   pendingConnect: null,
   toast: null,
   infoTabId: null,
@@ -395,7 +403,12 @@ export const useStore = create<State>((set, get) => ({
     get().showToast(r.ok ? L.toast.passwordCopied : r.error === 'no password' ? L.toast.noPassword : L.toast.passwordCopyFailed)
   },
 
-  setActiveTab: (activeTab) => set({ activeTab }),
+  // A chosen session tab takes the keyboard (its view focuses itself once the click is over).
+  setActiveTab: (activeTab) =>
+    set((s) => ({
+      activeTab,
+      sessionFocus: activeTab === 'home' ? s.sessionFocus : { id: activeTab, n: (s.sessionFocus?.n ?? 0) + 1 }
+    })),
 
   moveTab(id, beforeId) {
     if (id === 'home' || id === beforeId) return
@@ -420,7 +433,7 @@ export const useStore = create<State>((set, get) => ({
     const existing = get().tabs.find(
       (t) => t.kind === 'ssh' && t.nodeId === nodeId && t.status !== 'closed' && t.status !== 'error'
     )
-    if (existing) return set({ activeTab: existing.id })
+    if (existing) return get().setActiveTab(existing.id)
     get().openAnotherSsh(nodeId)
   },
 
@@ -446,7 +459,7 @@ export const useStore = create<State>((set, get) => ({
 
   openRdp(nodeId) {
     const existing = get().tabs.find((t) => t.nodeId === nodeId && t.status !== 'closed' && t.status !== 'error')
-    if (existing) return set({ activeTab: existing.id })
+    if (existing) return get().setActiveTab(existing.id)
     const node = get().nodes.find((n) => n.id === nodeId)
     if (!node || node.kind !== 'rdp') return
     const needPassword = !node.password
@@ -473,7 +486,7 @@ export const useStore = create<State>((set, get) => ({
 
   openFtp(nodeId) {
     const existing = get().tabs.find((t) => t.nodeId === nodeId && t.status !== 'closed' && t.status !== 'error')
-    if (existing) return set({ activeTab: existing.id })
+    if (existing) return get().setActiveTab(existing.id)
     const node = get().nodes.find((n) => n.id === nodeId)
     if (!node || node.kind !== 'ftp') return
     openWithPrompt(set, get, node, 'ftp')
@@ -482,7 +495,7 @@ export const useStore = create<State>((set, get) => ({
   focusNode(nodeId) {
     const live = get().tabs.filter((t) => t.nodeId === nodeId && t.status !== 'closed' && t.status !== 'error')
     const t = live.find((x) => x.kind !== 'files') ?? live[0]
-    if (t) set({ activeTab: t.id })
+    if (t) get().setActiveTab(t.id)
     return !!t
   },
 
@@ -641,6 +654,17 @@ export const useStore = create<State>((set, get) => ({
   },
 
   select: (id) => set({ selectedId: id }),
+  revealNode(id) {
+    const { nodes, selectedId } = get()
+    if (!nodes.some((n) => n.id === id)) return
+    const next = expandTo(nodes, id)
+    if (next === nodes) {
+      if (selectedId !== id) set({ selectedId: id })
+      return
+    }
+    set({ nodes: next, selectedId: id })
+    persist(next) // opened as if by hand: stays open
+  },
   setQuery: (query) => set({ query }),
   setRenaming: (renamingId) => set({ renamingId }),
   openEditor: (editingId) => set({ editingId }),

@@ -144,6 +144,15 @@ select {
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
+/* Lists keep their width when a scrollbar appears: its 8 px track is always reserved (invisible
+   until scrolling) and the list's right padding is 8 px smaller to match. */
+.scroll-stable {
+  scrollbar-gutter: stable;
+}
+/* Centered content: the same room on both sides, so nothing shifts when scrolling starts. */
+.scroll-stable-both {
+  scrollbar-gutter: stable both-edges;
+}
 
 /* The spinner keeps turning even with Reduce Motion: it shows progress, it's not decoration */
 @keyframes ork-spin {

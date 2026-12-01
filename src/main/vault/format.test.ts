@@ -57,6 +57,20 @@ describe('settings migration', () => {
     expect('scale' in file.nodes[1]!).toBe(false)
     expect((file.nodes[1] as { zoom?: number }).zoom).toBeUndefined() // High DPI was off: no effect then
   })
+
+  it('drops the removed SSH "⌘ → Control" choice from settings and connections', () => {
+    const file = migrate({
+      app: 'orkestro',
+      schema: 2,
+      kdf: null,
+      sentinel,
+      nodes: [{ id: 's', kind: 'ssh', name: 's', parentId: null, order: 0, host: 'h', port: 22, username: '', password: null, cmdKey: 'ctrl' }],
+      settings: { sshCmdKey: 'ctrl' }
+    })
+    expect('sshCmdKey' in file.settings).toBe(false)
+    expect('cmdKey' in file.nodes[0]!).toBe(false)
+    expect(file.nodes[0]).toMatchObject({ id: 's', host: 'h' })
+  })
 })
 
 

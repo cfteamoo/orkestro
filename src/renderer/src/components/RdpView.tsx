@@ -3,6 +3,7 @@ import { SessionOverlay } from './SessionOverlay'
 import type { Tab } from '../store'
 import type { RdpFrameEvent } from '@shared/ipc'
 import { takeCreds, useStore } from '../store'
+import { focusSoon } from '../focus'
 import {
   scanFor,
   KBD_FLAGS_RELEASE,
@@ -434,18 +435,36 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     }
   }
 
-  useEffect(() => {
+  /** The desktop takes the keyboard. Already focused: no focus event comes, so main is told here. */
+  const takeKeys = () => {
     const canvas = canvasRef.current
-    if (active) {
-      // Already focused: no focus event comes, so main is told here.
-      if (document.activeElement === canvas) window.orkestro.rdp.focus(tab.id, true)
-      else canvas?.focus()
-    }
+    if (!canvas) return
+    if (document.activeElement === canvas) window.orkestro.rdp.focus(tab.id, true)
+    else canvas.focus()
+  }
+
+  useEffect(() => {
     // Hidden or removed while focused: no blur fires, so ⌘ shortcuts are handed back here (main
     // ignores it if another view has the keyboard by now).
-    else window.orkestro.rdp.focus(tab.id, false)
-    return () => window.orkestro.rdp.focus(tab.id, false)
+    if (!active) {
+      window.orkestro.rdp.focus(tab.id, false)
+      return
+    }
+    const cancel = focusSoon(takeKeys)
+    return () => {
+      cancel()
+      window.orkestro.rdp.focus(tab.id, false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, tab.id])
+
+  // The tab was chosen again (its tab, the tree): the keyboard comes back here even if it was shown.
+  const focusAsk = useStore((s) => (s.sessionFocus?.id === tab.id ? s.sessionFocus.n : 0))
+  useEffect(() => {
+    if (!focusAsk || !active) return
+    return focusSoon(takeKeys)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusAsk])
 
   // Main gives ⌘ shortcuts back to the app when a session ends; a reconnect in this view (still
   // focused) takes them again.

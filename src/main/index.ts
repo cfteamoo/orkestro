@@ -39,19 +39,15 @@ app.setName('Orkestro')
 
 let win: BrowserWindow | null = null
 /**
- * The session view that has the keyboard: an RDP view (every ⌘ shortcut goes to its server) or a
- * terminal with "⌘ → Ctrl" (all but the few the app keeps). null = the app's menu gets them.
- * Released when that view loses focus or goes away, when its session ends, and whenever focus
- * lands on an ordinary control — so the menu shortcuts can never stay switched off.
+ * The RDP view that has the keyboard: every ⌘ shortcut goes to its server. null = the app's menu
+ * gets them. Released when that view loses focus or goes away, when its session ends, and
+ * whenever focus lands on an ordinary control — so the menu shortcuts can never stay switched off.
  */
-let keyOwner: { kind: 'rdp' | 'ssh'; sessionId: string } | null = null
-/** ⌘ shortcuts the app keeps for a terminal: paste, quit, settings, text size. */
-const APP_KEYS = new Set(['KeyV', 'KeyQ', 'Comma', 'Equal', 'Minus', 'Digit0', 'NumpadAdd', 'NumpadSubtract', 'Numpad0'])
+let keyOwner: { sessionId: string } | null = null
 
 function setKeyOwner(contents: WebContents | null | undefined, owner: typeof keyOwner): void {
   keyOwner = owner
-  // A terminal decides per key press (before-input-event); an RDP view takes them all.
-  if (contents && !contents.isDestroyed()) contents.setIgnoreMenuShortcuts(owner?.kind === 'rdp')
+  if (contents && !contents.isDestroyed()) contents.setIgnoreMenuShortcuts(owner !== null)
 }
 
 /** The menu gets ⌘ shortcuts again — if this session (null = any) still had the keyboard. */
@@ -210,10 +206,7 @@ function createWindow(): void {
       if (channel === IPC.sshStatus && p.sessionId) {
         if (p.status === 'error') log.warn(`ssh ${p.sessionId.slice(0, 8)} error:`, p.message ?? '')
         else if (p.status === 'ready' || p.status === 'closed') log.info(`ssh ${p.sessionId.slice(0, 8)} ${p.status}`)
-        if (p.status === 'closed' || p.status === 'error') {
-          releaseKeys(p.sessionId)
-          void vpnCtl?.release(p.sessionId)
-        }
+        if (p.status === 'closed' || p.status === 'error') void vpnCtl?.release(p.sessionId)
       }
     },
     { data: IPC.sshData, status: IPC.sshStatus }
@@ -282,12 +275,6 @@ function createWindow(): void {
   win.on('focus', () => {
     clipSync?.windowFocused()
     void vpnCtl?.refresh()
-  })
-  // SSH "⌘ → Ctrl": while such a terminal is focused, ⌘ shortcuts go to it instead of the menu,
-  // except the few the app keeps (paste, quit, settings, text size).
-  const contents = win.webContents
-  contents.on('before-input-event', (_e, input) => {
-    if (keyOwner?.kind === 'ssh') contents.setIgnoreMenuShortcuts(input.meta && !APP_KEYS.has(input.code))
   })
   win.once('ready-to-show', () => win?.show())
   // Closing the window ends every session (and quits): ask first when connections are open.
@@ -715,15 +702,9 @@ function registerIpc(): void {
   registerFilesIpc()
   ipcMain.on(IPC.sshInput, (_e, sessionId: string, data: string) => ssh?.write(sessionId, data))
   ipcMain.on(IPC.sshResize, (_e, sessionId: string, cols: number, rows: number) => ssh?.resize(sessionId, cols, rows))
-  ipcMain.on(IPC.sshCmdKeys, (e, sessionId: string, active: boolean) => {
-    if (typeof sessionId !== 'string') return
-    if (active) setKeyOwner(e.sender, { kind: 'ssh', sessionId })
-    else releaseKeys(sessionId)
-  })
   ipcMain.on(IPC.sshClose, (_e, sessionId: string) => {
     trust.cancel(sessionId)
     declined.delete(sessionId)
-    releaseKeys(sessionId)
     if (ssh?.close(sessionId)) log.info(`ssh ${sessionId.slice(0, 8)} closed`)
     void vpnCtl?.release(sessionId)
   })
@@ -791,9 +772,11 @@ function registerIpc(): void {
     rdp?.resize(id, w, h, dsf, devsf)
   )
   // While an RDP view is focused, app menu shortcuts are ignored so ⌘-combinations reach the server.
+  // Only a connected session takes them: a tab that is connecting or has ended keeps the menu's
+  // shortcuts (the view says again once it is ready).
   ipcMain.on(IPC.rdpFocus, (e, sessionId: string, focused: boolean) => {
     if (typeof sessionId !== 'string') return
-    if (focused) setKeyOwner(e.sender, { kind: 'rdp', sessionId })
+    if (focused && rdp?.isReady(sessionId)) setKeyOwner(e.sender, { sessionId })
     else releaseKeys(sessionId)
   })
   // Focus moved to an ordinary control (a field, a dialog, the tree).
