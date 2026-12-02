@@ -397,6 +397,13 @@ function VpnSettings() {
       <Row label={L.settings.vpnShowInTabBar} end>
         <Toggle value={s.vpnShowInTabBar} onChange={(vpnShowInTabBar) => update({ vpnShowInTabBar })} />
       </Row>
+      <Row label={L.settings.vpnSwitchOthers} hint={L.settings.vpnSwitchOthersHint} end>
+        <Toggle value={s.vpnSwitchOthers} onChange={(vpnSwitchOthers) => update({ vpnSwitchOthers })} />
+      </Row>
+      {/* Only matters while another company's VPN is taken down. */}
+      <Row label={L.settings.vpnAskSwitch} end>
+        <Toggle value={s.vpnAskSwitch} disabled={!s.vpnSwitchOthers} onChange={(vpnAskSwitch) => update({ vpnAskSwitch })} />
+      </Row>
     </Card>
   )
 }

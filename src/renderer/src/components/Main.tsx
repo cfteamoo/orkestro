@@ -46,6 +46,11 @@ export function Main() {
   const { setActiveTab, closeTab } = useStore.getState()
   const L = useT()
   const [tabMenu, setTabMenu] = useState<{ x: number; y: number; tab: Tab } | null>(null)
+  // The menu under a VPN button in the tab bar (x = the button's right edge).
+  const [vpnMenu, setVpnMenu] = useState<{ x: number; y: number; name: string } | null>(null)
+  useEffect(() => {
+    if (vpnMenu && !activeVpns.includes(vpnMenu.name)) setVpnMenu(null) // that VPN went down meanwhile
+  }, [activeVpns, vpnMenu])
 
   // Tab drag with the pointer, not HTML5 drag and drop: the tab bar is the window's drag area,
   // and macOS delivers no drops there. A press on a tab becomes a drag after a few pixels; the
@@ -215,8 +220,13 @@ export function Main() {
           <button
             key={name}
             title={L.tabs.vpnTitle(name)}
-            onClick={() => {
-              if (window.confirm(L.tabs.vpnConfirm(name))) void window.orkestro.vpn.disconnect(name)
+            // Pressed: the menu drops down right under the button (pressed again: it closes). The
+            // press doesn't reach the menu's "click outside" handler, which would close and reopen it.
+            onMouseDown={(e) => {
+              if (e.button !== 0) return
+              e.stopPropagation()
+              const r = e.currentTarget.getBoundingClientRect()
+              setVpnMenu((m) => (m?.name === name ? null : { x: r.right, y: r.bottom + 4, name }))
             }}
             className="no-drag flex h-[24px] items-center gap-[6px] rounded-[6px] px-2 text-[11px] hover:bg-[var(--hover)]"
             style={{ color: 'var(--text-2)' }}
@@ -228,6 +238,24 @@ export function Main() {
       </div>
 
       {tabMenu && <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.tab)} onClose={() => setTabMenu(null)} />}
+      {vpnMenu && (
+        <ContextMenu
+          x={vpnMenu.x}
+          y={vpnMenu.y}
+          alignRight
+          width={270}
+          // Choosing the item is the confirmation: the VPN goes down at once.
+          items={[
+            {
+              label: L.tabs.vpnDisconnect(vpnMenu.name),
+              title: L.tabs.vpnDisconnect(vpnMenu.name),
+              wrap: true,
+              onClick: () => void window.orkestro.vpn.disconnect(vpnMenu.name)
+            }
+          ]}
+          onClose={() => setVpnMenu(null)}
+        />
+      )}
       <div className="relative min-h-0 flex-1">
         {showHome ? (
           <div className="absolute inset-0" style={{ display: activeTab === 'home' ? 'block' : 'none' }}>

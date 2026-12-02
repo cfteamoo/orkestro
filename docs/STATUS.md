@@ -178,6 +178,15 @@ Kept up to date for the owner and for future sessions.
   Release run's completion and every 15 min as a fallback. Replaces the reruns done by hand or
   from a Claude session (which cost the owner's Claude usage).
 
+- **1.22 — VPN menu and switching settings.** The tab-bar VPN button opens the shared ContextMenu
+  under itself (new props `alignRight`, `width`; items `wrap` = up to two lines with line-clamp,
+  `title`) with one item "Disconnect “X”" that disconnects at once; the old window.confirm (its
+  buttons were never localized) and `tabs.vpnConfirm` are gone. Opens on mousedown with
+  stopPropagation so a second press closes it. New settings `vpnSwitchOthers` and `vpnAskSwitch`
+  (both default true): `VpnController.switchTo` returns at once when switching is off and skips
+  `confirmSwitch` when asking is off; the second toggle is disabled while the first is off
+  (`Toggle` got `disabled`).
+
 ## Waiting for the owner
 
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —

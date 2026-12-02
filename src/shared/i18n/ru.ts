@@ -164,8 +164,8 @@ export const ru: Strings = {
     openSftp: 'Открыть SFTP',
     close: 'Закрыть вкладку',
     connectionError: 'Ошибка подключения',
-    vpnTitle: (name) => `VPN «${name}» подключён — нажмите, чтобы отключить`,
-    vpnConfirm: (name) => `Отключить VPN «${name}»?`
+    vpnTitle: (name) => `VPN «${name}» подключён`,
+    vpnDisconnect: (name) => `Отключить «${name}»`
   },
 
   home: {
@@ -425,6 +425,9 @@ export const ru: Strings = {
     vpnAfterLast: 'Отключать после последней сессии',
     vpnOnQuit: 'Отключать при выходе из Orkestro',
     vpnShowInTabBar: 'Показывать на панели вкладок',
+    vpnSwitchOthers: 'Отключать VPN другой компании',
+    vpnSwitchOthersHint: 'Перед подключением VPN компании. Выключено: Orkestro только подключает нужный VPN, а старый macOS может отключить сама.',
+    vpnAskSwitch: 'Спрашивать перед переключением',
     terminalHint: 'Цвета терминала SSH. На отдельном подключении можно задать свой вариант в его свойствах.',
     termThemes: { app: 'Как тема программы', dark: 'Всегда тёмная', light: 'Всегда светлая' },
     terminal: 'Терминал',

@@ -163,7 +163,12 @@ export class VpnController {
 
   constructor(
     private events: VpnEvents,
-    private settings: () => { vpnDisconnectAfterLast: boolean; vpnDisconnectOnQuit: boolean },
+    private settings: () => {
+      vpnDisconnectAfterLast: boolean
+      vpnDisconnectOnQuit: boolean
+      vpnSwitchOthers: boolean
+      vpnAskSwitch: boolean
+    },
     private window: () => BrowserWindow | null,
     /** VPNs chosen for a folder or a connection: the companies' VPNs, switched one for another. */
     private companyVpns: () => ReadonlySet<string>,
@@ -284,8 +289,12 @@ export class VpnController {
    * company's VPN that is up (always with a question: it was connected by hand and may be in
    * use). A VPN no folder or connection uses, such as a personal one, is left alone.
    * false = the user said no; then every VPN stays as it was.
+   * Settings: switching off = the other VPNs are left up (macOS may still drop one itself);
+   * asking off = no question.
    */
   private async switchTo(name: string, list: VpnService[], id: string): Promise<boolean> {
+    const { vpnSwitchOthers, vpnAskSwitch } = this.settings()
+    if (!vpnSwitchOthers) return true
     const stateOf = (n: string) => list.find((v) => v.name === n)?.state ?? 'unknown'
     const leaving: Leaving[] = []
     for (const [n, o] of this.owned) {
@@ -300,7 +309,7 @@ export class VpnController {
     }
 
     for (const l of leaving) {
-      if ((l.sessions > 0 || !l.ours) && !(await this.ops.confirmSwitch(name, l.service.name, l.sessions))) {
+      if (vpnAskSwitch && (l.sessions > 0 || !l.ours) && !(await this.ops.confirmSwitch(name, l.service.name, l.sessions))) {
         log.info(`vpn switch to "${name}" cancelled by the user (session ${id})`)
         return false
       }

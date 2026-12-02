@@ -155,8 +155,8 @@ export const en = {
     openSftp: 'Open SFTP',
     close: 'Close Tab',
     connectionError: 'Connection error',
-    vpnTitle: (name: string) => `VPN “${name}” is connected — click to disconnect`,
-    vpnConfirm: (name: string) => `Disconnect VPN “${name}”?`
+    vpnTitle: (name: string) => `VPN “${name}” is connected`,
+    vpnDisconnect: (name: string) => `Disconnect “${name}”`
   },
 
   home: {
@@ -414,6 +414,9 @@ export const en = {
     vpnAfterLast: 'Disconnect after the last session',
     vpnOnQuit: 'Disconnect when Orkestro quits',
     vpnShowInTabBar: 'Show in the tab bar',
+    vpnSwitchOthers: 'Disconnect another company’s VPN',
+    vpnSwitchOthersHint: 'Before a company’s VPN comes up. Off: Orkestro only connects the VPN it needs; macOS may still drop the other one itself.',
+    vpnAskSwitch: 'Ask before switching',
     terminalHint: 'SSH terminal colors. A connection can choose its own in its properties.',
     termThemes: { app: 'Same as the app', dark: 'Always dark', light: 'Always light' },
     terminal: 'Terminal',

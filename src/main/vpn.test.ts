@@ -70,7 +70,8 @@ function services(states: Record<string, VpnState>, answer = true) {
   return { ops, timeline, asked }
 }
 
-const settings = () => ({ vpnDisconnectAfterLast: true, vpnDisconnectOnQuit: true })
+const SETTINGS = { vpnDisconnectAfterLast: true, vpnDisconnectOnQuit: true, vpnSwitchOthers: true, vpnAskSwitch: true }
+const settings = () => SETTINGS
 const events: VpnEvents = { step: () => undefined, active: () => undefined }
 const timing = { statusPollMs: 10, routeWaitMs: 300, routePollMs: 10 }
 /** The VPNs chosen for folders or connections; "Personal" is chosen nowhere. */
@@ -148,7 +149,7 @@ describe('VPN connected by hand', () => {
 
   it('is stopped on quit once a session has used it', async () => {
     const f = fake(10, 0, 'connected')
-    const keep = () => ({ vpnDisconnectAfterLast: false, vpnDisconnectOnQuit: true })
+    const keep = () => ({ ...SETTINGS, vpnDisconnectAfterLast: false })
     const vpn = make(f.ops, { settings: keep })
     await vpn.ensure('Office', 's1', '10.0.0.5')
     await vpn.release('s1')
@@ -167,7 +168,7 @@ describe('VPN connected by hand', () => {
 
   it('went down with no session left, then connected by hand again: quitting leaves it up', async () => {
     const f = fake(10, 0, 'connected')
-    const keep = () => ({ vpnDisconnectAfterLast: false, vpnDisconnectOnQuit: true })
+    const keep = () => ({ ...SETTINGS, vpnDisconnectAfterLast: false })
     const vpn = make(f.ops, { settings: keep })
     await vpn.ensure('Office', 's1', '10.0.0.5')
     await vpn.release('s1')
@@ -217,7 +218,7 @@ describe('switching to another company', () => {
 
   it('Orkestro’s own VPN with no session left goes without a question', async () => {
     const s = services({ Office: 'disconnected', Other: 'disconnected' })
-    const vpn = make(s.ops, { settings: () => ({ vpnDisconnectAfterLast: false, vpnDisconnectOnQuit: true }) })
+    const vpn = make(s.ops, { settings: () => ({ ...SETTINGS, vpnDisconnectAfterLast: false }) })
     await vpn.ensure('Other', 's1', '10.1.0.5')
     await vpn.release('s1') // kept up (setting off)
     await vpn.ensure('Office', 's2', '10.0.0.5')
@@ -247,6 +248,23 @@ describe('switching to another company', () => {
     const vpn = make(s.ops)
     expect((await vpn.ensure('Office', 's1', '10.0.0.5')).error).not.toBeNull()
     expect(s.timeline).toEqual([])
+  })
+
+  it('switching turned off: the other company’s VPN stays up, no question', async () => {
+    const s = services({ Office: 'disconnected', Other: 'connected' })
+    const vpn = make(s.ops, { settings: () => ({ ...SETTINGS, vpnSwitchOthers: false }) })
+    expect((await vpn.ensure('Office', 's1', '10.0.0.5')).error).toBeNull()
+    expect(s.asked).toEqual([])
+    expect(s.timeline).toEqual(['start Office'])
+  })
+
+  it('asking turned off: the other company’s VPN goes down without a question', async () => {
+    const s = services({ Office: 'disconnected', Other: 'connected' })
+    const vpn = make(s.ops, { settings: () => ({ ...SETTINGS, vpnAskSwitch: false }) })
+    await vpn.ensure('Other', 's0', '10.1.0.5') // a session uses it: it would ask otherwise
+    await vpn.ensure('Office', 's1', '10.0.0.5')
+    expect(s.asked).toEqual([])
+    expect(s.timeline).toEqual(['stop Other', 'Other down', 'start Office'])
   })
 
   it('a VPN no folder or connection uses (a personal one) is left alone', async () => {

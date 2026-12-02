@@ -1,3 +1,15 @@
+## Orkestro 1.22 — VPN menu and switching settings
+
+- **The VPN button in the tab bar opens a menu right under it** instead of a dialog in the middle
+  of the window: “Disconnect “name”” — choosing it disconnects the VPN at once. A long name wraps
+  to two lines and is cut with “…” after that; the full name is in the tooltip. Esc or a click
+  elsewhere closes the menu; pressing the button again closes it too.
+- **Settings → VPN → “Disconnect another company’s VPN”** (on by default, as before). Off:
+  Orkestro only connects the VPN the server needs and leaves the other one up — if macOS drops it
+  by itself, so be it.
+- **Settings → VPN → “Ask before switching”** (on by default, as before). Off: Orkestro switches
+  without asking. Only matters while the setting above is on.
+
 ## Orkestro 1.21 — a VPN connected by hand counts too; the keyboard goes to the chosen server
 
 VPN

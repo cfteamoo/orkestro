@@ -198,14 +198,15 @@ export function SliderRow({
   )
 }
 
-export function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+export function Toggle({ value, onChange, disabled }: { value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <button
       role="switch"
       aria-checked={value}
+      disabled={disabled}
       onClick={() => onChange(!value)}
       className="relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors"
-      style={{ background: value ? 'var(--accent)' : 'rgba(120,120,128,0.32)' }}
+      style={{ background: value ? 'var(--accent)' : 'rgba(120,120,128,0.32)', opacity: disabled ? 0.4 : 1 }}
     >
       <span
         className="absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white shadow transition-[left]"

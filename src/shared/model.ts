@@ -316,6 +316,10 @@ export interface Settings {
   vpnDisconnectOnQuit: boolean
   /** Show the connected VPNs (whoever connected them) at the right of the tab bar; a click disconnects. */
   vpnShowInTabBar: boolean
+  /** Before a company's VPN comes up, take another company's VPN down (off: leave it to macOS). */
+  vpnSwitchOthers: boolean
+  /** Ask before taking another company's VPN down. */
+  vpnAskSwitch: boolean
   /** Check for updates on launch. */
   checkUpdates: boolean
   /** Automatic backups of the connections file (Settings → Security → Backup). */
@@ -379,6 +383,8 @@ export const DEFAULT_SETTINGS: Settings = {
   vpnDisconnectAfterLast: true,
   vpnDisconnectOnQuit: true,
   vpnShowInTabBar: true,
+  vpnSwitchOthers: true,
+  vpnAskSwitch: true,
   checkUpdates: true,
   backupEnabled: true,
   backupFrequency: 'daily',

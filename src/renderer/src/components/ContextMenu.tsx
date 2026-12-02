@@ -9,6 +9,10 @@ export interface MenuItem {
   disabled?: boolean
   /** Opens a submenu on hover (▸). */
   submenu?: MenuEntry[]
+  /** Up to two lines, cut with "…" after that (else one line). */
+  wrap?: boolean
+  /** Tooltip, e.g. the full text of a cut label. */
+  title?: string
 }
 export type MenuEntry = MenuItem | 'separator'
 
@@ -17,10 +21,14 @@ interface Props {
   y: number
   items: MenuEntry[]
   onClose: () => void
+  /** x is the menu's right edge (a menu under a button at the right of the window). */
+  alignRight?: boolean
+  /** Fixed width in px (for items that wrap). */
+  width?: number
 }
 
 /** macOS-style context menu: the highlighted item is solid accent with white text. */
-export function ContextMenu({ x, y, items, onClose, nested }: Props & { nested?: boolean }) {
+export function ContextMenu({ x, y, items, onClose, nested, alignRight, width }: Props & { nested?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x, y })
   const [hover, setHover] = useState<number | null>(null)
@@ -31,7 +39,7 @@ export function ContextMenu({ x, y, items, onClose, nested }: Props & { nested?:
     if (el) {
       const r = el.getBoundingClientRect()
       setPos({
-        x: Math.min(x, window.innerWidth - r.width - 6),
+        x: Math.max(6, Math.min(alignRight ? x - r.width : x, window.innerWidth - r.width - 6)),
         y: Math.min(y, window.innerHeight - r.height - 6)
       })
     }
@@ -52,7 +60,7 @@ export function ContextMenu({ x, y, items, onClose, nested }: Props & { nested?:
       window.removeEventListener('keydown', close)
       window.removeEventListener('blur', onClose)
     }
-  }, [x, y, onClose, nested])
+  }, [x, y, onClose, nested, alignRight])
 
   return (
     <div
@@ -62,6 +70,7 @@ export function ContextMenu({ x, y, items, onClose, nested }: Props & { nested?:
       style={{
         left: pos.x,
         top: pos.y,
+        width,
         background: 'color-mix(in srgb, var(--card) 92%, transparent)',
         backdropFilter: 'blur(20px)',
         border: '0.5px solid var(--card-border)'
@@ -86,13 +95,22 @@ export function ContextMenu({ x, y, items, onClose, nested }: Props & { nested?:
               onClose()
               it.onClick?.()
             }}
-            className="flex h-[22px] items-center justify-between gap-6 rounded-[4px] px-2"
+            title={it.title}
+            className={`flex items-center justify-between gap-6 rounded-[4px] px-2 ${it.wrap ? 'min-h-[22px] py-[3px] leading-[16px]' : 'h-[22px]'}`}
             style={{
               background: hover === i && !it.disabled ? 'var(--accent)' : undefined,
               color: hover === i && !it.disabled ? '#fff' : it.disabled ? 'var(--text-3)' : it.danger ? '#ff3b30' : 'var(--text)'
             }}
           >
-            <span>{it.label}</span>
+            <span
+              style={
+                it.wrap
+                  ? { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }
+                  : undefined
+              }
+            >
+              {it.label}
+            </span>
             {it.shortcut && <span style={{ opacity: 0.6 }}>{it.shortcut}</span>}
             {it.submenu && <span style={{ opacity: 0.6 }}>▸</span>}
           </div>
