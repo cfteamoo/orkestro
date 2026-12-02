@@ -524,7 +524,7 @@ export function VpnSelect({
   const loading = services === null
   const missing = value && !names.includes(value)
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className="mac-field w-full !pr-6">
+    <select value={value} onChange={(e) => onChange(e.target.value)} className="mac-field w-full">
       <option value="">{loading && !value ? L.common.loading : (emptyLabel ?? L.conn.choose)}</option>
       {missing && <option value={value}>{loading ? value : L.conn.notFound(value)}</option>}
       {names.map((n) => (

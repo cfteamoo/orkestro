@@ -341,6 +341,7 @@ export const en = {
     iconsHint: 'Color and weight of the icons in the connection list.',
     color: 'Color',
     systemColor: 'System',
+    customColor: 'Your own color…',
     weight: 'Weight',
     order: 'Order',
     orderHint: 'Manual — by dragging.',

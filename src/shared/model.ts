@@ -230,8 +230,10 @@ export interface Settings {
   /** Interface language. */
   language: Lang
   theme: Theme
-  /** Icon color in the list: palette index; -1 = macOS system accent. */
+  /** Icon color in the list: palette index; -1 = macOS system accent; -2 = iconCustomColor. */
   iconColor: number
+  /** Your own icon color (#rrggbb, picked in the macOS Colors window); '' = none yet. */
+  iconCustomColor: string
   iconWeight: IconWeight
   sort: SortMode
   density: Density
@@ -246,6 +248,8 @@ export interface Settings {
   iconColorMode: IconColorMode
   /** Icon colors by type (palette index; -1 = system accent), used when iconColorMode = 'type'. */
   typeColors: Record<NodeKind, number>
+  /** Your own color per kind (index -2 in typeColors); '' = none yet. */
+  typeCustomColors: Record<NodeKind, string>
   /** Sidebar toolbar button size, and labels under the icons. */
   toolbarSize: ToolbarSize
   toolbarLabels: boolean
@@ -335,6 +339,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: 'en',
   theme: 'system',
   iconColor: -1,
+  iconCustomColor: '',
   iconWeight: 'regular',
   sort: 'az',
   density: 'compact',
@@ -347,6 +352,7 @@ export const DEFAULT_SETTINGS: Settings = {
   listIconSize: 18,
   iconColorMode: 'single',
   typeColors: { folder: 0, rdp: 4, ssh: 6, ftp: 1 },
+  typeCustomColors: { folder: '', rdp: '', ssh: '', ftp: '' },
   toolbarSize: 'small',
   toolbarLabels: false,
   toolbar: ['new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'settings', 'collapse'],

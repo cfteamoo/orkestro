@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useStore } from './store'
-import { ICON_PALETTE } from './icons'
+import { paletteColor } from './colors'
 import type { NodeKind } from '@shared/model'
 
 const WEIGHT = { regular: 400, medium: 500, semibold: 600 } as const
@@ -33,16 +33,16 @@ export function useThemeEffect(): void {
   }, [settings, accent])
 }
 
-/** Palette index → color (-1 = the macOS accent). */
-export function paletteColor(idx: number, accent: string): string {
-  return idx >= 0 ? (ICON_PALETTE[idx]?.color ?? accent) : accent
-}
-
 /** Icon color for a node kind: one chosen color, or one per kind (Settings → Appearance). */
 export function useIconColor(): (kind: NodeKind) => string {
   const idx = useStore((s) => s.settings.iconColor)
   const mode = useStore((s) => s.settings.iconColorMode)
   const types = useStore((s) => s.settings.typeColors)
+  const custom = useStore((s) => s.settings.iconCustomColor)
+  const typeCustom = useStore((s) => s.settings.typeCustomColors)
   const accent = useStore((s) => s.accent)
-  return (kind) => paletteColor(mode === 'type' ? (types?.[kind] ?? -1) : idx, accent)
+  return (kind) =>
+    mode === 'type'
+      ? paletteColor(types?.[kind] ?? -1, accent, typeCustom?.[kind])
+      : paletteColor(idx, accent, custom)
 }

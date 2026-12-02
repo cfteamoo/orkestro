@@ -229,7 +229,7 @@ export function Select<T extends string>({
     <select
       value={value}
       onChange={(e) => onChange(e.target.value as T)}
-      className="mac-field w-full !pr-6"
+      className="mac-field w-full"
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -273,7 +273,7 @@ export function InheritedSelect<T extends string>({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as T | 'default')}
-        className="mac-field w-full !pr-6"
+        className="mac-field w-full"
         style={{ color: isDefault ? 'var(--text-2)' : undefined }}
       >
         <option value="default">{L.common.default(inheritedLabel)}</option>

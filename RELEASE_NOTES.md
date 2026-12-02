@@ -1,3 +1,12 @@
+## Orkestro 1.23 — select arrows and your own icon color
+
+- **Select fields draw their arrow 10 px from the right edge** (before it sat at the very edge),
+  in every settings and properties dialog.
+- **Your own icon color**: after the color dots in Settings → Connection list → Icons there is one
+  more, “Your own color…”. A click opens the macOS Colors window (wheel, pipette, sliders, hex);
+  the icons take the color at once and the dot shows it. Works per type too (folders, RDP, SSH,
+  FTP/SFTP).
+
 ## Orkestro 1.22 — VPN menu and switching settings
 
 - **The VPN button in the tab bar opens a menu right under it** instead of a dialog in the middle

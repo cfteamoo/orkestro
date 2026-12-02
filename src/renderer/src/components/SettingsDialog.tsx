@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type {
   ToolbarButton,
   Theme,
@@ -36,6 +36,7 @@ import { useStore } from '../store'
 import { useT } from '../i18n'
 import { Modal, Card, Row, Toggle, Select, SliderRow } from './ui'
 import { ICON_PALETTE } from '../icons'
+import { CUSTOM_COLOR } from '../colors'
 
 type Section = 'general' | 'appearance' | 'rdp' | 'terminal' | 'files' | 'vpn' | 'toolbar' | 'security' | 'updates'
 
@@ -113,11 +114,30 @@ function General() {
   )
 }
 
-/** Color dots like macOS Accent color: the system accent, then the palette. */
-function Swatches({ value, accent, onChange }: { value: number; accent: string; onChange: (idx: number) => void }) {
+/**
+ * Color dots like macOS Accent color: the system accent, the palette, then your own color — a click
+ * on it opens the macOS Colors window (the color input of Chromium).
+ */
+function Swatches({
+  value,
+  accent,
+  custom,
+  onChange,
+  onCustom
+}: {
+  value: number
+  accent: string
+  custom: string
+  onChange: (idx: number) => void
+  onCustom: (hex: string) => void
+}) {
   const L = useT()
+  const ring = '0 0 0 2px var(--card), 0 0 0 4px rgba(128,128,128,0.6)'
+  // The Colors window sends every change while you drag in it: the vault is written once it settles.
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
   return (
-    <div className="flex gap-[7px]">
+    <div className="flex items-center gap-[7px]">
       {[{ name: L.settings.systemColor, color: accent }, ...ICON_PALETTE].map((c, i) => {
         const idx = i - 1
         return (
@@ -128,11 +148,35 @@ function Swatches({ value, accent, onChange }: { value: number; accent: string; 
             className="h-[18px] w-[18px] shrink-0 rounded-full"
             style={{
               background: idx === -1 ? 'conic-gradient(#ff5257,#f7821b,#ffc600,#62ba46,#007aff,#a550a7,#ff5257)' : c.color,
-              boxShadow: value === idx ? '0 0 0 2px var(--card), 0 0 0 4px rgba(128,128,128,0.6)' : undefined
+              boxShadow: value === idx ? ring : undefined
             }}
           />
         )
       })}
+      <label
+        title={L.settings.customColor}
+        className="relative flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full"
+        style={{
+          background: custom || undefined,
+          border: custom ? undefined : '1.5px dashed var(--text-3)',
+          boxShadow: value === CUSTOM_COLOR ? ring : undefined,
+          color: 'var(--text-3)'
+        }}
+      >
+        {!custom && <span className="text-[12px] leading-none">+</span>}
+        <input
+          type="color"
+          value={custom || '#007aff'}
+          onClick={() => custom && onChange(CUSTOM_COLOR)}
+          onChange={(e) => {
+            const hex = e.target.value
+            clearTimeout(timer.current)
+            timer.current = setTimeout(() => onCustom(hex), 250)
+          }}
+          className="absolute inset-0 h-full w-full cursor-default opacity-0"
+          aria-label={L.settings.customColor}
+        />
+      </label>
     </div>
   )
 }
@@ -233,7 +277,13 @@ function ListSettings() {
         </Row>
         {s.iconColorMode === 'single' ? (
           <Row label={L.settings.color}>
-            <Swatches value={s.iconColor} accent={accent} onChange={(iconColor) => update({ iconColor })} />
+            <Swatches
+              value={s.iconColor}
+              accent={accent}
+              custom={s.iconCustomColor}
+              onChange={(iconColor) => update({ iconColor })}
+              onCustom={(iconCustomColor) => update({ iconCustomColor, iconColor: CUSTOM_COLOR })}
+            />
           </Row>
         ) : (
           (['folder', 'rdp', 'ssh', 'ftp'] as const).map((k) => (
@@ -241,7 +291,16 @@ function ListSettings() {
               <Swatches
                 value={s.typeColors[k]}
                 accent={accent}
+                custom={s.typeCustomColors?.[k] ?? ''}
                 onChange={(v) => update({ typeColors: { ...s.typeColors, [k]: v } })}
+                onCustom={(hex) => {
+                  // The latest settings: several kinds may be changed one after another.
+                  const cur = useStore.getState().settings
+                  update({
+                    typeCustomColors: { ...cur.typeCustomColors, [k]: hex },
+                    typeColors: { ...cur.typeColors, [k]: CUSTOM_COLOR }
+                  })
+                }}
               />
             </Row>
           ))

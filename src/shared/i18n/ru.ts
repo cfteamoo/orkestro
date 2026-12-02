@@ -353,6 +353,7 @@ export const ru: Strings = {
     iconsHint: 'Цвет и толщина иконок в списке подключений.',
     color: 'Цвет',
     systemColor: 'Системный',
+    customColor: 'Свой цвет…',
     weight: 'Толщина',
     order: 'Порядок',
     orderHint: 'Вручную — перетаскиванием.',

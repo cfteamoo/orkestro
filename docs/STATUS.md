@@ -187,6 +187,13 @@ Kept up to date for the owner and for future sessions.
   `confirmSwitch` when asking is off; the second toggle is disabled while the first is off
   (`Toggle` got `disabled`).
 
+- **1.23 — select arrows and your own icon color.** `select.mac-field` draws its own chevron
+  (appearance:none, grey SVG background 10 px from the right, padding-right 30 px; the `!pr-6`
+  classes are gone). Icon color index -2 = your own color: `iconCustomColor` and
+  `typeCustomColors` (#rrggbb, '' = none), resolved by `paletteColor` (now in renderer/colors.ts,
+  tested); the swatch row ends with a dot holding a hidden `<input type="color">` (the macOS Colors
+  window in Electron — unverified on a Mac); changes are written 250 ms after the last one.
+
 ## Waiting for the owner
 
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
