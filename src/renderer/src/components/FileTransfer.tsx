@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AUTO_DOWNLOAD_LIMIT, SpeedMeter } from '@shared/clipfiles'
+import { SpeedMeter } from '@shared/clipfiles'
 import { formatBytes } from '@shared/i18n'
 import { useStore } from '../store'
 import { useT } from '../i18n'
@@ -11,6 +11,7 @@ const ERROR_HIDE_MS = 10000
 /** Clipboard file transfer card of an RDP session (shown in the notification corner, see App). */
 export function FileTransfer({ sessionId }: { sessionId: string }) {
   const t = useStore((s) => s.fileTransfers[sessionId])
+  const autoMb = useStore((s) => s.settings.rdpAutoDownloadMb)
   const L = useT()
   const fb = (n: number) => formatBytes(n, L)
   const meter = useRef<{ key: string; m: SpeedMeter } | null>(null)
@@ -59,7 +60,7 @@ export function FileTransfer({ sessionId }: { sessionId: string }) {
 
   if (t.kind === 'offer') {
     title = L.files.copiedOnServer(t.label)
-    detail = L.files.bigSet(fb(t.bytes), fb(AUTO_DOWNLOAD_LIMIT))
+    detail = autoMb > 0 ? L.files.bigSet(fb(t.bytes), fb(autoMb * 1024 * 1024)) : L.files.askSet(fb(t.bytes))
     actions = (
       <>
         <Btn onClick={() => rdp.filesDismiss(sessionId)}>{L.files.notNeeded}</Btn>

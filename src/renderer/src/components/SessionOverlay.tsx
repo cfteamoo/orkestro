@@ -33,7 +33,7 @@ export function SessionOverlay({ tab }: { tab: Tab }) {
   // The server's certificate or key needs a decision (also while an SSH tab reconnects).
   if (trustAsk) {
     return (
-      <div className="absolute inset-0 z-10 flex items-center justify-center p-8" style={{ background: 'var(--content)' }}>
+      <div className="absolute inset-0 z-10 flex items-center justify-center p-8" style={{ background: 'var(--pane)' }}>
         <TrustCard request={trustAsk} />
       </div>
     )
@@ -71,7 +71,7 @@ export function SessionOverlay({ tab }: { tab: Tab }) {
   }
 
   return (
-    <div className="absolute inset-0 z-10 flex items-center justify-center p-8" style={{ background: 'var(--content)' }}>
+    <div className="absolute inset-0 z-10 flex items-center justify-center p-8" style={{ background: 'var(--pane)' }}>
       {tab.status === 'connecting' && (
         <div className="flex flex-col items-center gap-3 text-[13px]" style={{ color: 'var(--text)' }}>
           <svg

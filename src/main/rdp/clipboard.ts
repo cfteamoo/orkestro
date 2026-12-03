@@ -9,12 +9,13 @@
 // table copied as text and as a picture goes as text — the same rule as for server copies.
 //
 // Files, server → Mac: the helper announces the files copied on the server. Sets up to
-// AUTO_DOWNLOAD_LIMIT are downloaded right away into a temporary folder; larger ones wait
-// for Download in the UI. When the download finishes, the files are put on the Mac
+// Settings → Notifications' limit (10 MB out of the box) are downloaded right away into a
+// temporary folder; larger ones wait for Download in the UI. When the download finishes, the files are put on the Mac
 // clipboard, ready to paste in Finder.
 // Files, Mac → server: paths copied in Finder are sent to the helper, which offers them to
 // the server; the server pulls the contents while pasting.
-// Sets up to QUIET_TRANSFER_LIMIT go either way without a card in the tab; errors still show.
+// Whether a card shows in the tab follows Settings → Notifications (always, over 1 MB, never);
+// errors and sets waiting for Download always show.
 //
 // Images, server → Mac: the helper sends the server's PNG or DIB (turned into PNG here).
 // Images, Mac → server: the helper offers PNG and DIB; when the server pastes, it asks for the
@@ -26,9 +27,8 @@
 
 import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { showTransfer, type TransferNotice } from '@shared/model'
 import {
-  AUTO_DOWNLOAD_LIMIT,
-  QUIET_TRANSFER_LIMIT,
   describeSet,
   parseFileList,
   summarize,
@@ -51,6 +51,14 @@ const WATCH_CHECK_MS = 2500
 const EMPTY_RECHECK_MS = 300
 
 export type ImageFormat = 'png' | 'dib'
+
+/** Settings → Notifications for RDP file copies. */
+export interface TransferPrefs {
+  card: TransferNotice
+  /** Download right away up to this many MB; 0 = always ask. */
+  autoDownloadMb: number
+}
+const DEFAULT_PREFS: TransferPrefs = { card: 'all', autoDownloadMb: 10 }
 
 /** Reports Mac clipboard changes; see pbwatch.ts. */
 export interface ChangeWatch {
@@ -97,7 +105,10 @@ export class ClipboardSync {
     private mac: MacClipboard,
     private emit: (e: RdpFileEvent) => void,
     private tempRoot: string,
-    private newWatch: WatchFactory | null
+    private newWatch: WatchFactory | null,
+    private prefs: () => TransferPrefs = () => DEFAULT_PREFS,
+    /** Every transfer step, shown in the tab or not (Dock progress, notifications). */
+    private onTransfer: (e: RdpFileEvent) => void = () => {}
   ) {
     // Downloads from a previous run are no longer on the clipboard.
     this.cleanup()
@@ -301,9 +312,10 @@ export class ClipboardSync {
     const list = parseFileList(listText)
     if (!list.length) return
     const summary = summarize(list)
-    const offer: Offer = { summary, label: describeSet(summary, T()), quiet: summary.bytes <= QUIET_TRANSFER_LIMIT }
+    const { card, autoDownloadMb } = this.prefs()
+    const offer: Offer = { summary, label: describeSet(summary, T()), quiet: !showTransfer(card, summary.bytes) }
     this.offers.set(sessionId, offer)
-    if (summary.bytes <= AUTO_DOWNLOAD_LIMIT) this.download(sessionId)
+    if (autoDownloadMb > 0 && summary.bytes <= autoDownloadMb * 1024 * 1024) this.download(sessionId)
     else this.emit({ sessionId, kind: 'offer', label: offer.label, files: summary.files, bytes: summary.bytes })
   }
 
@@ -322,14 +334,14 @@ export class ClipboardSync {
     offer.dir = dir
     // A small set comes without a card; an older card (another copy) would no longer be true.
     if (offer.quiet) this.emit({ sessionId, kind: 'clear' })
-    else this.emit({ sessionId, kind: 'progress', direction: 'download', label: offer.label, done: 0, total: offer.summary.bytes })
+    this.show({ sessionId, kind: 'progress', direction: 'download', label: offer.label, done: 0, total: offer.summary.bytes }, offer.quiet)
     this.rdp.filesDownload(sessionId, dir)
   }
 
   dismiss(sessionId: string): void {
     this.offers.delete(sessionId)
     this.rdp.filesDismiss(sessionId)
-    this.emit({ sessionId, kind: 'clear' })
+    this.show({ sessionId, kind: 'clear' }, false)
   }
 
   progress(sessionId: string, p: RdpFileProgress): void {
@@ -339,12 +351,12 @@ export class ClipboardSync {
     this.lastProgress.set(sessionId, now)
     if (p.direction === 'download') {
       const offer = this.offers.get(sessionId)
-      if (!offer?.dir || offer.quiet) return
-      this.emit({ sessionId, kind: 'progress', direction: 'download', label: offer.label, done: p.done, total: p.total })
+      if (!offer?.dir) return
+      this.show({ sessionId, kind: 'progress', direction: 'download', label: offer.label, done: p.done, total: p.total }, offer.quiet)
     } else {
-      if (p.total <= QUIET_TRANSFER_LIMIT) return // small files pasted on the server: no card
+      const quiet = !showTransfer(this.prefs().card, p.total) // files pasted on the server
       const counts = { sessionId, direction: 'upload' as const, label: this.localLabel, done: p.done, total: p.total }
-      this.emit(finished ? { ...counts, kind: 'done' } : { ...counts, kind: 'progress' })
+      this.show(finished ? { ...counts, kind: 'done' } : { ...counts, kind: 'progress' }, quiet)
     }
   }
 
@@ -359,7 +371,7 @@ export class ClipboardSync {
       names = []
     }
     if (!names.length) {
-      this.emit({ sessionId, kind: 'error', message: 'not-downloaded' })
+      this.fail(sessionId, 'not-downloaded')
       return
     }
     const paths = names.map((n) => join(dir, n))
@@ -368,20 +380,30 @@ export class ClipboardSync {
     try {
       await this.mac.writeFiles(paths)
     } catch {
-      this.emit({ sessionId, kind: 'error', message: 'clipboard-failed' })
+      this.fail(sessionId, 'clipboard-failed')
       return
     }
     // On to the other servers (they pull the files from the Mac when pasting).
     const others = this.others(sessionId)
     if (others.length) this.sendFiles(others, paths)
     const total = offer?.summary.bytes ?? 0
-    if (offer?.quiet) return
-    this.emit({ sessionId, kind: 'done', direction: 'download', label: offer?.label ?? names[0]!, done: total, total })
+    const done: RdpFileEvent = { sessionId, kind: 'done', direction: 'download', label: offer?.label ?? names[0]!, done: total, total }
+    this.show(done, !!offer?.quiet)
   }
 
   failed(sessionId: string, message: string): void {
     if (!message.startsWith('image-')) this.offers.delete(sessionId)
-    this.emit({ sessionId, kind: 'error', message })
+    this.fail(sessionId, message)
+  }
+
+  /** A transfer step: always reported, shown in the tab unless quiet. */
+  private show(e: RdpFileEvent, quiet: boolean): void {
+    this.onTransfer(e)
+    if (!quiet) this.emit(e)
+  }
+
+  private fail(sessionId: string, message: string): void {
+    this.show({ sessionId, kind: 'error', message }, false)
   }
 
   // ---- Mac → server ----

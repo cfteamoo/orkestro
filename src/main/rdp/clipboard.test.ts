@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RdpFileEvent } from '@shared/ipc'
-import { ClipboardSync, type ChangeWatch } from './clipboard'
+import { ClipboardSync, type ChangeWatch, type TransferPrefs } from './clipboard'
 import { isPng } from './image'
 import type { RdpManager } from './manager'
 import type { Bitmap, MacClip, MacClipboard } from './macclip'
@@ -68,7 +68,10 @@ class FakeRdp {
   filesLocal(id: string, paths: string[]) {
     this.sent.push([id, 'files', paths])
   }
-  filesDownload() {}
+  downloads: string[] = []
+  filesDownload(id: string) {
+    this.downloads.push(id)
+  }
   filesDismiss() {}
   take() {
     const s = this.sent
@@ -110,8 +113,10 @@ let rdp: FakeRdp
 let events: RdpFileEvent[]
 let watch: FakeWatch | null
 let sync: ClipboardSync
+let prefs: TransferPrefs
 
 function setup(withWatch = true) {
+  prefs = { card: 'all', autoDownloadMb: 10 }
   mac = new FakeMac()
   rdp = new FakeRdp()
   events = []
@@ -126,7 +131,8 @@ function setup(withWatch = true) {
           watch = new FakeWatch(onChange, onFail)
           return watch
         }
-      : null
+      : null,
+    () => prefs
   )
   rdp.ready.add('A').add('B')
   sync.start()
@@ -278,8 +284,49 @@ describe('ClipboardSync', () => {
     expect(rdp.take()).toEqual([])
   })
 
-  it('shows no card for files up to 1 MB either way, but does for larger ones and for errors', async () => {
+  it('shows a card for any files out of the box', async () => {
     setup()
+    const dir = join(temp, 'any')
+    mkdirSync(dir)
+    writeFileSync(join(dir, 'a.txt'), 'a')
+    sync.remoteFiles('A', '0\t1\ta.txt\n')
+    await sync.downloaded('A', dir)
+    expect(events.map((e) => e.kind)).toEqual(['progress', 'done'])
+    events = []
+    sync.progress('A', { direction: 'upload', index: 0, count: 1, done: 500, total: 500 })
+    expect(events.map((e) => e.kind)).toEqual(['done'])
+  })
+
+  it('never shows a card when set so, except errors and sets waiting for Download', async () => {
+    setup()
+    prefs.card = 'never'
+    sync.remoteFiles('A', `0\t${20 * 1024 * 1024}\tbig.bin\n`) // over 10 MB: asks
+    expect(events.map((e) => e.kind)).toEqual(['offer'])
+    events = []
+    sync.progress('B', { direction: 'upload', index: 0, count: 1, done: 3 * 1024 * 1024, total: 3 * 1024 * 1024 })
+    sync.failed('A', 'not-downloaded')
+    expect(events.map((e) => e.kind)).toEqual(['error'])
+  })
+
+  it('downloads right away up to the chosen size, or always asks', () => {
+    setup()
+    prefs.autoDownloadMb = 1
+    sync.remoteFiles('A', `0\t${2 * 1024 * 1024}\tb.bin\n`)
+    expect(events.map((e) => e.kind)).toEqual(['offer'])
+    expect(rdp.downloads).toEqual([])
+    prefs.autoDownloadMb = 0
+    events = []
+    sync.remoteFiles('A', '0\t1\ta.txt\n')
+    expect(events.map((e) => e.kind)).toEqual(['offer'])
+    prefs.autoDownloadMb = 100
+    events = []
+    sync.remoteFiles('A', `0\t${50 * 1024 * 1024}\tc.bin\n`)
+    expect(events.map((e) => e.kind)).toEqual(['progress'])
+  })
+
+  it('with "over 1 MB" shows no card for smaller files either way, but does for larger ones and for errors', async () => {
+    setup()
+    prefs.card = 'large'
     const dir = join(temp, 'small')
     mkdirSync(dir)
     writeFileSync(join(dir, 'a.txt'), 'a')

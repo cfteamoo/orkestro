@@ -1,3 +1,36 @@
+## Orkestro 1.24 — new tabs, macOS-style settings, notifications
+
+Tabs and windows
+- **Flat tabs of equal width** across the whole bar, with thin lines between them. The active tab
+  is tinted with the accent color, its icon and title are in the accent color, and it has an
+  accent underline. With many tabs they shrink and the titles end with “…”; the × appears when the
+  pointer is over a tab. The connected VPNs sit in a segment of their own at the right.
+- **Home and the connecting screen are light grey** (like the tab bar) instead of white. The dark
+  theme is unchanged.
+- **The red/yellow/green window buttons line up with the sidebar toolbar icons** (they sat 3 pt
+  higher) and follow the toolbar size and labels.
+- **Thinner scrollbars** (6 px) that fade out smoothly after scrolling.
+
+Settings
+- **Settings look like macOS app settings**: a row of sections with icons at the top — General,
+  Appearance, RDP, SSH, FTP/SFTP, VPN, Notifications, Security. Updates are now in General, the
+  toolbar in Appearance.
+- **Hints are never cut**: each hint is a line of its own under its setting, across the whole
+  card — in Settings and in connection and folder properties.
+- **New section: Notifications.**
+  - *RDP → File copy card*: for any files (as out of the box now), from 1 MB, or don’t show.
+    Errors and sets waiting for Download always show.
+  - *RDP → Download right away*: sets up to 1, 10 (as before), 50 or 100 MB, or always ask.
+  - *FTP/SFTP → Transfers panel*: for any files (as before), from 1 MB, or don’t show.
+  - *A macOS notification when a download finishes* while Orkestro is in the background (on).
+  - *Progress on the Dock icon* while files are copied (on).
+
+Fixes
+- **VPNs with long names are in the list again.** macOS cuts long names (closing quote and all),
+  so such VPNs were missing; names with spaces at the start or end work too.
+- **An SSH or SFTP session notices a dropped connection in about 10 seconds** (it took about a
+  minute), for example when the VPN goes down.
+
 ## Orkestro 1.23 — select arrows and your own icon color
 
 - **Select fields draw their arrow 10 px from the right edge** (before it sat at the very edge),

@@ -42,6 +42,44 @@ describe('VPN list parsing', () => {
     expect(parseStatus('Connected\nExtended Status <dictionary> {')).toBe('connected')
     expect(parseStatus('Disconnected\n')).toBe('disconnected')
   })
+  it('long names cut without the closing quote, and names with spaces around them', () => {
+    // Lines as the owner's Mac prints them (4 Dec 2026).
+    const nc = [
+      '* (Disconnected)   20AC4C92-78F7-4A67-8ED9-938C27376EED PPP --> L2TP       "Тест"                           [PPP:L2TP]',
+      '* (Disconnected)   728C10F6-7A57-478A-B894-A712629AB439 PPP --> L2TP       "Mikrotik CCR2004-1G-12S+2XS DC Netrack (CF-17 [PPP:L2TP]',
+      '* (Disconnected)   30950D08-D928-4CD1-9F0E-1F4E56DE22CF PPP --> VITURE Beast XR Glasses "VITURE Beast XR Glasses"        [PPP:Modem]',
+      '* (Disconnected)   97776329-E9AC-4F1F-96D0-2F085975FD60 PPP --> L2TP       "РЕЗЕРВ ЦДЗ Папафуд Катран Родис и Апети (CF-14 [PPP:L2TP]',
+      '* (Disconnected)   09596E4D-5C24-4E4F-9BD5-000161100AE0 PPP --> L2TP       " Неовелл  (CF-09)"              [PPP:L2TP]',
+      '* (Disconnected)   5E087F29-DEE4-4101-AB3C-181978FEAD9A PPP --> L2TP       "  ЛФБ (CF-03) "                 [PPP:L2TP]',
+      '* (Disconnected)   938C2A1D-323C-46C9-AFE8-7E5853731C7D PPP --> L2TP       "Два настроения - Титков сервер (CF-2 [PPP:L2TP]'
+    ].join('\n')
+    const services = [
+      'An asterisk (*) denotes that a network service is disabled.',
+      'Тест',
+      'Mikrotik CCR2004-1G-12S+2XS DC Netrack (CF-17)',
+      'РЕЗЕРВ ЦДЗ Папафуд Катран Родис и Апети (CF-14)',
+      ' Неовелл  (CF-09)',
+      '  ЛФБ (CF-03) ',
+      'Два настроения - Титков сервер (CF-21)'
+    ].join('\n')
+    const list = mergeVpnList(nc, services)
+    expect(list.map((v) => v.name).sort()).toEqual(
+      [
+        'Mikrotik CCR2004-1G-12S+2XS DC Netrack (CF-17)',
+        'Тест',
+        'РЕЗЕРВ ЦДЗ Папафуд Катран Родис и Апети (CF-14)',
+        ' Неовелл  (CF-09)',
+        '  ЛФБ (CF-03) ',
+        'Два настроения - Титков сервер (CF-21)'
+      ].sort()
+    )
+    expect(list.find((v) => v.name.startsWith('Mikrotik'))!.id).toBe('728C10F6-7A57-478A-B894-A712629AB439')
+  })
+  it('a name cut in the middle of a letter still finds its service', () => {
+    expect(fullName('Кенгуру Exchnage и Терминал (CF-04\uFFFD', ['Кенгуру Exchnage и Терминал (CF-04)'])).toBe(
+      'Кенгуру Exchnage и Терминал (CF-04)'
+    )
+  })
   it('ambiguous prefix keeps the short name', () => {
     expect(fullName('Office', ['Office A', 'Office B'])).toBe('Office')
   })

@@ -105,34 +105,33 @@ export function Row({
 }) {
   const layout = useContext(RowLayoutContext)
   return (
-    <div
-      className="flex min-h-[38px] items-center gap-4 px-3 py-[6px] [&+&]:border-t"
-      style={{ borderColor: 'var(--separator)' }}
-    >
-      <div className="min-w-0 flex-1">
-        <div>{label}</div>
-        {hint && (
-          <div className="truncate text-[11px]" style={{ color: 'var(--text-2)' }} title={hint}>
-            {hint}
-          </div>
-        )}
-      </div>
-      <div
-        className={`relative flex shrink-0 items-center gap-2 ${end ? 'justify-end' : 'justify-start'}`}
-        style={{ width: layout.control }}
-      >
-        {actions ? (
-          <div className="relative flex w-full items-center">
-            {/* The field keeps room on the right for its buttons. */}
-            <div className="w-full" style={{ ['--field-actions' as string]: `${actionsCount * 24 + 8}px` }}>
-              {children}
+    // The hint is a line of its own under the label and the control, across the whole card, so
+    // it is never cut.
+    <div className="px-3 py-[6px] [&+&]:border-t" style={{ borderColor: 'var(--separator)' }}>
+      <div className="flex min-h-[26px] items-center gap-4">
+        <div className="min-w-0 flex-1">{label}</div>
+        <div
+          className={`relative flex shrink-0 items-center gap-2 ${end ? 'justify-end' : 'justify-start'}`}
+          style={{ width: layout.control }}
+        >
+          {actions ? (
+            <div className="relative flex w-full items-center">
+              {/* The field keeps room on the right for its buttons. */}
+              <div className="w-full" style={{ ['--field-actions' as string]: `${actionsCount * 24 + 8}px` }}>
+                {children}
+              </div>
+              <div className="absolute right-[3px] top-1/2 flex -translate-y-1/2 items-center">{actions}</div>
             </div>
-            <div className="absolute right-[3px] top-1/2 flex -translate-y-1/2 items-center">{actions}</div>
-          </div>
-        ) : (
-          children
-        )}
+          ) : (
+            children
+          )}
+        </div>
       </div>
+      {hint && (
+        <div className="mt-[3px] mb-[1px] text-[11px] leading-[15px]" style={{ color: 'var(--text-2)' }}>
+          {hint}
+        </div>
+      )}
     </div>
   )
 }

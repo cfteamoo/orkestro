@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard, dialog, type WebContents } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard, dialog, Notification, type WebContents } from 'electron'
 import { execFile } from 'node:child_process'
 import { join, basename } from 'node:path'
 import { existsSync } from 'node:fs'
@@ -12,6 +12,8 @@ import { loadWindowState, initialSize, trackWindowState } from './windowState'
 import { pickRdm, importPicked, exportRdmFile, unlockShare, exportShareFile } from './rdm/service'
 import { SshManager } from './ssh/manager'
 import { VpnController, listVpns } from './vpn'
+import { TransferWatch } from './transfers'
+import { trafficLightPosition } from '@shared/toolbar'
 import { resolveVpn, companyVpns } from '@shared/vpn'
 import { RdpManager } from './rdp/manager'
 import type { SshOpenRequest, RdpOpenRequest, FilesOpenRequest } from '@shared/ipc'
@@ -24,7 +26,7 @@ import { macClipboard } from './rdp/macclip'
 import { PasteboardWatch } from './rdp/pbwatch'
 import { Trust, describeSshKey, describeCert, parseChain, chainTrusted } from './trust'
 import type { TLSSocket } from 'node:tls'
-import { checkOn } from '@shared/model'
+import { checkOn, DEFAULT_SETTINGS } from '@shared/model'
 import { loadLang, setLang, T } from './i18n'
 import { log } from './log'
 import { copySecret } from './secret'
@@ -71,6 +73,31 @@ let rdp: RdpManager | null = null
 let clipSync: ClipboardSync | null = null
 let vpnCtl: VpnController | null = null
 let files: FilesManager | null = null
+/** Dock progress and "download finished" notifications (Settings → Notifications). */
+const transfers = new TransferWatch({
+  progress: (f) => {
+    if (win && !win.isDestroyed()) win.setProgressBar(f)
+  },
+  notify: (body) => {
+    if (!Notification.isSupported()) return
+    const n = new Notification({ title: T().main.downloadDone, body, silent: false })
+    n.on('click', () => {
+      win?.show()
+      win?.focus()
+    })
+    n.show()
+  },
+  focused: () => !!win && !win.isDestroyed() && win.isFocused(),
+  prefs: () => {
+    try {
+      const s = vault.getSettings()
+      return { notifyDownloads: s.notifyDownloads, dockProgress: s.dockProgress }
+    } catch {
+      return { notifyDownloads: DEFAULT_SETTINGS.notifyDownloads, dockProgress: DEFAULT_SETTINGS.dockProgress }
+    }
+  },
+  files: (n) => T().files.items(n)
+})
 let quitting = false
 /** The user agreed to close the open connections (quit or close the window). */
 let closeConfirmed = false
@@ -157,6 +184,12 @@ function startVpnWatch(): void {
   }, 3000)
 }
 
+/** The red/yellow/green buttons line up with the sidebar toolbar icons (its size and labels). */
+function placeWindowButtons(s: Settings): void {
+  if (process.platform !== 'darwin' || !win || win.isDestroyed()) return
+  win.setWindowButtonPosition(trafficLightPosition(s.toolbarSize, s.toolbarLabels))
+}
+
 function rebuildMenu(): void {
   buildMenu((cmd) => win?.webContents.send(IPC.menu, cmd))
 }
@@ -185,7 +218,7 @@ function createWindow(): void {
     minHeight: 480,
     show: false,
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 14, y: 12 },
+    trafficLightPosition: trafficLightPosition('small', false), // moved to the settings' toolbar size once the vault is open
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff',
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
@@ -234,6 +267,7 @@ function createWindow(): void {
       if (status === 'closed' || status === 'error') {
         releaseKeys(sessionId)
         clipSync?.sessionClosed(sessionId)
+        transfers.end(sessionId)
         void vpnCtl?.release(sessionId)
       }
     },
@@ -251,8 +285,12 @@ function createWindow(): void {
   })
   files = new FilesManager(
     {
-      transfer: (e) => emit(IPC.filesTransfer, e),
+      transfer: (e) => {
+        transfers.files(e)
+        emit(IPC.filesTransfer, e)
+      },
       lost: (sessionId, message) => {
+        transfers.end(sessionId)
         log.info(`files ${sessionId.slice(0, 8)} connection lost`, message ?? '')
         emit(IPC.filesStatus, { sessionId, status: 'closed', message })
         files?.close(sessionId)
@@ -268,7 +306,12 @@ function createWindow(): void {
     macClipboard,
     (e) => emit(IPC.rdpFiles, e),
     join(app.getPath('temp'), 'Orkestro-clipboard'),
-    process.platform === 'darwin' ? (onChange, onFail) => new PasteboardWatch(onChange, onFail) : null
+    process.platform === 'darwin' ? (onChange, onFail) => new PasteboardWatch(onChange, onFail) : null,
+    () => {
+      const s = vault.getSettings()
+      return { card: s.rdpTransferCard, autoDownloadMb: s.rdpAutoDownloadMb }
+    },
+    (e) => transfers.rdp(e)
   )
 
   trackWindowState(win, winState)
@@ -494,6 +537,7 @@ function registerFilesIpc(): void {
     trust.cancel(id)
     declined.delete(id)
     files?.close(id)
+    transfers.end(id)
     void vpnCtl?.release(id)
   })
   ipcMain.on(IPC.filesShow, (_e, path: string) => {
@@ -610,6 +654,7 @@ function registerIpc(): void {
     try {
       const status = await vault.open()
       applyTheme(vault.getSettings())
+      placeWindowButtons(vault.getSettings())
       if (status !== 'locked') applyLang(vault.getSettings())
       startAutoBackup()
       return { status, hasMasterPassword: vault.hasMasterPassword, path: vault.path }
@@ -640,8 +685,10 @@ function registerIpc(): void {
   ipcMain.handle(IPC.vaultSaveSettings, (_e, settings: Settings) =>
     saved(async () => {
       applyTheme(settings)
+      placeWindowButtons(settings)
       applyLang(settings)
       await vault.saveSettings(settings)
+      transfers.refresh()
     })
   )
   ipcMain.handle(IPC.vaultEncrypt, (_e, plaintext: string) => vault.encrypt(plaintext))

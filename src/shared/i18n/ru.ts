@@ -317,7 +317,8 @@ export const ru: Strings = {
       toolbar: 'Панель инструментов',
       security: 'Безопасность',
       updates: 'Обновления',
-      files: 'FTP/SFTP'
+      files: 'FTP/SFTP',
+      notifications: 'Уведомления'
     },
     files: {
       hint: 'SFTP для SSH-подключения открывается по правой кнопке → «Открыть SFTP». Для серверов только с доступом к файлам создайте FTP/SFTP-подключение. Файлы открываются в новой вкладке.',
@@ -429,6 +430,23 @@ export const ru: Strings = {
     vpnSwitchOthers: 'Отключать VPN другой компании',
     vpnSwitchOthersHint: 'Перед подключением VPN компании. Выключено: Orkestro только подключает нужный VPN, а старый macOS может отключить сама.',
     vpnAskSwitch: 'Спрашивать перед переключением',
+    notify: {
+      any: 'Для любых файлов',
+      large: 'От 1 МБ',
+      never: 'Не показывать',
+      rdpCard: 'Окно копирования файлов',
+      rdpCardHint: 'Карточка в правом нижнем углу вкладки RDP, пока файлы копируются через буфер обмена. Ошибки и наборы, ждущие «Скачать», показываются всегда.',
+      autoDownload: 'Скачивать сразу',
+      autoDownloadHint: 'Файлы, скопированные на сервере, до этого размера попадают на Mac без вопроса; наборы побольше ждут «Скачать».',
+      mb: (n) => `Наборы до ${n} МБ`,
+      alwaysAsk: 'Всегда спрашивать',
+      filesPanel: 'Панель «Передачи»',
+      filesPanelHint: 'Список передач под файлами во вкладках FTP и SFTP. Ошибки показываются всегда.',
+      downloadDone: 'Уведомлять о завершении скачивания',
+      downloadDoneHint: 'Уведомление macOS, когда Orkestro в фоне.',
+      dock: 'Прогресс на значке в Dock',
+      dockHint: 'Полоска на значке Orkestro, пока копируются файлы.'
+    },
     terminalHint: 'Цвета терминала SSH. На отдельном подключении можно задать свой вариант в его свойствах.',
     termThemes: { app: 'Как тема программы', dark: 'Всегда тёмная', light: 'Всегда светлая' },
     terminal: 'Терминал',
@@ -560,6 +578,7 @@ export const ru: Strings = {
   files: {
     copiedOnServer: (label) => `На сервере скопировано: ${label}`,
     bigSet: (size, limit) => `${size} — больше ${limit}, скачать?`,
+    askSet: (size) => `${size} — скачать?`,
     notNeeded: 'Не нужно',
     downloading: (label) => `Загрузка с сервера: ${label}`,
     uploading: (label) => `Отправка на сервер: ${label}`,
@@ -657,6 +676,7 @@ export const ru: Strings = {
     quitDetail: 'Они будут отключены.',
     quitButton: 'Закрыть',
     windowClosed: 'окно закрыто',
+    downloadDone: 'Скачивание завершено',
     connectionNotFound: 'подключение не найдено',
     needUser: 'нужен пользователь',
     decryptFailed: 'не удалось расшифровать пароль',

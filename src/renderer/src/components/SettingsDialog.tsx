@@ -26,60 +26,91 @@ import type {
   FilesConflict,
   FilesDoubleClick,
   FtpEncryption,
-  RdpInputMode
+  RdpInputMode,
+  TransferNotice
 } from '@shared/model'
-import { PERF_KEYS, MOD_KEYS, RDP_RESOLUTIONS, FTP_ENCRYPTIONS } from '@shared/model'
+import { PERF_KEYS, MOD_KEYS, RDP_RESOLUTIONS, FTP_ENCRYPTIONS, AUTO_DOWNLOAD_CHOICES } from '@shared/model'
 import { ALL_TOOLBAR_BUTTONS } from '@shared/model'
 import type { UpdateInfo, BackupInfo } from '@shared/ipc'
 import { LANGUAGES, formatBytes, type Lang, type Strings } from '@shared/i18n'
 import { useStore } from '../store'
 import { useT } from '../i18n'
 import { Modal, Card, Row, Toggle, Select, SliderRow } from './ui'
-import { ICON_PALETTE } from '../icons'
+import { ICON_PALETTE, GearIcon, PaletteIcon, RdpIcon, SshIcon, FtpIcon, GlobeIcon, BellIcon, LockIcon } from '../icons'
 import { CUSTOM_COLOR } from '../colors'
 
-type Section = 'general' | 'appearance' | 'rdp' | 'terminal' | 'files' | 'vpn' | 'toolbar' | 'security' | 'updates'
+type Section = 'general' | 'appearance' | 'rdp' | 'terminal' | 'files' | 'vpn' | 'notifications' | 'security'
 
-const SECTIONS: Section[] = ['general', 'toolbar', 'appearance', 'rdp', 'terminal', 'files', 'vpn', 'security', 'updates']
+/** Sections in the row at the top, like macOS app settings. */
+const SECTIONS: Section[] = ['general', 'appearance', 'rdp', 'terminal', 'files', 'vpn', 'notifications', 'security']
+/** Sections that were separate before 1.24, still asked for by name. */
+const MOVED: Record<string, Section> = { toolbar: 'appearance', updates: 'general' }
+
+const SECTION_ICON: Record<Section, (p: { size?: number; color?: string }) => React.ReactNode> = {
+  general: GearIcon,
+  appearance: PaletteIcon,
+  rdp: RdpIcon,
+  terminal: SshIcon,
+  files: FtpIcon,
+  vpn: GlobeIcon,
+  notifications: BellIcon,
+  security: LockIcon
+}
 
 export function SettingsDialog() {
   const L = useT()
   const [section, setSection] = useState<Section>(() => {
-    const want = useStore.getState().settingsSection as Section | null
-    return want && SECTIONS.includes(want) ? want : 'general'
+    const want = useStore.getState().settingsSection
+    const id = want ? (MOVED[want] ?? want) : null
+    return id && SECTIONS.includes(id as Section) ? (id as Section) : 'general'
   })
   const close = () => useStore.getState().setSettingsOpen(false)
 
   return (
-    <Modal width={720} height={520} onClose={close} onEnter={close}>
-      <div className="flex min-h-0 flex-1">
-        <nav className="w-[190px] shrink-0 px-2 pt-4" style={{ background: 'var(--sidebar)' }}>
-          {SECTIONS.map((id) => (
-            <div
+    <Modal width={760} height={580} onClose={close} onEnter={close}>
+      <nav
+        className="flex shrink-0 justify-center gap-[2px] px-3 pb-[7px] pt-[9px]"
+        style={{ background: 'var(--sidebar)', borderBottom: '1px solid var(--separator)' }}
+      >
+        {SECTIONS.map((id) => {
+          const on = section === id
+          const Icon = SECTION_ICON[id]
+          return (
+            <button
               key={id}
               onClick={() => setSection(id)}
-              className="mb-[1px] flex h-[26px] items-center rounded-[5px] px-2"
+              className="flex min-w-[66px] flex-col items-center gap-[3px] rounded-[7px] px-[7px] pb-[4px] pt-[6px] outline-none"
               style={{
-                background: section === id ? 'var(--accent)' : undefined,
-                color: section === id ? '#fff' : undefined
+                background: on ? 'color-mix(in srgb, var(--accent) 14%, transparent)' : undefined,
+                color: on ? 'var(--accent)' : 'var(--text)'
               }}
             >
-              {L.settings.sections[id]}
-            </div>
-          ))}
-        </nav>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-5">
-          <h2 className="mb-4 text-[17px] font-semibold">{L.settings.sections[section]}</h2>
-          {section === 'general' && <General />}
-          {section === 'appearance' && <ListSettings />}
-          {section === 'rdp' && <RdpSettings />}
-          {section === 'terminal' && <TerminalSettings />}
-          {section === 'files' && <FilesSettings />}
-          {section === 'vpn' && <VpnSettings />}
-          {section === 'toolbar' && <ToolbarSettings />}
-          {section === 'security' && <Security />}
-          {section === 'updates' && <Updates />}
-        </div>
+              <Icon size={22} color={on ? 'var(--accent)' : 'var(--text-2)'} />
+              <span className="whitespace-nowrap text-[11px]">{L.settings.sections[id]}</span>
+            </button>
+          )
+        })}
+      </nav>
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-4">
+        <h2 className="mb-4 text-[17px] font-semibold">{L.settings.sections[section]}</h2>
+        {section === 'general' && (
+          <>
+            <General />
+            <Updates />
+          </>
+        )}
+        {section === 'appearance' && (
+          <>
+            <ListSettings />
+            <ToolbarSettings />
+          </>
+        )}
+        {section === 'rdp' && <RdpSettings />}
+        {section === 'terminal' && <TerminalSettings />}
+        {section === 'files' && <FilesSettings />}
+        {section === 'vpn' && <VpnSettings />}
+        {section === 'notifications' && <NotificationSettings />}
+        {section === 'security' && <Security />}
       </div>
       <div className="flex justify-end px-5 py-3" style={{ borderTop: '1px solid var(--separator)' }}>
         <button className="mac-button primary" onClick={close}>
@@ -87,6 +118,52 @@ export function SettingsDialog() {
         </button>
       </div>
     </Modal>
+  )
+}
+
+/** Settings → Notifications: transfer cards and panels, macOS notifications, the Dock. */
+function NotificationSettings() {
+  const L = useT()
+  const N = L.settings.notify
+  const s = useStore((st) => st.settings)
+  const update = useStore.getState().updateSettings
+  const notice = [
+    { value: 'all' as const, label: N.any },
+    { value: 'large' as const, label: N.large },
+    { value: 'never' as const, label: N.never }
+  ]
+  return (
+    <>
+      <Card title={L.settings.sections.rdp}>
+        <Row label={N.rdpCard} hint={N.rdpCardHint}>
+          <Select<TransferNotice> value={s.rdpTransferCard} onChange={(rdpTransferCard) => update({ rdpTransferCard })} options={notice} />
+        </Row>
+        <Row label={N.autoDownload} hint={N.autoDownloadHint}>
+          <Select<string>
+            value={String(s.rdpAutoDownloadMb)}
+            onChange={(v) => update({ rdpAutoDownloadMb: Number(v) })}
+            options={AUTO_DOWNLOAD_CHOICES.map((mb) => ({ value: String(mb), label: mb ? N.mb(mb) : N.alwaysAsk }))}
+          />
+        </Row>
+      </Card>
+      <Card title={L.settings.sections.files}>
+        <Row label={N.filesPanel} hint={N.filesPanelHint}>
+          <Select<TransferNotice>
+            value={s.filesTransferPanel}
+            onChange={(filesTransferPanel) => update({ filesTransferPanel })}
+            options={notice}
+          />
+        </Row>
+      </Card>
+      <Card title="macOS">
+        <Row label={N.downloadDone} hint={N.downloadDoneHint} end>
+          <Toggle value={s.notifyDownloads} onChange={(notifyDownloads) => update({ notifyDownloads })} />
+        </Row>
+        <Row label={N.dock} hint={N.dockHint} end>
+          <Toggle value={s.dockProgress} onChange={(dockProgress) => update({ dockProgress })} />
+        </Row>
+      </Card>
+    </>
   )
 }
 
@@ -643,7 +720,7 @@ function ToolbarSettings() {
   const labels = useStore((st) => st.settings.toolbarLabels)
   return (
     <>
-      <Card>
+      <Card title={L.settings.sections.toolbar}>
         <Row label={L.settings.toolbarSize}>
           <Select<ToolbarSize>
             value={size}
@@ -859,7 +936,7 @@ function Updates() {
   const [info, setInfo] = useState<UpdateInfo | null>(null)
   const [busy, setBusy] = useState(false)
   return (
-    <Card hint={L.settings.updatesHint}>
+    <Card title={L.settings.sections.updates} hint={L.settings.updatesHint}>
       <Row label={L.settings.checkOnLaunch} end>
         <Toggle value={s.checkUpdates} onChange={(checkUpdates) => update({ checkUpdates })} />
       </Row>

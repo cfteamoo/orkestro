@@ -15,5 +15,8 @@
   session; the workflow creates them). macOS build minutes are limited: bump the version only for
   finished work. Tests run on Linux on every push.
 - Update `RELEASE_NOTES.md` before a release.
+- The first line of every release description says where the native app is: "The current version of
+  the native app is available at https://github.com/cfteamoo/orkestro-x/releases". `release.yml` adds
+  it; don't repeat it in `RELEASE_NOTES.md`. Old releases are not edited.
 - New settings default to how things look "out of the box".
 - Our own code only: nothing copied from Conduit, only experience.

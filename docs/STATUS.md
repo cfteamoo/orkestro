@@ -194,6 +194,38 @@ Kept up to date for the owner and for future sessions.
   tested); the swatch row ends with a dot holding a hidden `<input type="color">` (the macOS Colors
   window in Electron — unverified on a Mac); changes are written 250 ms after the last one.
 
+- **Checked by the owner on his Mac (4 Dec 2026): 1.19, 1.20, 1.21 and 1.22 work.** 1.23 is not
+  checked yet.
+
+- **1.24 — tabs, settings, notifications.**
+  - VPN list: `scutil --nc list` cuts long names together with the closing quote; the parser takes
+    the quote as optional, keeps spaces around names (they are part of the service name), and
+    `fullName` also drops a half letter (U+FFFD) before matching by prefix. Tested with the
+    owner's real lines.
+  - SSH and SFTP keepalive 5 s × 2 (was 20 s × 3): a dropped link is noticed in ~10 s.
+  - Window buttons: `shared/toolbar.ts` holds the toolbar metrics; `trafficLightPosition` y 15 for
+    the 38 px row (measured 3 pt off at y 12 on the owner's screenshot), half of any extra row
+    height on top; set on vault open and on every settings save (`setWindowButtonPosition`).
+    Unverified on a Mac for the larger toolbar sizes.
+  - Scrollbars 6 px; main.tsx drives `--sb-alpha` (hold 700 ms, fade 350 ms with
+    requestAnimationFrame) because Chromium doesn't transition scrollbar styles. List paddings
+    follow the 6 px track. Unverified on a Mac.
+  - `--pane` (light #f5f5f7, dark = content) behind Home and the connecting screen.
+  - Tabs `.tab-flat`: equal width (`flex-1 basis-0`, min 46 px), 1 px lines between, active =
+    accent 10 % + 2.5 px inset underline; a 36 px window-drag strip after the tabs; VPNs in their
+    own segment.
+  - Settings: section row at the top (8 sections; old `toolbar`/`updates` names map to
+    Appearance/General). `Row` hints are a full-width line under the row (no truncation).
+  - Notifications: settings `rdpTransferCard`, `filesTransferPanel` (`TransferNotice` all / large
+    / never, `showTransfer`), `rdpAutoDownloadMb` (0 = always ask), `notifyDownloads`,
+    `dockProgress`. `ClipboardSync` takes the prefs and reports every step (shown or not) to
+    `TransferWatch` (main/transfers.ts, tested), which drives `win.setProgressBar` and an
+    Electron `Notification` when the window isn't focused (a file tab notifies once its last
+    download is done). Notification and Dock unverified on a Mac.
+  - Releases: built on the owner's self-hosted runner (`[self-hosted, macOS, ARM64]`; repository
+    variable `MAC_RUNNER=github` goes back to macos-15); every release body starts with the line
+    about the native app (added by release.yml).
+
 ## Waiting for the owner
 
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —

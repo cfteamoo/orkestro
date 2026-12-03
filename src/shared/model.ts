@@ -226,6 +226,18 @@ export const TOOLBAR_VERSION = 3
 export const SIDEBAR_MIN = 220
 export const SIDEBAR_MAX = 520
 
+/** Which file transfers are shown: all, those over 1 MB, or none (errors always are). */
+export type TransferNotice = 'all' | 'large' | 'never'
+/** Sizes over this count as large for TransferNotice 'large'. */
+export const LARGE_TRANSFER = 1024 * 1024
+/** Choices for Settings → Notifications → download right away (MB; 0 = always ask). */
+export const AUTO_DOWNLOAD_CHOICES = [1, 10, 50, 100, 0] as const
+
+/** Shown for a transfer of `bytes` (finished or under way) with this setting. */
+export function showTransfer(mode: TransferNotice, bytes: number): boolean {
+  return mode === 'all' || (mode === 'large' && bytes > LARGE_TRANSFER)
+}
+
 export interface Settings {
   /** Interface language. */
   language: Lang
@@ -324,6 +336,16 @@ export interface Settings {
   vpnSwitchOthers: boolean
   /** Ask before taking another company's VPN down. */
   vpnAskSwitch: boolean
+  /** RDP file copies: when the card at the bottom right of the tab shows (errors always show). */
+  rdpTransferCard: TransferNotice
+  /** RDP: server copies up to this many MB download right away; 0 = always ask. */
+  rdpAutoDownloadMb: number
+  /** File tabs: which transfers the Transfers panel under the list shows (errors always show). */
+  filesTransferPanel: TransferNotice
+  /** A macOS notification when a download finishes while Orkestro is in the background. */
+  notifyDownloads: boolean
+  /** Transfer progress on the Dock icon. */
+  dockProgress: boolean
   /** Check for updates on launch. */
   checkUpdates: boolean
   /** Automatic backups of the connections file (Settings → Security → Backup). */
@@ -391,6 +413,11 @@ export const DEFAULT_SETTINGS: Settings = {
   vpnShowInTabBar: true,
   vpnSwitchOthers: true,
   vpnAskSwitch: true,
+  rdpTransferCard: 'all',
+  rdpAutoDownloadMb: 10,
+  filesTransferPanel: 'all',
+  notifyDownloads: true,
+  dockProgress: true,
   checkUpdates: true,
   backupEnabled: true,
   backupFrequency: 'daily',

@@ -36,10 +36,12 @@ jobs:
   build:
     needs: check
     if: needs.check.outputs.build == 'true'
-    # Pinned: Homebrew's libraries require the macOS they were built on, so the runner sets the
-    # oldest macOS the app runs on (here macOS 15; macos-26 had no free machines for hours in
-    # November 2026). Move on deliberately.
-    runs-on: macos-15
+    # The owner's own Mac (a self-hosted runner) since 1.24: GitHub's macOS machines kept dropping
+    # queued jobs in December 2026. Homebrew's libraries require the macOS they were built on, so
+    # the runner's macOS is the oldest one the app runs on. To build on GitHub again, set the
+    # repository variable MAC_RUNNER to "github" (Settings → Secrets and variables → Actions):
+    # that uses macos-15.
+    runs-on: ${{ vars.MAC_RUNNER == 'github' && 'macos-15' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
     steps:
       - uses: actions/checkout@v6
 
@@ -80,6 +82,9 @@ jobs:
           du -sh native/rdp-helper/dist
 
       - name: Package .dmg
+        # The same .dmg as on GitHub's machines: not signed with an identity the Mac may hold.
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder --mac dmg --arm64 --publish never
 
       - name: Publish release
@@ -87,9 +92,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
         run: |
-          # Only this version's section of RELEASE_NOTES.md (the first "## " block).
-          awk '/^## /{n++} n==1' RELEASE_NOTES.md > notes.md
-          test -s notes.md || cp RELEASE_NOTES.md notes.md
+          # First line of every release: where the native app is (the owner's rule, December 2026).
+          # Then only this version's section of RELEASE_NOTES.md (the first "## " block).
+          {
+            echo "The current version of the native app is available at https://github.com/cfteamoo/orkestro-x/releases"
+            echo
+            awk '/^## /{n++} n==1' RELEASE_NOTES.md | grep . >/dev/null && awk '/^## /{n++} n==1' RELEASE_NOTES.md || cat RELEASE_NOTES.md
+          } > notes.md
+          head -3 notes.md
           gh release create "$TAG" release/*.dmg \
             --target "$GITHUB_SHA" \
             --title "Orkestro ${TAG#v}" \

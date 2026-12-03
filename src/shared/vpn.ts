@@ -29,6 +29,9 @@ function toState(s: string): VpnState {
 /**
  * `scutil --nc list` lines look like:
  *   * (Disconnected)   5D0B9A3C-1A2B-4C5D-8E9F-0123456789AB PPP --> L2TP   "Office VPN"   [PPP:L2TP]
+ * A long name is cut, closing quote and all:
+ *   * (Disconnected)   728C10F6-… PPP --> L2TP   "Mikrotik CCR2004-1G-12S+2XS DC Netrack (CF-17 [PPP:L2TP]
+ * Names may start or end with spaces ("  ЛФБ (CF-03) "): kept as they are, they are the real names.
  * Modems (PPP over serial) are hidden.
  */
 export type NcEntry = Omit<VpnService, 'name'> & { shortName: string }
@@ -36,7 +39,7 @@ export type NcEntry = Omit<VpnService, 'name'> & { shortName: string }
 export function parseNcList(out: string): NcEntry[] {
   const res: NcEntry[] = []
   for (const line of out.split('\n')) {
-    const m = line.match(/\(([^)]+)\)\s+([0-9A-F-]{36})\s+.*?"(.*)"\s+\[([^\]]+)\]\s*$/i)
+    const m = line.match(/\(([^)]+)\)\s+([0-9A-F-]{36})\s+.*?\s"(.*?)"?\s*\[([^\]]+)\]\s*$/i)
     if (!m) continue
     const [, state, id, shortName, type] = m
     if (/modem|serial/i.test(type!)) continue
@@ -45,20 +48,25 @@ export function parseNcList(out: string): NcEntry[] {
   return res
 }
 
-/** `networksetup -listallnetworkservices`: first line is a legend; '*' marks disabled services. */
+/**
+ * `networksetup -listallnetworkservices`: first line is a legend; '*' marks disabled services.
+ * Spaces around a name are part of it (only the line break is dropped).
+ */
 export function parseServices(out: string): string[] {
   return out
     .split('\n')
     .slice(1)
-    .map((l) => l.replace(/^\*\s*/, '').trimEnd())
-    .filter((l) => l.length > 0)
+    .map((l) => l.replace(/\r$/, '').replace(/^\*/, ''))
+    .filter((l) => l.trim().length > 0)
 }
 
 /** Full service name for a (possibly truncated) scutil name. */
 export function fullName(shortName: string, services: string[]): string {
-  const base = shortName.replace(/(\.\.\.|…)$/, '')
   if (services.includes(shortName)) return shortName
-  const matches = services.filter((s) => s.startsWith(base))
+  // Cut names may end with "…" or with half a letter (scutil cuts bytes, not letters).
+  const base = shortName.replace(/(\.\.\.|…)$/, '').replace(/\uFFFD+$/, '')
+  let matches = services.filter((s) => s.startsWith(base))
+  if (matches.length === 0) matches = services.filter((s) => s.trim() === shortName.trim())
   return matches.length === 1 ? matches[0]! : shortName
 }
 

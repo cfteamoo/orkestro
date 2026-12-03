@@ -309,7 +309,8 @@ export const en = {
       toolbar: 'Toolbar',
       security: 'Security',
       updates: 'Updates',
-      files: 'FTP/SFTP'
+      files: 'FTP/SFTP',
+      notifications: 'Notifications'
     },
     files: {
       hint: 'SFTP for an SSH connection: right-click it → Open SFTP. For servers with file access only, add an FTP/SFTP connection. Files open in a new tab.',
@@ -418,6 +419,23 @@ export const en = {
     vpnSwitchOthers: 'Disconnect another company’s VPN',
     vpnSwitchOthersHint: 'Before a company’s VPN comes up. Off: Orkestro only connects the VPN it needs; macOS may still drop the other one itself.',
     vpnAskSwitch: 'Ask before switching',
+    notify: {
+      any: 'For any files',
+      large: 'From 1 MB',
+      never: 'Don’t show',
+      rdpCard: 'File copy card',
+      rdpCardHint: 'The card at the bottom right of an RDP tab while files are copied through the clipboard. Errors and sets waiting for Download always show.',
+      autoDownload: 'Download right away',
+      autoDownloadHint: 'Files copied on the server up to this size come to the Mac without asking; larger sets wait for Download.',
+      mb: (n: number) => `Sets up to ${n} MB`,
+      alwaysAsk: 'Always ask',
+      filesPanel: 'Transfers panel',
+      filesPanelHint: 'The list of transfers under the files in FTP and SFTP tabs. Errors always show.',
+      downloadDone: 'Notify when a download finishes',
+      downloadDoneHint: 'A macOS notification while Orkestro is in the background.',
+      dock: 'Progress on the Dock icon',
+      dockHint: 'A bar on the Orkestro icon while files are copied.'
+    },
     terminalHint: 'SSH terminal colors. A connection can choose its own in its properties.',
     termThemes: { app: 'Same as the app', dark: 'Always dark', light: 'Always light' },
     terminal: 'Terminal',
@@ -550,6 +568,7 @@ export const en = {
   files: {
     copiedOnServer: (label: string) => `Copied on the server: ${label}`,
     bigSet: (size: string, limit: string) => `${size} — more than ${limit}, download?`,
+    askSet: (size: string) => `${size} — download?`,
     notNeeded: 'Not Needed',
     downloading: (label: string) => `Downloading from the server: ${label}`,
     uploading: (label: string) => `Sending to the server: ${label}`,
@@ -648,6 +667,7 @@ export const en = {
     quitDetail: 'They will be disconnected.',
     quitButton: 'Close',
     windowClosed: 'the window is closed',
+    downloadDone: 'Download complete',
     connectionNotFound: 'connection not found',
     needUser: 'a username is needed',
     decryptFailed: 'could not decrypt the password',

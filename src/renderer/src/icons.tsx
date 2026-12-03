@@ -21,6 +21,10 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpFromLine,
+  Bell,
+  Globe,
+  LockKeyhole,
+  Palette,
   FolderOpen,
   FolderPlus,
   HardDrive,
@@ -77,6 +81,10 @@ export const UploadIcon = make(ArrowUpFromLine)
 export const PlusIcon = make(Plus)
 export const TrashIcon = make(Trash2)
 export const GearIcon = make(Settings)
+export const BellIcon = make(Bell)
+export const PaletteIcon = make(Palette)
+export const LockIcon = make(LockKeyhole)
+export const GlobeIcon = make(Globe)
 export const SortIcon = make(ArrowDownAZ)
 /** Collapse all folders. */
 export const CollapseIcon = make(FolderMinus)

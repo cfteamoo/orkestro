@@ -2,12 +2,6 @@
 
 import type { Strings } from './i18n'
 
-/** Server file sets up to this size are downloaded without asking. */
-export const AUTO_DOWNLOAD_LIMIT = 10 * 1024 * 1024
-
-/** File sets up to this size go either way without a card in the tab (errors still show). */
-export const QUIET_TRANSFER_LIMIT = 1024 * 1024
-
 export interface RemoteFile {
   dir: boolean
   size: number

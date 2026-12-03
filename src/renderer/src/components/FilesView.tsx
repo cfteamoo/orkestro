@@ -7,6 +7,7 @@ import { ContextMenu, type MenuEntry } from './ContextMenu'
 import { Modal } from './ui'
 import { useT } from '../i18n'
 import { formatBytes } from '@shared/i18n'
+import { showTransfer } from '@shared/model'
 import { formatWhen } from '../format'
 import type { RemoteEntry, SortKey } from '@shared/files'
 import {
@@ -41,7 +42,13 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
   const L = useT()
   const T = L.fileTab
   const lang = useStore((s) => s.settings.language)
-  const jobs = useStore((s) => s.fileJobs[tab.id])
+  const allJobs = useStore((s) => s.fileJobs[tab.id])
+  const panelMode = useStore((s) => s.settings.filesTransferPanel)
+  // Settings → Notifications: all transfers, those over 1 MB, or none; errors always show.
+  const jobs = useMemo(
+    () => allJobs?.filter((j) => j.state === 'error' || showTransfer(panelMode, j.total)),
+    [allJobs, panelMode]
+  )
   const id = tab.id
   const api = window.orkestro.files
 
@@ -116,13 +123,13 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
   // An upload into the folder on screen finished: show the new files.
   const seenDone = useRef(new Set<string>())
   useEffect(() => {
-    for (const j of jobs ?? []) {
+    for (const j of allJobs ?? []) {
       if (j.state !== 'done' || seenDone.current.has(j.id)) continue
       seenDone.current.add(j.id)
       if (j.dir === 'up' && !j.purpose && j.target === path) refresh()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobs])
+  }, [allJobs])
 
   const shown = useMemo(() => sortEntries(visibleEntries(entries, showHidden), sort.key, sort.desc), [entries, showHidden, sort])
   const hasPerms = entries.some((e) => e.perms)
@@ -387,7 +394,7 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
         ref={listRef}
         tabIndex={0}
         onKeyDown={onKey}
-        // The scrollbar track is always reserved (scroll-stable): the right padding below is 8 px
+        // The scrollbar track is always reserved (scroll-stable): the right padding below is 6 px
         // smaller than the left one, so the columns don't move when the list starts to scroll.
         className="scroll-stable relative min-h-0 flex-1 overflow-y-auto outline-none"
         onDragOver={(e) => {
@@ -414,7 +421,7 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
             color: 'var(--text-2)',
             background: 'var(--content)',
             borderBottom: '1px solid var(--separator)',
-            padding: '5px 4px 5px 12px'
+            padding: '5px 6px 5px 12px'
           }}
         >
           {header('name', T.cols.name)}
@@ -440,7 +447,7 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
           </div>
         )}
 
-        <div className="py-1 pl-2 pr-0" style={{ opacity: loading ? 0.6 : 1 }}>
+        <div className="py-1 pl-2 pr-[2px]" style={{ opacity: loading ? 0.6 : 1 }}>
           {shown.map((e) => {
             const on = selected.has(e.name)
             return (
@@ -491,7 +498,7 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
 
         {dragOver && path && (
           <div
-            className="pointer-events-none absolute top-2 right-0 bottom-2 left-2 flex items-center justify-center rounded-[10px] text-[13px]"
+            className="pointer-events-none absolute top-2 right-[2px] bottom-2 left-2 flex items-center justify-center rounded-[10px] text-[13px]"
             style={{
               border: '2px dashed var(--accent)',
               background: 'color-mix(in srgb, var(--accent) 8%, transparent)',

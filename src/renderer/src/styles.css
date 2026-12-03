@@ -5,6 +5,8 @@
   --accent: #007aff;
   --sidebar: #ecedee;
   --content: #ffffff;
+  /* Home and the connecting screen: grey in the light theme, the content colour in the dark one. */
+  --pane: #f5f5f7;
   --text: #000000;
   --text-2: #6e6e73;
   --text-3: #a1a1a6;
@@ -42,6 +44,7 @@
   --warn: #ff9f0a;
   --sidebar: #2b2b2d;
   --content: #1e1e1e;
+  --pane: #1e1e1e;
   --text: #ffffff;
   --text-2: #98989d;
   --text-3: #6e6e73;
@@ -138,24 +141,23 @@ select.mac-field {
   opacity: 0.5;
 }
 
-/* macOS-like scrollbars: thin, visible only while scrolling (see main.tsx) */
+/* macOS-like scrollbars: thin, shown while scrolling and fading out after it. main.tsx drives
+   --sb-alpha (1 while scrolling, then down to 0 over a third of a second) on the element that
+   scrolls; the thumb inherits it. */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 4px;
-}
-.is-scrolling::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 128, 0.45);
+  background: rgba(128, 128, 128, calc(0.5 * var(--sb-alpha, 0)));
+  border-radius: 3px;
 }
 ::-webkit-scrollbar-track,
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
-/* Lists keep their width when a scrollbar appears: its 8 px track is always reserved (invisible
-   until scrolling) and the list's right padding is 8 px smaller to match. */
+/* Lists keep their width when a scrollbar appears: its 6 px track is always reserved (invisible
+   until scrolling) and the list's right padding is 6 px smaller to match. */
 .scroll-stable {
   scrollbar-gutter: stable;
 }
@@ -176,16 +178,21 @@ select.mac-field {
 
 /* Tab bar: inactive tabs are grey chips (darker on hover), the active one is accent-tinted
    with a 2 px accent line at the bottom. */
-.tab-chip {
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-  box-shadow: inset 0 0 0 0.5px var(--separator);
+/* Tabs: flat, of equal width, a thin line between neighbours. */
+.tab-flat {
+  color: var(--text-2);
 }
-.tab-chip:hover {
-  background: color-mix(in srgb, var(--text) 10%, transparent);
+.tab-flat + .tab-flat {
+  border-left: 1px solid var(--separator);
 }
-.tab-chip.active {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  box-shadow: inset 0 -2px 0 var(--accent);
+.tab-flat:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.tab-flat.active {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 -2.5px 0 var(--accent);
+  color: var(--accent);
   font-weight: 500;
 }
 

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import type { ToolbarButton, ToolbarSize } from '@shared/model'
+import type { ToolbarButton } from '@shared/model'
+import { toolbarMetrics, toolbarRowHeight } from '@shared/toolbar'
 import { SIDEBAR_MIN, SIDEBAR_MAX } from '@shared/model'
 import { useStore } from '../store'
 import { useT } from '../i18n'
@@ -60,17 +61,6 @@ export function runToolbar(btn: ToolbarButton): void {
 
 const LIGHTS_W = 76 // space for the traffic lights
 
-/** Toolbar sizes (Settings → Toolbar): icon, button width/height; labels add room below. */
-const TB_SIZE: Record<ToolbarSize, { icon: number; w: number; h: number }> = {
-  small: { icon: 16, w: 28, h: 26 },
-  medium: { icon: 18, w: 32, h: 30 },
-  large: { icon: 20, w: 36, h: 34 }
-}
-
-function toolbarMetrics(size: ToolbarSize, labels: boolean) {
-  const m = TB_SIZE[size]
-  return labels ? { ...m, w: m.w + 26, h: m.h + 14 } : m
-}
 
 /** Sidebar: one solid panel without lines; user-resizable; toolbar overflows into a ⋯ menu. */
 export function Sidebar() {
@@ -126,7 +116,7 @@ export function Sidebar() {
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width, background: 'var(--sidebar)' }}>
       <div
         className="drag flex shrink-0 items-center justify-end gap-[2px] pr-[8px]"
-        style={{ paddingLeft: LIGHTS_W, height: Math.max(38, tb.h + 10) }}
+        style={{ paddingLeft: LIGHTS_W, height: toolbarRowHeight(tbSize, tbLabels) }}
       >
         {visible.map((btn) => {
           const on = btn === 'sort' && sort === 'manual'

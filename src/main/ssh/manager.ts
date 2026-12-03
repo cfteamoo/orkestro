@@ -133,7 +133,9 @@ export class SshManager {
           username: info.username,
           password: info.password,
           tryKeyboard: true,
-          keepaliveInterval: 20000,
+          // A lost link (the VPN dropped) is noticed in ~10 s: a ping every 5 s, given up after 2 unanswered.
+          keepaliveInterval: 5000,
+          keepaliveCountMax: 2,
           ...hostKeyOptions(info.verifyHost)
         })
       },

@@ -246,8 +246,8 @@ export function Tree() {
           performDrop(null, 'into')
         }
       }}
-      // 10 px on both sides: 2 px padding + the 8 px scrollbar track on the right (scroll-stable).
-      className="conn-list scroll-stable min-h-0 flex-1 overflow-y-auto pb-3 pl-[10px] pr-[2px] outline-none"
+      // 10 px on both sides: 4 px padding + the 6 px scrollbar track on the right (scroll-stable).
+      className="conn-list scroll-stable min-h-0 flex-1 overflow-y-auto pb-3 pl-[10px] pr-[4px] outline-none"
     >
       {rows.length === 0 && (
         <div className="px-2 pt-6 text-center" style={{ color: 'var(--text-2)' }}>

@@ -123,7 +123,7 @@ export function Main() {
     <main className="flex h-full min-w-0 flex-1 flex-col" style={{ background: 'var(--content)' }}>
       <div
         ref={bar}
-        className="drag flex h-[38px] shrink-0 items-center gap-1 px-2"
+        className="drag flex h-[38px] shrink-0 items-stretch"
         style={{
           borderBottom: '1px solid var(--separator)',
           paddingLeft: !sidebarVisible && !fullScreen ? LIGHTS_W : undefined
@@ -176,8 +176,10 @@ export function Main() {
                 e.preventDefault()
                 if (t.kind !== 'home') setTabMenu({ x: e.clientX, y: e.clientY, tab: t })
               }}
-              // Every tab is a chip (see .tab-chip in styles.css); the active one is accent-tinted.
-              className={`tab-chip no-drag group relative flex h-[26px] max-w-[200px] items-center gap-[6px] rounded-[6px] px-[9px] text-[12px]${act ? ' active' : ''}${dragId === t.id ? ' z-10' : ''}`}
+              // Flat tabs of equal width across the bar, thin lines between them; the active one is
+              // accent-tinted and underlined (see .tab-flat in styles.css). Many tabs shrink, the
+              // titles end with "…".
+              className={`tab-flat no-drag group relative flex min-w-[46px] flex-1 basis-0 items-center justify-center gap-[6px] px-[10px] text-[12px]${act ? ' active' : ''}${dragId === t.id ? ' z-10' : ''}`}
               style={{ opacity: t.status === 'closed' ? 0.5 : dragId === t.id ? 0.8 : 1 }}
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
@@ -207,34 +209,39 @@ export function Main() {
               <span className="truncate">{t.kind === 'home' ? L.tabs.home : t.title}</span>
               {dropAt && (dropAt.id === t.id || (dropAt.id === null && t.id === endTabId)) && (
                 <span
-                  className="pointer-events-none absolute top-[3px] bottom-[3px] w-[2px] rounded"
-                  style={{ background: 'var(--accent)', [dropAt.id !== null && dropAt.side === 'before' ? 'left' : 'right']: -3 }}
+                  className="pointer-events-none absolute top-[6px] bottom-[6px] w-[2px] rounded"
+                  style={{ background: 'var(--accent)', [dropAt.id !== null && dropAt.side === 'before' ? 'left' : 'right']: -1 }}
                 />
               )}
             </div>
           )
         })}
-        {/* The free space after the tabs drags the window; a tab released over it goes to the end. */}
-        <div className="flex-1" />
-        {showVpns && activeVpns.map((name) => (
-          <button
-            key={name}
-            title={L.tabs.vpnTitle(name)}
-            // Pressed: the menu drops down right under the button (pressed again: it closes). The
-            // press doesn't reach the menu's "click outside" handler, which would close and reopen it.
-            onMouseDown={(e) => {
-              if (e.button !== 0) return
-              e.stopPropagation()
-              const r = e.currentTarget.getBoundingClientRect()
-              setVpnMenu((m) => (m?.name === name ? null : { x: r.right, y: r.bottom + 4, name }))
-            }}
-            className="no-drag flex h-[24px] items-center gap-[6px] rounded-[6px] px-2 text-[11px] hover:bg-[var(--hover)]"
-            style={{ color: 'var(--text-2)' }}
-          >
-            <span className="h-[7px] w-[7px] rounded-full" style={{ background: 'var(--live)' }} />
-            <span className="max-w-[140px] truncate">{name}</span>
-          </button>
-        ))}
+        {/* A strip after the tabs drags the window; a tab released over it goes to the end. */}
+        <div className="w-[36px] shrink-0" style={{ borderLeft: '1px solid var(--separator)' }} />
+        {/* The connected VPNs: a segment of their own at the right. */}
+        {showVpns && activeVpns.length > 0 && (
+          <div className="flex shrink-0 items-center gap-1 px-2" style={{ borderLeft: '1px solid var(--separator)' }}>
+            {activeVpns.map((name) => (
+              <button
+                key={name}
+                title={L.tabs.vpnTitle(name)}
+                // Pressed: the menu drops down right under the button (pressed again: it closes). The
+                // press doesn't reach the menu's "click outside" handler, which would close and reopen it.
+                onMouseDown={(e) => {
+                  if (e.button !== 0) return
+                  e.stopPropagation()
+                  const r = e.currentTarget.getBoundingClientRect()
+                  setVpnMenu((m) => (m?.name === name ? null : { x: r.right, y: r.bottom + 4, name }))
+                }}
+                className="no-drag flex h-[24px] items-center gap-[6px] rounded-[6px] px-2 text-[11px] hover:bg-[var(--hover)]"
+                style={{ color: 'var(--text-2)' }}
+              >
+                <span className="h-[7px] w-[7px] rounded-full" style={{ background: 'var(--live)' }} />
+                <span className="max-w-[140px] truncate">{name}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {tabMenu && <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.tab)} onClose={() => setTabMenu(null)} />}
@@ -258,7 +265,7 @@ export function Main() {
       )}
       <div className="relative min-h-0 flex-1">
         {showHome ? (
-          <div className="absolute inset-0" style={{ display: activeTab === 'home' ? 'block' : 'none' }}>
+          <div className="absolute inset-0" style={{ display: activeTab === 'home' ? 'block' : 'none', background: 'var(--pane)' }}>
             <HomeView />
           </div>
         ) : (

@@ -85,7 +85,9 @@ export async function connectSftp(o: ConnectOptions): Promise<Backend> {
       username: o.username,
       password: o.password,
       tryKeyboard: true,
-      keepaliveInterval: 20000,
+      // A lost link (the VPN dropped) is noticed in ~10 s: a ping every 5 s, given up after 2 unanswered.
+      keepaliveInterval: 5000,
+      keepaliveCountMax: 2,
       readyTimeout: 20000,
       ...hostKeyOptions(o.verifyHost)
     })
