@@ -225,6 +225,12 @@ Kept up to date for the owner and for future sessions.
   - Releases: built on the owner's self-hosted runner (`[self-hosted, macOS, ARM64]`; repository
     variable `MAC_RUNNER=github` goes back to macos-15); every release body starts with the line
     about the native app (added by release.yml).
+  - First build on the owner's runner (`orkestro-electron`, MacBook Air, macOS 27): his Homebrew
+    had FreeRDP 3.34.1, so FREERDP_VERSION moved to it. FreeRDP 3.34 refuses a whole server file
+    list when a name contains `..` (3.33 dropped that entry) — the helper test accepts both. The
+    Mac has no `gh`, so the .dmg goes up as an artifact and a Linux `publish` job creates the
+    release. **Homebrew's libraries are built for macOS 27 there, so 1.24 needs macOS 27** (ld:
+    "built for newer version 27.0"); the owner runs 27. An own FreeRDP build (below) would lower it.
 
 ## Waiting for the owner
 
