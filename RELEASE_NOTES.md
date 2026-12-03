@@ -30,6 +30,7 @@ Fixes
   so such VPNs were missing; names with spaces at the start or end work too.
 - **An SSH or SFTP session notices a dropped connection in about 10 seconds** (it took about a
   minute), for example when the VPN goes down.
+- **FreeRDP 3.34.1** (was 3.33.1) for RDP.
 
 ## Orkestro 1.23 — select arrows and your own icon color
 
