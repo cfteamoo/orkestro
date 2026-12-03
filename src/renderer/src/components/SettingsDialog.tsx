@@ -66,10 +66,11 @@ export function SettingsDialog() {
   })
   const close = () => useStore.getState().setSettingsOpen(false)
 
+  // The size of Orkestro X's settings window, which the owner finds easier to read.
   return (
-    <Modal width={760} height={580} onClose={close} onEnter={close}>
+    <Modal width={620} height={650} onClose={close} onEnter={close}>
       <nav
-        className="flex shrink-0 justify-center gap-[2px] px-3 pb-[7px] pt-[9px]"
+        className="flex shrink-0 justify-center gap-[1px] px-2 pb-[7px] pt-[9px]"
         style={{ background: 'var(--sidebar)', borderBottom: '1px solid var(--separator)' }}
       >
         {SECTIONS.map((id) => {
@@ -79,7 +80,7 @@ export function SettingsDialog() {
             <button
               key={id}
               onClick={() => setSection(id)}
-              className="flex min-w-[66px] flex-col items-center gap-[3px] rounded-[7px] px-[7px] pb-[4px] pt-[6px] outline-none"
+              className="flex min-w-[54px] flex-col items-center gap-[3px] rounded-[7px] px-[6px] pb-[4px] pt-[6px] outline-none"
               style={{
                 background: on ? 'color-mix(in srgb, var(--accent) 14%, transparent)' : undefined,
                 color: on ? 'var(--accent)' : 'var(--text)'
@@ -725,7 +726,7 @@ function ToolbarSettings() {
           <Select<ToolbarSize>
             value={size}
             onChange={(toolbarSize) => update({ toolbarSize })}
-            options={(['small', 'medium', 'large'] as const).map((value) => ({ value, label: L.settings.toolbarSizes[value] }))}
+            options={(['medium', 'large'] as const).map((value) => ({ value, label: L.settings.toolbarSizes[value] }))}
           />
         </Row>
         <Row label={L.settings.toolbarLabels} end>

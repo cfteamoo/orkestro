@@ -218,7 +218,7 @@ function createWindow(): void {
     minHeight: 480,
     show: false,
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: trafficLightPosition('small', false), // moved to the settings' toolbar size once the vault is open
+    trafficLightPosition: trafficLightPosition('medium', false), // moved to the settings' toolbar size once the vault is open
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff',
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),

@@ -365,7 +365,7 @@ export const en = {
     iconModes: { single: 'One color', type: 'By type' },
     typeNames: { folder: 'Folders', rdp: 'RDP', ssh: 'SSH', ftp: 'FTP/SFTP' },
     toolbarSize: 'Size',
-    toolbarSizes: { small: 'Small', medium: 'Medium', large: 'Large' },
+    toolbarSizes: { medium: 'Medium', large: 'Large' },
     toolbarLabels: 'Labels under icons',
     toolbarButtons: 'Buttons',
     contrast: 'Text contrast',

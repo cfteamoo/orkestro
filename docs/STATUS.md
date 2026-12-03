@@ -232,6 +232,14 @@ Kept up to date for the owner and for future sessions.
     release. **Homebrew's libraries are built for macOS 27 there, so 1.24 needs macOS 27** (ld:
     "built for newer version 27.0"); the owner runs 27. An own FreeRDP build (below) would lower it.
 
+- **1.25 — tab width, window buttons, settings size.** Tabs: `flex: 0 1 auto`, 46–220 px, the
+  drag strip after them takes the rest (min 36 px). Window buttons: measured on the owner's 1.24
+  screenshots (medium y 16, large y 18) the buttons' centre was 3 pt below the icons'; the centre
+  is 7 pt below `y`, so `y = icon centre − 7` (icon centre = row height / 2, 6 pt higher with
+  labels). The small toolbar was removed (`migrate` turns 'small' into 'medium'). Settings dialog
+  620 × 650 (Orkestro X's size). Release builds are back on GitHub's macos-15 (Homebrew bottles
+  for Sequoia, so macOS 15+); `MAC_RUNNER=self` uses the owner's Mac.
+
 ## Waiting for the owner
 
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —

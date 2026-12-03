@@ -1,3 +1,14 @@
+## Orkestro 1.25 — tabs as wide as their titles, settings window size
+
+- **Tabs are as wide as their titles** (up to 220 px) instead of filling the whole bar; the free
+  space stays on the right. When they don't fit, they shrink and the titles end with “…”.
+- **The red/yellow/green window buttons are centred on the toolbar icons**: the same horizontal
+  line goes through the middle of both (they sat 3 pt lower in 1.24), for the medium and large
+  toolbar, with labels too.
+- **The small toolbar size is gone**: Medium and Large remain; a small toolbar becomes Medium.
+- **The Settings window is narrower and taller** (620 × 650, like Orkestro X), easier to read.
+- Runs on macOS 15 and later again (1.24 needed macOS 27).
+
 ## Orkestro 1.24 — new tabs, macOS-style settings, notifications
 
 Tabs and windows

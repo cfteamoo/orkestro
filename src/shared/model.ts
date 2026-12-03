@@ -187,7 +187,8 @@ export type ListTextRendering = 'macos' | 'thin'
 export type ListIconSize = 16 | 18 | 20
 /** single = every icon in one color; type = folders, RDP and SSH each have their own. */
 export type IconColorMode = 'single' | 'type'
-export type ToolbarSize = 'small' | 'medium' | 'large'
+/** Small was removed in 1.25 (saved 'small' becomes medium). */
+export type ToolbarSize = 'medium' | 'large'
 export type BackupFrequency = 'daily' | 'weekly' | 'launch'
 
 /** Sidebar toolbar buttons. */
@@ -375,7 +376,7 @@ export const DEFAULT_SETTINGS: Settings = {
   iconColorMode: 'single',
   typeColors: { folder: 0, rdp: 4, ssh: 6, ftp: 1 },
   typeCustomColors: { folder: '', rdp: '', ssh: '', ftp: '' },
-  toolbarSize: 'small',
+  toolbarSize: 'medium',
   toolbarLabels: false,
   toolbar: ['new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'settings', 'collapse'],
   toolbarVersion: TOOLBAR_VERSION,

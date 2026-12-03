@@ -36,12 +36,12 @@ jobs:
   build:
     needs: check
     if: needs.check.outputs.build == 'true'
-    # The owner's own Mac (a self-hosted runner) since 1.24: GitHub's macOS machines kept dropping
-    # queued jobs in December 2026. Homebrew's libraries require the macOS they were built on, so
-    # the runner's macOS is the oldest one the app runs on. To build on GitHub again, set the
-    # repository variable MAC_RUNNER to "github" (Settings → Secrets and variables → Actions):
-    # that uses macos-15.
-    runs-on: ${{ vars.MAC_RUNNER == 'github' && 'macos-15' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    # GitHub's macos-15 (Homebrew's libraries require the macOS they were built on, so this is the
+    # oldest macOS the app runs on). Queued jobs may be dropped when GitHub has no free Macs:
+    # retry-release.yml starts them again. The owner's own Mac (self-hosted runner
+    # "orkestro-electron", macOS 27 — the app would then need macOS 27) is used when the repository
+    # variable MAC_RUNNER is "self" (Settings → Secrets and variables → Actions).
+    runs-on: ${{ vars.MAC_RUNNER == 'self' && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'macos-15' }}
     steps:
       - uses: actions/checkout@v6
 

@@ -39,6 +39,11 @@ describe('settings migration', () => {
     expect(file.settings.toolbar).toContain('copy-pass')
   })
 
+  it('moves the removed small toolbar to medium', () => {
+    const file = migrate({ app: 'orkestro', schema: 1, kdf: null, sentinel, nodes: [], settings: { toolbarSize: 'small' } })
+    expect(file.settings.toolbarSize).toBe('medium')
+  })
+
   it('turns the old Windows scale into the picture scale without changing the look', () => {
     const file = migrate({
       app: 'orkestro',

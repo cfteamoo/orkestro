@@ -72,6 +72,8 @@ export function migrate(obj: Record<string, unknown>): VaultFile {
     rdpMods: { ...DEFAULT_SETTINGS.rdpMods, ...(savedSettings.rdpMods ?? {}) },
     typeColors: { ...DEFAULT_SETTINGS.typeColors, ...(savedSettings.typeColors ?? {}) }
   }
+  // The small toolbar was removed in 1.25.
+  if ((settings.toolbarSize as string) === 'small') settings.toolbarSize = 'medium'
   // Before 1.12 the scale was "Windows scale for High DPI" (100/150/200): the same look is now
   // picture scale = Windows scale / 2 (only when High DPI was on; otherwise it had no effect).
   const legacy = savedSettings as Partial<Settings> & { rdpScale?: number }

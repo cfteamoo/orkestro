@@ -377,7 +377,7 @@ export const ru: Strings = {
     iconModes: { single: 'Один цвет', type: 'По типу' },
     typeNames: { folder: 'Папки', rdp: 'RDP', ssh: 'SSH', ftp: 'FTP/SFTP' },
     toolbarSize: 'Размер',
-    toolbarSizes: { small: 'Маленькая', medium: 'Средняя', large: 'Крупная' },
+    toolbarSizes: { medium: 'Средняя', large: 'Крупная' },
     toolbarLabels: 'Подписи под значками',
     toolbarButtons: 'Кнопки',
     contrast: 'Контраст текста',

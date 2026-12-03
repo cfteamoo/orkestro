@@ -176,10 +176,10 @@ export function Main() {
                 e.preventDefault()
                 if (t.kind !== 'home') setTabMenu({ x: e.clientX, y: e.clientY, tab: t })
               }}
-              // Flat tabs of equal width across the bar, thin lines between them; the active one is
-              // accent-tinted and underlined (see .tab-flat in styles.css). Many tabs shrink, the
-              // titles end with "…".
-              className={`tab-flat no-drag group relative flex min-w-[46px] flex-1 basis-0 items-center justify-center gap-[6px] px-[10px] text-[12px]${act ? ' active' : ''}${dragId === t.id ? ' z-10' : ''}`}
+              // Flat tabs as wide as their titles (up to 220 px), thin lines between them; the active
+              // one is accent-tinted and underlined (see .tab-flat in styles.css). When they don't
+              // fit, they shrink and the titles end with "…".
+              className={`tab-flat no-drag group relative flex min-w-[46px] max-w-[220px] shrink items-center gap-[6px] px-[12px] text-[12px]${act ? ' active' : ''}${dragId === t.id ? ' z-10' : ''}`}
               style={{ opacity: t.status === 'closed' ? 0.5 : dragId === t.id ? 0.8 : 1 }}
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
@@ -216,8 +216,9 @@ export function Main() {
             </div>
           )
         })}
-        {/* A strip after the tabs drags the window; a tab released over it goes to the end. */}
-        <div className="w-[36px] shrink-0" style={{ borderLeft: '1px solid var(--separator)' }} />
+        {/* The free space after the tabs (at least 36 px) drags the window; a tab released over it
+            goes to the end. */}
+        <div className="min-w-[36px] flex-1" style={{ borderLeft: '1px solid var(--separator)' }} />
         {/* The connected VPNs: a segment of their own at the right. */}
         {showVpns && activeVpns.length > 0 && (
           <div className="flex shrink-0 items-center gap-1 px-2" style={{ borderLeft: '1px solid var(--separator)' }}>
