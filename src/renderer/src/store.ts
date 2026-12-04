@@ -16,7 +16,6 @@ import type { FilesProto } from '@shared/files'
 import type { VpnService, VpnStep } from '@shared/vpn'
 import { removeNode, moveNode, nextOrder, newId, descendantIds, expandTo } from '@shared/tree'
 import { strings } from '@shared/i18n'
-import { IS_WIN } from './platform'
 
 export type SessionStatus = 'connecting' | 'ready' | 'closed' | 'error'
 
@@ -465,11 +464,6 @@ export const useStore = create<State>((set, get) => ({
     if (existing) return get().setActiveTab(existing.id)
     const node = get().nodes.find((n) => n.id === nodeId)
     if (!node || node.kind !== 'rdp') return
-    if (IS_WIN) {
-      // Orkestro for Windows 0.1: no RDP yet (0.2).
-      set({ notice: { title: node.name, lines: [strings(get().settings.language).main.rdpSoon], tone: 'warn' } })
-      return
-    }
     const needPassword = !node.password
     if (!node.username || needPassword) {
       return set({

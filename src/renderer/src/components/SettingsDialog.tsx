@@ -39,6 +39,7 @@ import type { TabCompanyMode, TabCompanyWidth } from '@shared/tabCompany'
 import { Modal, Card, Row, Toggle, Select, SliderRow } from './ui'
 import { ICON_PALETTE, GearIcon, PaletteIcon, RdpIcon, SshIcon, FtpIcon, GlobeIcon, BellIcon, LockIcon } from '../icons'
 import { CUSTOM_COLOR } from '../colors'
+import { IS_WIN } from '../platform'
 
 type Section = 'general' | 'appearance' | 'rdp' | 'terminal' | 'files' | 'vpn' | 'notifications' | 'security'
 
@@ -477,17 +478,20 @@ function RdpSettings() {
           <Select<RdpInputMode> value={s.rdpInput} onChange={(rdpInput) => update({ rdpInput })} options={inputOptions(L)} />
         </Row>
       </Card>
-      <Card title={L.settings.modifiers} hint={L.settings.modifiersHint}>
-        {MOD_KEYS.map((k) => (
-          <Row key={k} label={MOD_LABEL[k]}>
-            <Select<ModTarget>
-              value={s.rdpMods[k]}
-              onChange={(v) => update({ rdpMods: { ...s.rdpMods, [k]: v } })}
-              options={modOptions(L)}
-            />
-          </Row>
-        ))}
-      </Card>
+      {/* Mac modifier keys (⌘ ⌥ ⌃): on Windows the keys go to the server as they are. */}
+      {!IS_WIN && (
+        <Card title={L.settings.modifiers} hint={L.settings.modifiersHint}>
+          {MOD_KEYS.map((k) => (
+            <Row key={k} label={MOD_LABEL[k]}>
+              <Select<ModTarget>
+                value={s.rdpMods[k]}
+                onChange={(v) => update({ rdpMods: { ...s.rdpMods, [k]: v } })}
+                options={modOptions(L)}
+              />
+            </Row>
+          ))}
+        </Card>
+      )}
       <Card title={L.settings.scrolling} hint={L.settings.scrollingHint}>
         <Row label={L.settings.speed}>
           <Select<ScrollSpeed>

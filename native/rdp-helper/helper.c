@@ -48,7 +48,16 @@
 //                   [;dsf=200;devsf=180][;bpp=32;clip=1;snd=local|remote|off;nla=1][;console=1][;cert=1]
 //                   [;retry=1]"
 
+#ifdef _WIN32
+// Orkestro for Windows: built with MinGW (MSYS2 UCRT64) against MSYS2's FreeRDP.
+#include <fcntl.h>
+#include <io.h>
+#include <openssl/evp.h>
+#include <openssl/provider.h>
+#include <windows.h>
+#else
 #include <dlfcn.h>
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <libgen.h>
@@ -1017,6 +1026,25 @@ static void handle_msg(uint8_t type, const uint8_t* p, uint32_t len, void* ctx) 
 // In OpenSSL 3+ MD4 lives in the separate "legacy" module, shipped next to the helper in
 // libs/ossl-modules. Point OpenSSL at it and load the provider (keeping the default one).
 // The functions are resolved with dlsym from the already loaded libcrypto: no extra link flags.
+#ifdef _WIN32
+// Windows: the libraries sit next to the helper (DLLs are found there); libcrypto is linked directly.
+static void setup_openssl(const char* argv0) {
+  (void)argv0;
+  char exe[MAX_PATH];
+  DWORD n = GetModuleFileNameA(NULL, exe, sizeof(exe));
+  if (n > 0 && n < sizeof(exe)) {
+    char* slash = strrchr(exe, '\\');
+    if (slash) *slash = 0;
+    char mod[MAX_PATH + 32];
+    snprintf(mod, sizeof(mod), "%s\\libs\\ossl-modules", exe);
+    if (_access(mod, 4) == 0) _putenv_s("OPENSSL_MODULES", mod);
+  }
+  if (!OSSL_PROVIDER_try_load(NULL, "legacy", 1))
+    fprintf(stderr, "orkestro: OpenSSL legacy provider not loaded (MD4/NTLM may fail)\n");
+}
+typedef EVP_MD* (*fetch_fn)(void*, const char*, const char*);
+static fetch_fn find_fetch(void) { return (fetch_fn)EVP_MD_fetch; }
+#else
 static void setup_openssl(const char* argv0) {
   char exe[PATH_MAX];
   if (realpath(argv0, exe)) {
@@ -1029,12 +1057,14 @@ static void setup_openssl(const char* argv0) {
   if (try_load && !try_load(NULL, "legacy", 1))
     fprintf(stderr, "orkestro: OpenSSL legacy provider not loaded (MD4/NTLM may fail)\n");
 }
+typedef void* (*fetch_fn)(void*, const char*, const char*);
+static fetch_fn find_fetch(void) { return (fetch_fn)dlsym(RTLD_DEFAULT, "EVP_MD_fetch"); }
+#endif
 
 // Build self-test: with the bundled libraries the helper must be able to use MD4.
 static int selftest(const char* argv0) {
   setup_openssl(argv0);
-  typedef void* (*fetch_fn)(void*, const char*, const char*);
-  fetch_fn fetch = (fetch_fn)dlsym(RTLD_DEFAULT, "EVP_MD_fetch");
+  fetch_fn fetch = find_fetch();
   if (!fetch) {
     send_log("selftest: EVP_MD_fetch not found");
     return 3;
@@ -1127,7 +1157,67 @@ static int no_answer(UINT32 code) {
   return code == FREERDP_ERROR_CONNECT_FAILED || code == FREERDP_ERROR_DNS_NAME_NOT_FOUND;
 }
 
+#ifdef _WIN32
+// Windows: a pipe can't be waited on together with FreeRDP's event handles, so a thread reads
+// stdin (blocking) into a buffer and sets an event; the main loop takes what it has gathered.
+static CRITICAL_SECTION g_stdin_lock;
+static HANDLE g_stdin_ev;
+static uint8_t* g_stdin_buf;
+static size_t g_stdin_have, g_stdin_cap;
+static int g_stdin_eof;
+
+static DWORD WINAPI stdin_reader(LPVOID arg) {
+  (void)arg;
+  uint8_t chunk[65536];
+  for (;;) {
+    int n = _read(STDIN_FILENO, chunk, sizeof(chunk));
+    EnterCriticalSection(&g_stdin_lock);
+    if (n <= 0) g_stdin_eof = 1;
+    else {
+      if (g_stdin_have + (size_t)n > g_stdin_cap) {
+        size_t cap = g_stdin_cap ? g_stdin_cap : 65536;
+        while (cap < g_stdin_have + (size_t)n) cap *= 2;
+        uint8_t* b = (uint8_t*)realloc(g_stdin_buf, cap);
+        if (!b) g_stdin_eof = 1;
+        else {
+          g_stdin_buf = b;
+          g_stdin_cap = cap;
+        }
+      }
+      if (!g_stdin_eof) {
+        memcpy(g_stdin_buf + g_stdin_have, chunk, (size_t)n);
+        g_stdin_have += (size_t)n;
+      }
+    }
+    int eof = g_stdin_eof;
+    LeaveCriticalSection(&g_stdin_lock);
+    SetEvent(g_stdin_ev);
+    if (eof) return 0;
+  }
+}
+
+/** Move what the reader gathered into `in`; returns 0 once stdin is closed and drained. */
+static int take_stdin(InBuf* in, rdpContext* context) {
+  EnterCriticalSection(&g_stdin_lock);
+  int open = 1;
+  if (g_stdin_have && inbuf_reserve(in, in->have + g_stdin_have)) {
+    memcpy(in->buf + in->have, g_stdin_buf, g_stdin_have);
+    in->have += g_stdin_have;
+    g_stdin_have = 0;
+  }
+  if (g_stdin_eof && !g_stdin_have) open = 0;
+  LeaveCriticalSection(&g_stdin_lock);
+  inbuf_process(in, handle_msg, context);
+  return open;
+}
+#endif
+
 int main(int argc, char** argv) {
+#ifdef _WIN32
+  // The protocol is binary: no CR/LF translation on the pipes.
+  _setmode(STDIN_FILENO, _O_BINARY);
+  _setmode(STDOUT_FILENO, _O_BINARY);
+#endif
   g_proto_fd = dup(STDOUT_FILENO);
   if (g_proto_fd < 0) g_proto_fd = STDOUT_FILENO;
   else dup2(STDERR_FILENO, STDOUT_FILENO);
@@ -1194,9 +1284,16 @@ int main(int argc, char** argv) {
 
   // stdin is non-blocking and waited on together with the FreeRDP event handles: the helper
   // sleeps until the server or the app has something (no polling timer — saves battery).
+#ifdef _WIN32
+  InitializeCriticalSection(&g_stdin_lock);
+  g_stdin_ev = CreateEventA(NULL, FALSE, FALSE, NULL);
+  HANDLE stdin_ev = g_stdin_ev;
+  if (stdin_ev) CloseHandle(CreateThread(NULL, 0, stdin_reader, NULL, 0, NULL));
+#else
   int flags = fcntl(STDIN_FILENO, F_GETFL, 0);
   fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK);
   HANDLE stdin_ev = CreateFileDescriptorEvent(NULL, FALSE, FALSE, STDIN_FILENO, WINPR_FD_READ);
+#endif
   static InBuf in;
   if (!inbuf_reserve(&in, 65536)) {
     send_log("error: out of memory");
@@ -1219,6 +1316,9 @@ int main(int argc, char** argv) {
     }
     if (freerdp_shall_disconnect_context(context)) break;
 
+#ifdef _WIN32
+    if (!take_stdin(&in, context)) running = FALSE; // stdin closed: Orkestro closed the session
+#else
     for (;;) { // read everything available
       if (in.have == in.cap && !inbuf_reserve(&in, in.cap * 2)) break;
       ssize_t n = read(STDIN_FILENO, in.buf + in.have, in.cap - in.have);
@@ -1230,6 +1330,7 @@ int main(int argc, char** argv) {
       if (n == 0) running = FALSE; // stdin closed: Orkestro closed the session
       break;                       // EAGAIN: nothing more for now
     }
+#endif
   }
   if (stdin_ev) CloseHandle(stdin_ev);
 

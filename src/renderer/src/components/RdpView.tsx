@@ -29,6 +29,10 @@ import {
   SCROLL_PX,
   NOTCH
 } from '@shared/rdp'
+import { IS_WIN } from '../platform'
+import type { ModKey, ModTarget } from '@shared/model'
+
+const WIN_MODS: Record<ModKey, ModTarget> = { shift: 'shift', ctrl: 'ctrl', alt: 'alt', cmd: 'win' }
 
 const BUTTON: Record<number, number> = { 0: PTR_BUTTON1, 1: PTR_BUTTON3, 2: PTR_BUTTON2 }
 /** Mouse back / forward buttons: RDP extended mouse buttons. */
@@ -382,7 +386,9 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
     const st = useStore.getState()
     const node = st.nodes.find((n) => n.id === tab.nodeId)
     const rdpNode = node?.kind === 'rdp' ? node : undefined
-    const mods = resolveMods(rdpNode, st.settings)
+    // Windows: the keys are the server's own (the Windows key stays the Windows key); the Mac
+    // modifier settings are for ⌘ / ⌥ / ⌃ on a Mac.
+    const mods = IS_WIN ? WIN_MODS : resolveMods(rdpNode, st.settings)
 
     // Caps Lock: macOS reports only "down" when it turns on and only "up" when it turns off, so
     // the key itself is not passed on — the server gets the lock state instead.

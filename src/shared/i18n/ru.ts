@@ -688,7 +688,6 @@ export const ru: Strings = {
     quitButton: 'Закрыть',
     windowClosed: 'окно закрыто',
     downloadDone: 'Скачивание завершено',
-    rdpSoon: 'RDP появится в следующих версиях Orkestro для Windows.',
     connectionNotFound: 'подключение не найдено',
     needUser: 'нужен пользователь',
     decryptFailed: 'не удалось расшифровать пароль',

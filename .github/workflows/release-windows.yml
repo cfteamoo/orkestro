@@ -66,6 +66,26 @@ jobs:
       - name: Build
         run: npm run build
 
+      # RDP: FreeRDP from MSYS2 (UCRT64), the helper built with MinGW gcc and bundled with its DLLs
+      # (native/rdp-helper/dist → resources\rdp in the app).
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-freerdp
+            mingw-w64-ucrt-x86_64-ntldd
+
+      - name: Build RDP helper and bundle
+        shell: msys2 {0}
+        run: |
+          pacman -Q mingw-w64-ucrt-x86_64-freerdp
+          cd native/rdp-helper
+          CC=gcc ./build.sh build/ork-rdp-helper.exe
+          ./bundle_win.sh build/ork-rdp-helper.exe dist
+
       - name: Package installer
         run: npx electron-builder --win nsis --x64 --publish never
 

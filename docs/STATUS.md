@@ -272,6 +272,21 @@ Kept up to date for the owner and for future sessions.
     `package.json` changes; `test.yml` also runs the tests on Windows.
   - Unverified on Windows: everything visual and the installer.
 
+- **Orkestro for Windows 0.2 — RDP and the installation wizard** (owner: the wizard goes with RDP).
+  - Helper on Windows: MinGW gcc against MSYS2 UCRT64 FreeRDP (3.33.1 there; the macOS build
+    uses Homebrew's 3.34.1). `#ifdef _WIN32` in helper.c: binary pipes (`_setmode`), a stdin
+    reader thread + event instead of `CreateFileDescriptorEvent`, OpenSSL called directly
+    (`OSSL_PROVIDER_try_load`, modules from `<exe>\libs\ossl-modules`); `mkdir` without mode in
+    clipfiles.c. macOS code unchanged (built and tested on Linux too).
+  - `bundle_win.sh`: the helper + its MSYS2 DLLs (ntldd) next to it, legacy.dll; checks it starts
+    with MSYS2 out of PATH and `--selftest` (MD4). `electron-builder` puts `dist` in resources\rdp
+    (`win.extraResources`); `RdpManager` spawns `ork-rdp-helper.exe` with `windowsHide`.
+  - RDP keys on Windows: identity (`cmd` = Win key); modifier settings hidden.
+  - Installer: NSIS assisted (`oneClick: false`), per-user, folder can be changed, a welcome page and
+    a shortcuts page (`build/installer.nsh`, our shortcuts, removed on uninstall), run at the end,
+    English / Russian by the Windows language.
+  - Unverified on Windows: everything (the owner checks on an x64 PC).
+
 ## Waiting for the owner
 
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —

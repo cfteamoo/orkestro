@@ -35,21 +35,34 @@ mac:
 dmg:
   artifactName: Orkestro-${version}-arm64.${ext}
   title: Orkestro ${version}
-# Orkestro for Windows (release-windows.yml): an installer for the current user only, so no
-# administrator rights are needed (AppData\Local\Programs\Orkestro). Not signed: SmartScreen asks
-# on first launch ("More info → Run anyway").
+# Orkestro for Windows (release-windows.yml): an installation wizard for the current user, so no
+# administrator rights are needed — welcome, folder (AppData\Local\Programs\Orkestro by default),
+# shortcuts (build/installer.nsh), progress, finish with "Run Orkestro". In the language of Windows
+# (English or Russian). Not signed: SmartScreen asks on first launch ("More info → Run anyway").
 win:
   target:
     - target: nsis
       arch: x64
   icon: build/icon.png
+  extraResources:
+    # RDP helper (FreeRDP from MSYS2) with its DLLs: resources\rdp\{ork-rdp-helper.exe, *.dll, libs\}.
+    - from: native/rdp-helper/dist
+      to: rdp
 nsis:
-  oneClick: true
+  oneClick: false
   perMachine: false
   allowElevation: false
-  createDesktopShortcut: always
-  createStartMenuShortcut: true
-  shortcutName: Orkestro
+  allowToChangeInstallationDirectory: true
+  # The wizard's own page asks for the shortcuts (build/installer.nsh).
+  createDesktopShortcut: false
+  createStartMenuShortcut: false
+  runAfterFinish: true
+  multiLanguageInstaller: true
+  installerLanguages:
+    - en_US
+    - ru_RU
+  include: build/installer.nsh
+  warningsAsErrors: false
   deleteAppDataOnUninstall: false
   artifactName: Orkestro-for-Windows-Setup-${version}-x64.${ext}
 npmRebuild: false

@@ -679,7 +679,6 @@ export const en = {
     quitButton: 'Close',
     windowClosed: 'the window is closed',
     downloadDone: 'Download complete',
-    rdpSoon: 'RDP comes in a later version of Orkestro for Windows.',
     connectionNotFound: 'connection not found',
     needUser: 'a username is needed',
     decryptFailed: 'could not decrypt the password',

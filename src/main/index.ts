@@ -799,7 +799,6 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.rdpOpen, async (_e, req: RdpOpenRequest) => {
-    if (!IS_MAC) return { ok: false, error: T().main.rdpSoon } // Windows: RDP comes in 0.2
     if (!rdp) return { ok: false, error: T().main.windowClosed }
     const node = vault.getNodes().find((n) => n.id === req.nodeId)
     if (!node || node.kind !== 'rdp') return { ok: false, error: T().main.connectionNotFound }

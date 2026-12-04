@@ -91,9 +91,11 @@ interface Session {
 const LOG_LINES = 30
 
 function helperPath(): string {
-  // Packaged: Contents/Resources/rdp; development: native/rdp-helper/build.
-  if (app.isPackaged) return join(process.resourcesPath, 'rdp', 'ork-rdp-helper')
-  return join(app.getAppPath(), 'native/rdp-helper/build/ork-rdp-helper')
+  // Packaged: Contents/Resources/rdp (macOS) or resources\rdp (Windows, with its DLLs);
+  // development: native/rdp-helper/build.
+  const name = process.platform === 'win32' ? 'ork-rdp-helper.exe' : 'ork-rdp-helper'
+  if (app.isPackaged) return join(process.resourcesPath, 'rdp', name)
+  return join(app.getAppPath(), 'native/rdp-helper/build', name)
 }
 
 // Messages for the helper's stdin: [u8 type][u32 len][payload], big-endian.
@@ -134,7 +136,8 @@ export class RdpManager {
         [info.host, String(info.port), info.username, info.domain, String(info.width), String(info.height)],
         {
           env: { ...process.env, ORK_RDP_PW: info.password ?? '', ORK_RDP_OPTS: info.options, WLOG_LEVEL: 'INFO' },
-          stdio: ['pipe', 'pipe', 'pipe']
+          stdio: ['pipe', 'pipe', 'pipe'],
+          windowsHide: true // Windows: no console window for the helper
         }
       )
     } catch (e) {

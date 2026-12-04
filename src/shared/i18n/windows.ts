@@ -15,6 +15,9 @@ export const winEn: DeepPartial<Strings> = {
       downloadDoneHint: 'A Windows notification while Orkestro is in the background.'
     },
     fontSizeHint: 'Also Ctrl+= and Ctrl+− in a terminal tab.',
+    rdpInputHint: 'By characters, text is typed in this computer’s layout whatever layout the server has. Shortcuts with Ctrl, Alt or Win are always sent as keys.',
+    rdpInputs: { keys: 'By keys', chars: 'By characters (this computer’s layout)' },
+    sounds: { local: 'Play on this computer', remote: 'Leave on the server', off: 'Off' },
     masterHint:
       'Passwords in the file are always encrypted. Without a master password the key is kept on this computer; with it, the file can be opened on another computer (Mac or Windows) if you know the password.',
     masterOffConfirm: 'Turn off the master password? The file will open without a password on this computer.',
@@ -39,6 +42,9 @@ export const winRu: DeepPartial<Strings> = {
       downloadDoneHint: 'Уведомление Windows, когда Orkestro в фоне.'
     },
     fontSizeHint: 'Ещё Ctrl+= и Ctrl+− во вкладке терминала.',
+    rdpInputHint: 'По символам текст печатается в раскладке этого компьютера, какая бы раскладка ни была на сервере. Сочетания с Ctrl, Alt или Win всегда передаются клавишами.',
+    rdpInputs: { keys: 'По клавишам', chars: 'По символам (раскладка этого компьютера)' },
+    sounds: { local: 'Воспроизводить на этом компьютере', remote: 'Оставлять на сервере', off: 'Выключен' },
     masterHint:
       'Пароли в файле зашифрованы всегда. Без мастер-пароля ключ хранится на этом компьютере; с ним — файл можно открыть на другом компьютере (Mac или Windows), зная пароль.',
     masterOffConfirm: 'Выключить мастер-пароль? Файл будет открываться без пароля на этом компьютере.',

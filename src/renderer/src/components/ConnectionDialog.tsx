@@ -31,6 +31,7 @@ import {
   inputOptions
 } from './SettingsDialog'
 import { useT } from '../i18n'
+import { IS_WIN } from '../platform'
 
 type TabId = 'general' | 'login' | 'display' | 'keyboard' | 'vpn'
 
@@ -452,7 +453,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
               </Row>
             </Card>
           )}
-          {tab === 'keyboard' && draft.kind === 'rdp' && (
+          {tab === 'keyboard' && draft.kind === 'rdp' && !IS_WIN && (
             <Card hint={L.conn.keyboardHint}>
               {MOD_KEYS.map((k: ModKey) => (
                 <Row key={k} label={MOD_LABEL[k]}>
