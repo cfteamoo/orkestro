@@ -2,6 +2,9 @@
 ; A welcome page, and after the folder page a page with the shortcuts to create (both on).
 ; The shortcuts are made here (electron-builder's own are off) and removed on uninstall.
 
+; electron-builder includes this file before its own MUI2 include: MUI2 is needed here already
+; (it guards against a second include).
+!include MUI2.nsh
 !include nsDialogs.nsh
 !include LogicLib.nsh
 

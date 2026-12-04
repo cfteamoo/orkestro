@@ -5,9 +5,10 @@
   3.33.1 (from MSYS2) with its libraries is inside the app. Keys go to the server as they are:
   the Windows key stays the Windows key (the Mac modifier settings are hidden here).
 - **Installation wizard** instead of a one-click install, still without administrator rights:
-  welcome, the folder (`AppData\Local\Programs\Orkestro` by default, can be changed), the
-  shortcuts to create (desktop, Start menu), progress, and “Run Orkestro” at the end. In the
-  language of Windows (English or Russian).
+  welcome, for whom (“Only for me” is chosen — it needs no administrator rights), the folder
+  (`AppData\Local\Programs\Orkestro` by default, can be changed), the shortcuts to create
+  (desktop, Start menu), progress, and “Run Orkestro” at the end. In the language of Windows
+  (English or Russian).
 
 Not yet (0.3): VPN, and files through the clipboard in RDP.
 
