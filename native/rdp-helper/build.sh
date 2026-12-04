@@ -22,6 +22,8 @@ case "$(uname)" in
     # libcrypto is called directly on Windows (no dlsym there).
     LIBS="$LIBS $(pkg-config --libs libcrypto)"
     CFLAGS="$CFLAGS $(pkg-config --cflags libcrypto)"
+    # MinGW's C library has no <threads.h>, which WinPR includes for C11 unless told so.
+    CFLAGS="$CFLAGS -D__STDC_NO_THREADS__=1"
     ;;
 esac
 
