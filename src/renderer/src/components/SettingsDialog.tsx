@@ -35,6 +35,7 @@ import type { UpdateInfo, BackupInfo } from '@shared/ipc'
 import { LANGUAGES, formatBytes, type Lang, type Strings } from '@shared/i18n'
 import { useStore } from '../store'
 import { useT } from '../i18n'
+import type { TabCompanyMode, TabCompanyWidth } from '@shared/tabCompany'
 import { Modal, Card, Row, Toggle, Select, SliderRow } from './ui'
 import { ICON_PALETTE, GearIcon, PaletteIcon, RdpIcon, SshIcon, FtpIcon, GlobeIcon, BellIcon, LockIcon } from '../icons'
 import { CUSTOM_COLOR } from '../colors'
@@ -103,6 +104,7 @@ export function SettingsDialog() {
         {section === 'appearance' && (
           <>
             <ListSettings />
+            <TabSettings />
             <ToolbarSettings />
           </>
         )}
@@ -700,6 +702,37 @@ function FilesSettings() {
         </Row>
       </Card>
     </>
+  )
+}
+
+/** Appearance → Tabs: the company (the connection's folder) on tabs. */
+function TabSettings() {
+  const L = useT()
+  const T = L.settings.tabs
+  const s = useStore((st) => st.settings)
+  const update = useStore.getState().updateSettings
+  const off = s.tabCompanyMode === 'never'
+  return (
+    <Card title={T.title} hint={T.hint}>
+      <Row label={T.company}>
+        <Select<TabCompanyMode>
+          value={s.tabCompanyMode}
+          onChange={(tabCompanyMode) => update({ tabCompanyMode })}
+          options={(['always', 'same', 'never'] as const).map((v) => ({ value: v, label: T.modes[v] }))}
+        />
+      </Row>
+      <Row label={T.width}>
+        <Select<TabCompanyWidth>
+          value={s.tabCompanyWidth}
+          onChange={(tabCompanyWidth) => update({ tabCompanyWidth })}
+          disabled={off}
+          options={(['short', 'medium', 'long', 'full'] as const).map((v) => ({ value: v, label: T.widths[v] }))}
+        />
+      </Row>
+      <Row label={T.plain} end>
+        <Toggle value={s.tabCompanyPlain} onChange={(tabCompanyPlain) => update({ tabCompanyPlain })} disabled={off} />
+      </Row>
+    </Card>
   )
 }
 

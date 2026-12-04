@@ -2,6 +2,7 @@
 // Stored in ~/Documents/Orkestro/Connections.orkestro (JSON).
 
 import type { Lang } from './i18n'
+import type { TabCompanyMode, TabCompanyWidth } from './tabCompany'
 
 export type NodeKind = 'folder' | 'rdp' | 'ssh' | 'ftp'
 
@@ -337,6 +338,12 @@ export interface Settings {
   vpnSwitchOthers: boolean
   /** Ask before taking another company's VPN down. */
   vpnAskSwitch: boolean
+  /** Company (the connection's folder) on tabs: always, only where names repeat, never. */
+  tabCompanyMode: TabCompanyMode
+  /** How wide the company on a tab may be. */
+  tabCompanyWidth: TabCompanyWidth
+  /** "Company (admin)" shown as "Company". */
+  tabCompanyPlain: boolean
   /** RDP file copies: when the card at the bottom right of the tab shows (errors always show). */
   rdpTransferCard: TransferNotice
   /** RDP: server copies up to this many MB download right away; 0 = always ask. */
@@ -414,6 +421,9 @@ export const DEFAULT_SETTINGS: Settings = {
   vpnShowInTabBar: true,
   vpnSwitchOthers: true,
   vpnAskSwitch: true,
+  tabCompanyMode: 'same',
+  tabCompanyWidth: 'medium',
+  tabCompanyPlain: true,
   rdpTransferCard: 'all',
   rdpAutoDownloadMb: 10,
   filesTransferPanel: 'all',

@@ -72,7 +72,10 @@ class FakeRdp {
   filesDownload(id: string) {
     this.downloads.push(id)
   }
-  filesDismiss() {}
+  dismissed: string[] = []
+  filesDismiss(id: string) {
+    this.dismissed.push(id)
+  }
   take() {
     const s = this.sent
     this.sent = []
@@ -282,6 +285,27 @@ describe('ClipboardSync', () => {
     expect(rdp.take()).toEqual([['B', 'files', [join(dir, 'a.txt')]]])
     await changed()
     expect(rdp.take()).toEqual([])
+  })
+
+  it('does not download the same set again while it is still on the Mac clipboard', async () => {
+    setup()
+    const list = '0\t1\ta.txt\n'
+    const dir = join(temp, 'again')
+    mkdirSync(dir)
+    writeFileSync(join(dir, 'a.txt'), 'a')
+    sync.remoteFiles('A', list)
+    await sync.downloaded('A', dir)
+    await changed() // the watcher sees Orkestro's own write
+    events = []
+    sync.remoteFiles('A', list) // Windows announces it again when its tab is shown again
+    expect(events).toEqual([])
+    expect(rdp.downloads).toEqual(['A'])
+    expect(rdp.dismissed).toEqual(['A'])
+    // Something else copied on the Mac: the same set is downloaded again.
+    mac.copy({ kind: 'text', text: 'x' })
+    await changed()
+    sync.remoteFiles('A', list)
+    expect(rdp.downloads).toEqual(['A', 'A'])
   })
 
   it('shows a card for any files out of the box', async () => {

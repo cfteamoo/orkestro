@@ -1,3 +1,19 @@
+## Orkestro 1.26 — sessions end with their VPN, company on tabs
+
+- **When a VPN goes down, the sessions that go through it end at once** (RDP, SSH and file tabs)
+  and say “VPN “…” is off — the connection was lost”, with Reconnect. Before, RDP could wait
+  minutes for the connection to time out. The VPN is checked as before: every 3 s while
+  Orkestro is in front, every 15 s in the background. Disconnecting a VPN from the tab bar ends
+  its sessions the same way.
+- **The company on a tab**: the folder the connection lies in, small at the top right of the tab.
+  Out of the box only where it tells tabs apart — another open tab has the same name and comes
+  from another folder. Settings → Appearance → Tabs: always / only when names repeat / never,
+  how long the company name may be, and without brackets (“Company (admin)” → “Company”).
+- **A server’s files are not downloaded twice**: Windows announces its clipboard again when you
+  come back to its tab; the same files, still on the Mac clipboard, are no longer downloaded and
+  announced again.
+- No line before the VPN indicator in the tab bar.
+
 ## Orkestro 1.25 — tabs as wide as their titles, settings window size
 
 - **Tabs are as wide as their titles** (up to 220 px) instead of filling the whole bar; the free

@@ -102,6 +102,30 @@ let quitting = false
 /** The user agreed to close the open connections (quit or close the window). */
 let closeConfirmed = false
 
+/**
+ * The session's VPN went down: the session ends at once and its tab says why, with Reconnect.
+ * (Closing a session from here is silent, so the status sent below is the only one.)
+ */
+function endForVpn(id: string, name: string): void {
+  const ended = { sessionId: id, status: 'closed', vpn: name }
+  log.warn(`session ${id.slice(0, 8)}: vpn "${name}" went down, session ended`)
+  trust?.cancel(id)
+  declined.delete(id)
+  if (ssh?.close(id)) {
+    sendToWindow(IPC.sshStatus, ended)
+  } else if (rdp?.sessionIds.includes(id)) {
+    releaseKeys(id)
+    rdp.close(id)
+    clipSync?.sessionClosed(id)
+    transfers.end(id)
+    sendToWindow(IPC.rdpStatus, ended)
+  } else if (files?.has(id)) {
+    files.close(id)
+    transfers.end(id)
+    sendToWindow(IPC.filesStatus, ended)
+  }
+}
+
 function sendToWindow(channel: string, payload: unknown): void {
   if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send(channel, payload)
 }
@@ -864,7 +888,10 @@ app.whenReady().then(async () => {
   vpnCtl = new VpnController(
     {
       step: (sessionId, step) => sendToWindow(IPC.vpnStep, { sessionId, step }),
-      active: (names) => sendToWindow(IPC.vpnActive, names)
+      active: (names) => sendToWindow(IPC.vpnActive, names),
+      dropped: (name, ids) => {
+        for (const id of ids) endForVpn(id, name)
+      }
     },
     () => vault.getSettings(),
     () => win,

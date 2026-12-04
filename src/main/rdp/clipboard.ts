@@ -89,6 +89,16 @@ export class ClipboardSync {
   private own: { kind: MacClip['kind']; sig: string; at: number } | null = null
   /** Newest server copy: a slower earlier one (an image being converted) must not overwrite it. */
   private remoteSeq = 0
+  /** Changes of the Mac clipboard not made by Orkestro (with remoteSeq: has it changed since?). */
+  private macChanges = 0
+  /** The file list each server announced, while it is being downloaded. */
+  private pendingList = new Map<string, string>()
+  /**
+   * Per server: the set last downloaded, and the clipboard state it was written in. Windows
+   * announces its clipboard again (e.g. when its tab is shown again): the same set, still on the
+   * Mac clipboard, is not downloaded a second time.
+   */
+  private fetched = new Map<string, { list: string; clip: string }>()
   /** Set when Orkestro wrote text to the clipboard: the watcher must report it. */
   private expect: NodeJS.Timeout | null = null
   private localLabel = ''
@@ -208,6 +218,8 @@ export class ClipboardSync {
 
   sessionClosed(sessionId: string): void {
     this.clearOffer(sessionId)
+    this.pendingList.delete(sessionId)
+    this.fetched.delete(sessionId)
     this.lastProgress.delete(sessionId)
     this.imageQueue.delete(sessionId)
     if (this.rdp.count === 0) this.stop()
@@ -308,9 +320,20 @@ export class ClipboardSync {
 
   // ---- files, server → Mac ----
 
+  /** Where the Mac clipboard is now: changes with every write by a server and every copy on the Mac. */
+  private get clipState(): string {
+    return `${this.remoteSeq}:${this.macChanges}`
+  }
+
   remoteFiles(sessionId: string, listText: string): void {
     const list = parseFileList(listText)
     if (!list.length) return
+    const done = this.fetched.get(sessionId)
+    if (done && done.list === listText && done.clip === this.clipState) {
+      this.rdp.filesDismiss(sessionId)
+      return
+    }
+    this.pendingList.set(sessionId, listText)
     const summary = summarize(list)
     const { card, autoDownloadMb } = this.prefs()
     const offer: Offer = { summary, label: describeSet(summary, T()), quiet: !showTransfer(card, summary.bytes) }
@@ -383,6 +406,9 @@ export class ClipboardSync {
       this.fail(sessionId, 'clipboard-failed')
       return
     }
+    const listText = this.pendingList.get(sessionId)
+    this.pendingList.delete(sessionId)
+    if (listText !== undefined) this.fetched.set(sessionId, { list: listText, clip: this.clipState })
     // On to the other servers (they pull the files from the Mac when pasting).
     const others = this.others(sessionId)
     if (others.length) this.sendFiles(others, paths)
@@ -440,6 +466,7 @@ export class ClipboardSync {
     this.own = null
     // Orkestro's own write (from a server): already sent to the other sessions.
     if (own && own.kind === c.kind && (own.sig === sig || (c.kind !== 'text' && Date.now() - own.at < OWN_WRITE_MS))) return
+    this.macChanges++
     if (c.kind === 'empty') {
       if (this.watch) setTimeout(() => void this.check(), EMPTY_RECHECK_MS)
       return

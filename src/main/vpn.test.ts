@@ -72,7 +72,7 @@ function services(states: Record<string, VpnState>, answer = true) {
 
 const SETTINGS = { vpnDisconnectAfterLast: true, vpnDisconnectOnQuit: true, vpnSwitchOthers: true, vpnAskSwitch: true }
 const settings = () => SETTINGS
-const events: VpnEvents = { step: () => undefined, active: () => undefined }
+const events: VpnEvents = { step: () => undefined, active: () => undefined, dropped: () => undefined }
 const timing = { statusPollMs: 10, routeWaitMs: 300, routePollMs: 10 }
 /** The VPNs chosen for folders or connections; "Personal" is chosen nowhere. */
 const companies = () => new Set(['Office', 'Other'])
@@ -195,7 +195,7 @@ describe('second try', () => {
   it('the tab shows that the server is tried once more', async () => {
     const steps: (VpnStep | null)[] = []
     const f = fake()
-    const vpn = make(f.ops, { events: { step: (_id, step) => steps.push(step), active: () => undefined } })
+    const vpn = make(f.ops, { events: { step: (_id, step) => steps.push(step), active: () => undefined, dropped: () => undefined } })
     await vpn.ensure('Office', 's1', '10.0.0.5')
     vpn.retrying('s1')
     expect(steps).toEqual([
@@ -281,7 +281,7 @@ describe('tab bar', () => {
     const sent: string[][] = []
     const states: Record<string, VpnState> = { Office: 'connected', Other: 'disconnected', Personal: 'connected' }
     const s = services(states)
-    const vpn = make(s.ops, { events: { step: () => undefined, active: (names) => sent.push(names) } })
+    const vpn = make(s.ops, { events: { step: () => undefined, active: (names) => sent.push(names), dropped: () => undefined } })
     await vpn.refresh()
     await vpn.refresh()
     expect(sent).toEqual([['Office', 'Personal']])
@@ -296,17 +296,48 @@ describe('tab bar', () => {
     const sent: string[][] = []
     const states: Record<string, VpnState> = { Office: 'disconnected', Other: 'connected' }
     const s = services(states)
-    const vpn = make(s.ops, { events: { step: () => undefined, active: (names) => sent.push(names) } })
+    const vpn = make(s.ops, { events: { step: () => undefined, active: (names) => sent.push(names), dropped: () => undefined } })
     await vpn.refresh()
     await vpn.disconnect('Other')
     expect(s.timeline).toEqual(['stop Other'])
     expect(sent).toEqual([['Other'], []]) // gone before it is fully down
   })
 
+  it('a VPN that goes down ends the sessions that use it, once', async () => {
+    const dropped: [string, string[]][] = []
+    const states: Record<string, VpnState> = { Office: 'connected', Other: 'connected' }
+    const s = services(states)
+    const ev: VpnEvents = { step: () => undefined, active: () => undefined, dropped: (n, ids) => dropped.push([n, ids]) }
+    const vpn = make(s.ops, { events: ev })
+    await vpn.ensure('Office', 's1', '10.0.0.5')
+    await vpn.ensure('Office', 's2', '10.0.0.6')
+    await vpn.refresh()
+    expect(dropped).toEqual([])
+    states.Office = 'disconnected' // the VPN dropped
+    await vpn.refresh()
+    await vpn.refresh()
+    expect(dropped).toEqual([['Office', ['s1', 's2']]])
+    // Connected again by hand: no longer Orkestro's, nothing more ends.
+    states.Office = 'connected'
+    await vpn.refresh()
+    expect(dropped).toHaveLength(1)
+  })
+
+  it('disconnecting a VPN from the tab bar ends its sessions', async () => {
+    const dropped: [string, string[]][] = []
+    const states: Record<string, VpnState> = { Office: 'connected', Other: 'disconnected' }
+    const s = services(states)
+    const ev: VpnEvents = { step: () => undefined, active: () => undefined, dropped: (n, ids) => dropped.push([n, ids]) }
+    const vpn = make(s.ops, { events: ev })
+    await vpn.ensure('Office', 's1', '10.0.0.5')
+    await vpn.disconnect('Office')
+    expect(dropped).toEqual([['Office', ['s1']]])
+  })
+
   it('a VPN stopped after its last session leaves the bar at once', async () => {
     const sent: string[][] = []
     const f = fake(10, 0, 'connected')
-    const vpn = make(f.ops, { events: { step: () => undefined, active: (names) => sent.push(names) } })
+    const vpn = make(f.ops, { events: { step: () => undefined, active: (names) => sent.push(names), dropped: () => undefined } })
     await vpn.ensure('Office', 's1', '10.0.0.5')
     await vpn.refresh()
     await vpn.release('s1')

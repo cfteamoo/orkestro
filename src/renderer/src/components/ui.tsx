@@ -218,17 +218,21 @@ export function Toggle({ value, onChange, disabled }: { value: boolean; onChange
 export function Select<T extends string>({
   value,
   options,
-  onChange
+  onChange,
+  disabled
 }: {
   value: T
   options: { value: T; label: string }[]
   onChange: (v: T) => void
+  disabled?: boolean
 }) {
   return (
     <select
       value={value}
       onChange={(e) => onChange(e.target.value as T)}
+      disabled={disabled}
       className="mac-field w-full"
+      style={disabled ? { opacity: 0.5 } : undefined}
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>

@@ -21,6 +21,8 @@ export function SessionOverlay({ tab }: { tab: Tab }) {
   const trustAsk = useStore((s) => s.trustAsks[tab.id])
   const [details, setDetails] = useState(false)
   const friendly = explainError(tab.statusMessage)
+  // Ended because its VPN went down: said in plain words, no details to show.
+  const vpnOff = tab.status === 'closed' && tab.statusVpn ? L.session.vpnDropped(tab.statusVpn) : null
 
   useEffect(() => {
     if (tab.status !== 'connecting') return
@@ -53,7 +55,7 @@ export function SessionOverlay({ tab }: { tab: Tab }) {
           {!ended
             ? L.session.reconnecting
             : `${tab.status === 'error' ? L.session.failed : L.session.ended}${
-                tab.statusMessage ? ` · ${friendly ? L.errors[friendly] : tab.statusMessage}` : ''
+                vpnOff ? ` · ${vpnOff}` : tab.statusMessage ? ` · ${friendly ? L.errors[friendly] : tab.statusMessage}` : ''
               }`}
         </span>
         {ended && (
@@ -109,6 +111,7 @@ export function SessionOverlay({ tab }: { tab: Tab }) {
           <div className="text-[15px] font-semibold" style={{ color: tab.status === 'error' ? '#ff3b30' : 'var(--text)' }}>
             {tab.status === 'error' ? L.session.failed : L.session.ended}
           </div>
+          {vpnOff && <div className="text-[14px]">{vpnOff}</div>}
           {friendly && <div className="text-[14px]">{L.errors[friendly]}</div>}
           {friendly && tab.statusMessage && (
             <button

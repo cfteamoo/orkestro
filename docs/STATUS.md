@@ -240,6 +240,21 @@ Kept up to date for the owner and for future sessions.
   620 × 650 (Orkestro X's size). Release builds are back on GitHub's macos-15 (Homebrew bottles
   for Sequoia, so macOS 15+); `MAC_RUNNER=self` uses the owner's Mac.
 
+- **1.26 — VPN drop, company on tabs, no repeat downloads.**
+  - `VpnController.refresh()`: an owned VPN that is down (or gone) with sessions → `dropped(name,
+    sessions)`; `disconnect()` from the tab bar too; `own()` bumps `checks` so a check started
+    before the VPN came up can't report it down. main `endForVpn` closes the session silently and
+    sends status `closed` with `vpn: name`; the overlay / SSH bar say "VPN … is off — the
+    connection was lost" with Reconnect. Check intervals unchanged (owner's choice: 3 s / 15 s /
+    none when hidden).
+  - `ClipboardSync`: per session the list last downloaded and the clipboard state
+    (`remoteSeq:macChanges`); the same list announced again with the clipboard unchanged →
+    `filesDismiss`, nothing shown (same idea as Orkestro X 0.10).
+  - `shared/tabCompany.ts` (tested): company = parent folder; modes always / same (default) /
+    never, width 60/90/140/whole (tab stays ≤ 220 px), plain names. Drawn at the top right of the
+    tab (9.5 px, 7 px from the right, as in Orkestro X 0.40); an invisible copy widens short tabs.
+    Settings → Appearance → Tabs. Unverified on a Mac.
+
 ## Waiting for the owner
 
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —

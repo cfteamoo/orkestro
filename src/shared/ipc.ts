@@ -325,6 +325,8 @@ export interface RdpStatusEvent {
   sessionId: string
   status: 'connecting' | 'ready' | 'closed' | 'error'
   message?: string
+  /** Ended because this VPN went down (the tab says so, with Reconnect). */
+  vpn?: string
 }
 
 export type RdpCursorEvent =
@@ -382,6 +384,8 @@ export interface SshStatusEvent {
   sessionId: string
   status: 'connecting' | 'ready' | 'closed' | 'error'
   message?: string
+  /** Ended because this VPN went down (the tab says so, with Reconnect). */
+  vpn?: string
 }
 
 export const IPC = {

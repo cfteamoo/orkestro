@@ -209,6 +209,7 @@ export const en = {
     seconds: (n: number) => `${n} s`,
     failed: 'Could not connect',
     ended: 'Session ended',
+    vpnDropped: (name: string) => `VPN “${name}” is off — the connection was lost`,
     reconnect: 'Reconnect',
     copyText: 'Copy Text',
     close: 'Close'
@@ -419,6 +420,15 @@ export const en = {
     vpnSwitchOthers: 'Disconnect another company’s VPN',
     vpnSwitchOthersHint: 'Before a company’s VPN comes up. Off: Orkestro only connects the VPN it needs; macOS may still drop the other one itself.',
     vpnAskSwitch: 'Ask before switching',
+    tabs: {
+      title: 'Tabs',
+      hint: 'The company is the folder the connection lies in. Without brackets: “Company (admin)” is shown as “Company”.',
+      company: 'Company on the tab',
+      modes: { always: 'Always', same: 'Only when names repeat', never: 'Never' },
+      width: 'Company name length',
+      widths: { short: 'Short', medium: 'Medium', long: 'Long', full: 'Whole' },
+      plain: 'Company name without brackets'
+    },
     notify: {
       any: 'For any files',
       large: 'From 1 MB',

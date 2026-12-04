@@ -30,6 +30,8 @@ export interface Tab {
   title: string
   status?: SessionStatus
   statusMessage?: string
+  /** The session ended because this VPN went down. */
+  statusVpn?: string
   /** Bumped on reconnect: the view remounts and reopens the same session id. */
   seq?: number
   /** Negotiated connection settings from the RDP helper (key=value lines). */
@@ -547,7 +549,13 @@ export const useStore = create<State>((set, get) => ({
         if (t.id !== e.sessionId) return t
         // A connection error is usually followed by "closed": keep the error and its text.
         if (t.status === 'error' && e.status === 'closed') return t
-        return { ...t, status: e.status, statusMessage: e.message, everReady: t.everReady || e.status === 'ready' }
+        return {
+          ...t,
+          status: e.status,
+          statusMessage: e.message,
+          statusVpn: e.vpn,
+          everReady: t.everReady || e.status === 'ready'
+        }
       })
     }))
   },

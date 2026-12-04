@@ -218,6 +218,7 @@ export const ru: Strings = {
     seconds: (n) => `${n} с`,
     failed: 'Не удалось подключиться',
     ended: 'Сессия завершена',
+    vpnDropped: (name) => `VPN «${name}» отключён — соединение прервано`,
     reconnect: 'Переподключить',
     copyText: 'Скопировать текст',
     close: 'Закрыть'
@@ -430,6 +431,15 @@ export const ru: Strings = {
     vpnSwitchOthers: 'Отключать VPN другой компании',
     vpnSwitchOthersHint: 'Перед подключением VPN компании. Выключено: Orkestro только подключает нужный VPN, а старый macOS может отключить сама.',
     vpnAskSwitch: 'Спрашивать перед переключением',
+    tabs: {
+      title: 'Вкладки',
+      hint: 'Компания — это папка, в которой лежит подключение. Без скобок: «Company (admin)» показывается как «Company».',
+      company: 'Компания на вкладке',
+      modes: { always: 'Всегда', same: 'Только при совпадении имён', never: 'Никогда' },
+      width: 'Длина названия компании',
+      widths: { short: 'Короткое', medium: 'Среднее', long: 'Длинное', full: 'Целиком' },
+      plain: 'Название компании без скобок'
+    },
     notify: {
       any: 'Для любых файлов',
       large: 'От 1 МБ',

@@ -13,6 +13,7 @@ import type { TreeNode } from '@shared/model'
 import type { BackupStatus } from '@shared/ipc'
 import { useT } from '../i18n'
 import { dropTarget, dropBefore, type DropAt } from '../tabDrop'
+import { tabCompanies, TAB_COMPANY_WIDTH } from '@shared/tabCompany'
 
 /** Room for the window's traffic lights when the sidebar (which normally leaves it) is hidden. */
 const LIGHTS_W = 78
@@ -30,6 +31,15 @@ export function Main() {
   const sidebarVisible = useStore((s) => s.sidebarVisible)
   const fullScreen = useStore((s) => s.fullScreen)
   const tabs = useMemo(() => (showHome ? allTabs : allTabs.filter((t) => t.kind !== 'home')), [allTabs, showHome])
+  // The company (the connection's folder) on tabs, small at the top right (Settings → Appearance).
+  const allNodes = useStore((s) => s.nodes)
+  const companyMode = useStore((s) => s.settings.tabCompanyMode)
+  const companyPlain = useStore((s) => s.settings.tabCompanyPlain)
+  const companyWidth = TAB_COMPANY_WIDTH[useStore((s) => s.settings.tabCompanyWidth)]
+  const companies = useMemo(
+    () => tabCompanies(allTabs, allNodes, companyMode, companyPlain),
+    [allTabs, allNodes, companyMode, companyPlain]
+  )
   const homeHidden = !showHome && activeTab === 'home'
   // Home hidden while it was the active tab: show the last session instead.
   useEffect(() => {
@@ -132,12 +142,14 @@ export function Main() {
         {tabs.map((t) => {
           const act = t.id === activeTab
           const err = t.status === 'error' ? t.statusMessage || L.tabs.connectionError : undefined
+          const company = companies.get(t.id)
+          const companyMax = companyWidth === null ? 'calc(100% - 14px)' : `min(${companyWidth}px, calc(100% - 14px))`
           return (
             <div
               key={t.id}
               data-tab={t.id}
               data-home={t.kind === 'home' ? '' : undefined}
-              title={err ?? (t.kind === 'home' ? L.tabs.home : t.title)}
+              title={err ?? (t.kind === 'home' ? L.tabs.home : company ? `${t.title} — ${company}` : t.title)}
               onPointerDown={(e) => {
                 if (e.button !== 0 || e.ctrlKey || t.kind === 'home') return
                 if ((e.target as HTMLElement).closest('button')) return // the × closes the tab
@@ -179,7 +191,8 @@ export function Main() {
               // Flat tabs as wide as their titles (up to 220 px), thin lines between them; the active
               // one is accent-tinted and underlined (see .tab-flat in styles.css). When they don't
               // fit, they shrink and the titles end with "…".
-              className={`tab-flat no-drag group relative flex min-w-[46px] max-w-[220px] shrink items-center gap-[6px] px-[12px] text-[12px]${act ? ' active' : ''}${dragId === t.id ? ' z-10' : ''}`}
+              // With a company the title moves down a little to leave the top for it.
+              className={`tab-flat no-drag group relative flex min-w-[46px] max-w-[220px] shrink items-center gap-[6px] px-[12px] text-[12px]${company ? ' pt-[6px]' : ''}${act ? ' active' : ''}${dragId === t.id ? ' z-10' : ''}`}
               style={{ opacity: t.status === 'closed' ? 0.5 : dragId === t.id ? 0.8 : 1 }}
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
@@ -206,7 +219,25 @@ export function Main() {
                   </button>
                 )}
               </span>
-              <span className="truncate">{t.kind === 'home' ? L.tabs.home : t.title}</span>
+              {company ? (
+                <>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate">{t.title}</span>
+                    {/* An unseen copy of the company widens a short tab so the company fits. */}
+                    <span aria-hidden className="invisible h-0 truncate text-[9.5px]" style={{ maxWidth: companyWidth ?? undefined }}>
+                      {company}
+                    </span>
+                  </span>
+                  <span
+                    className="pointer-events-none absolute right-[7px] top-[1.5px] truncate text-[9.5px] font-normal leading-[12px]"
+                    style={{ maxWidth: companyMax, color: 'var(--text-2)' }}
+                  >
+                    {company}
+                  </span>
+                </>
+              ) : (
+                <span className="truncate">{t.kind === 'home' ? L.tabs.home : t.title}</span>
+              )}
               {dropAt && (dropAt.id === t.id || (dropAt.id === null && t.id === endTabId)) && (
                 <span
                   className="pointer-events-none absolute top-[6px] bottom-[6px] w-[2px] rounded"
@@ -219,9 +250,9 @@ export function Main() {
         {/* The free space after the tabs (at least 36 px) drags the window; a tab released over it
             goes to the end. */}
         <div className="min-w-[36px] flex-1" style={{ borderLeft: '1px solid var(--separator)' }} />
-        {/* The connected VPNs: a segment of their own at the right. */}
+        {/* The connected VPNs at the right, without a line before them (they are not a tab). */}
         {showVpns && activeVpns.length > 0 && (
-          <div className="flex shrink-0 items-center gap-1 px-2" style={{ borderLeft: '1px solid var(--separator)' }}>
+          <div className="flex shrink-0 items-center gap-1 px-2">
             {activeVpns.map((name) => (
               <button
                 key={name}

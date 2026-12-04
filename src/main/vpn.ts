@@ -110,6 +110,11 @@ export interface VpnEvents {
   step: (sessionId: string, step: VpnStep | null) => void
   /** The VPNs connected now, whoever connected them (the tab bar shows them). */
   active: (names: string[]) => void
+  /**
+   * A VPN went down (or was disconnected) under these sessions: they can't work any more and end
+   * now — over a gone VPN a connection takes minutes to notice by itself (RDP waits for TCP).
+   */
+  dropped: (name: string, sessions: string[]) => void
 }
 
 export interface VpnReady {
@@ -208,6 +213,7 @@ export class VpnController {
 
   /** Orkestro looks after this VPN from now on; the session uses it. */
   private own(service: VpnService, sessionId: string): void {
+    this.checks++ // a check that started before the VPN came up would see it down
     const o = this.owned.get(service.name)
     if (o) o.sessions.add(sessionId)
     else this.owned.set(service.name, { service, sessions: new Set([sessionId]) })
@@ -400,6 +406,7 @@ export class VpnController {
     log.info(`vpn "${name}" stop: disconnected from the tab bar (${o ? `${o.sessions.size} sessions used it` : 'connected outside Orkestro'})`)
     await this.ops.stop(service)
     this.hide(name)
+    if (o?.sessions.size) this.events.dropped(name, [...o.sessions])
   }
 
   /**
@@ -416,11 +423,15 @@ export class VpnController {
       return
     }
     if (check !== this.checks) return // a newer check is under way, or a VPN was just stopped
-    // A VPN that went down with no session left is not Orkestro's any more: if it is connected
-    // again by hand, quitting Orkestro leaves it alone.
+    // A VPN that went down is not Orkestro's any more: if it is connected again by hand, quitting
+    // Orkestro leaves it alone. The sessions that went through it end now.
     for (const [name, o] of this.owned) {
       const v = list.find((s) => s.name === name)
-      if (o.sessions.size === 0 && (!v || isDown(v.state))) this.owned.delete(name)
+      if (v && !isDown(v.state)) continue
+      this.owned.delete(name)
+      if (o.sessions.size === 0) continue
+      log.warn(`vpn "${name}" went down: ending ${o.sessions.size} session(s) that used it`)
+      this.events.dropped(name, [...o.sessions])
     }
     this.show(list.filter((v) => v.state === 'connected').map((v) => v.name))
   }
