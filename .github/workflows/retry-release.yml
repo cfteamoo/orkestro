@@ -15,8 +15,11 @@ on:
     - cron: '*/15 * * * *'
   workflow_dispatch:
 
+# A re-run gets the rights of whoever started it: contents: write lets the re-run Release
+# publish (without it the publish job got HTTP 403 — 1.26, December 2026).
 permissions:
   actions: write
+  contents: write
 
 concurrency: retry-release
 
