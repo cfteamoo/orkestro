@@ -23,7 +23,8 @@ case "$(uname)" in
     LIBS="$LIBS $(pkg-config --libs libcrypto)"
     CFLAGS="$CFLAGS $(pkg-config --cflags libcrypto)"
     # MinGW's C library has no <threads.h>, which WinPR includes for C11 unless told so.
-    CFLAGS="$CFLAGS -D__STDC_NO_THREADS__=1"
+    # Lean windows.h everywhere (clipfiles.c too): shellapi.h clashes with FreeRDP's rail.h.
+    CFLAGS="$CFLAGS -D__STDC_NO_THREADS__=1 -DWIN32_LEAN_AND_MEAN"
     ;;
 esac
 

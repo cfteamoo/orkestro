@@ -49,12 +49,17 @@
 //                   [;retry=1]"
 
 #ifdef _WIN32
-// Orkestro for Windows: built with MinGW (MSYS2 UCRT64) against MSYS2's FreeRDP.
+// Orkestro for Windows: built with MinGW (MSYS2 UCRT64) against MSYS2's FreeRDP. The lean
+// windows.h (no shellapi.h: its NIIF_* names clash with FreeRDP's rail.h), winsock2 first.
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <winsock2.h>
+#include <windows.h>
 #include <fcntl.h>
 #include <io.h>
 #include <openssl/evp.h>
 #include <openssl/provider.h>
-#include <windows.h>
 #else
 #include <dlfcn.h>
 #endif
