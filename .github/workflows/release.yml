@@ -10,9 +10,15 @@ on:
     # Only pushes that can carry a new version: Windows-only work doesn't start a macOS run.
     paths: [package.json]
   workflow_dispatch:
+    inputs:
+      dmg_run:
+        description: 'Publish only: the id of a Release run whose .dmg was built but not published'
+        required: false
+        default: ''
 
 permissions:
   contents: write
+  actions: read # dmg_run: the .dmg artifact of another run
 
 jobs:
   check:
@@ -20,6 +26,7 @@ jobs:
     outputs:
       tag: ${{ steps.v.outputs.tag }}
       build: ${{ steps.v.outputs.build }}
+      publish_only: ${{ steps.v.outputs.publish_only }}
     steps:
       - uses: actions/checkout@v6
       - id: v
@@ -31,6 +38,10 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $TAG already exists, skipping the build"
             echo "build=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "${{ inputs.dmg_run }}" ]; then
+            echo "Publishing the .dmg of run ${{ inputs.dmg_run }}, no build"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "publish_only=true" >> "$GITHUB_OUTPUT"
           else
             echo "New version $TAG, building"
             echo "build=true" >> "$GITHUB_OUTPUT"
@@ -102,8 +113,10 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # After this run's build, or (dmg_run) for a .dmg another run built but could not publish.
   publish:
     needs: [check, build]
+    if: always() && (needs.build.result == 'success' || needs.check.outputs.publish_only == 'true')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -112,6 +125,8 @@ jobs:
         with:
           name: dmg
           path: release
+          run-id: ${{ inputs.dmg_run || github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Publish release
         env:
@@ -126,7 +141,12 @@ jobs:
             awk '/^## /{n++} n==1' RELEASE_NOTES.md | grep . >/dev/null && awk '/^## /{n++} n==1' RELEASE_NOTES.md || cat RELEASE_NOTES.md
           } > notes.md
           head -3 notes.md
+          # The tag goes on the commit the .dmg was built from.
+          TARGET="$GITHUB_SHA"
+          if [ -n "${{ inputs.dmg_run }}" ]; then
+            TARGET="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${{ inputs.dmg_run }}" --jq .head_sha)"
+          fi
           gh release create "$TAG" release/*.dmg \
-            --target "$GITHUB_SHA" \
+            --target "$TARGET" \
             --title "Orkestro ${TAG#v}" \
             --notes-file notes.md
