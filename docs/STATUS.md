@@ -287,6 +287,13 @@ Kept up to date for the owner and for future sessions.
     English / Russian by the Windows language.
   - Unverified on Windows: everything (the owner checks on an x64 PC).
 
+- **Release 403 (1.26, 5 Dec 2026).** `gh release create` with `--target <commit>` fails with HTTP 403
+  "Resource not accessible by integration" when that commit's workflow files differ from the
+  current ones: GITHUB_TOKEN may not change workflows, and a new tag on such a commit counts as
+  one. 1.26 was built from 5c412c3, then workflows changed before it could publish. `release.yml`
+  got a publish-only path (`workflow_dispatch` input `dmg_run`: take another run's .dmg artifact)
+  that tags the dispatch's own commit; 1.26 was published that way.
+
 ## Waiting for the owner
 
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
