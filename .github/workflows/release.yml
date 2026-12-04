@@ -59,7 +59,11 @@ jobs:
         run: npm run build
 
       - name: FreeRDP (for the RDP helper)
-        run: brew install freerdp
+        # GitHub's macOS images keep Homebrew's formula list from the day the image was made (it
+        # had FreeRDP 3.33.1_1 in December 2026 while Homebrew had 3.34.1): update it first.
+        run: |
+          brew update --quiet
+          brew install freerdp
 
       # The build uses the FreeRDP version named in native/rdp-helper/FREERDP_VERSION. When Homebrew
       # has a newer one the build stops: check the FreeRDP changes, then update that file.
