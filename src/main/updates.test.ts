@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { compareVersions, displayVersion, pickDmg } from './updates'
+import { compareVersions, displayVersion, pickDmg, pickWindowsRelease, pickExe } from './updates'
 
 describe('versions', () => {
   it('1.10 is newer than 1.9', () => {
@@ -31,5 +31,21 @@ describe('download link', () => {
   it('nothing when the release has no .dmg yet', () => {
     expect(pickDmg([])).toBeUndefined()
     expect(pickDmg(undefined)).toBeUndefined()
+  })
+})
+
+describe('Orkestro for Windows', () => {
+  it('takes the newest win-v release and ignores the macOS ones', () => {
+    const list = [
+      { tag_name: 'v1.26', html_url: 'm' },
+      { tag_name: 'win-v0.9', html_url: 'a' },
+      { tag_name: 'win-v0.10', html_url: 'b' },
+      { tag_name: 'win-v0.11', html_url: 'c', draft: true }
+    ]
+    expect(pickWindowsRelease(list)?.html_url).toBe('b')
+    expect(pickWindowsRelease([{ tag_name: 'v1.26' }])).toBeUndefined()
+  })
+  it('links the installer', () => {
+    expect(pickExe([{ name: 'a.blockmap', browser_download_url: 'x' }, { name: 'Orkestro-Setup-0.1.0-x64.exe', browser_download_url: 'y' }])).toBe('y')
   })
 })

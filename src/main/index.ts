@@ -1,5 +1,5 @@
 import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard, dialog, Notification, type WebContents } from 'electron'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { join, basename } from 'node:path'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
@@ -71,6 +71,9 @@ function declinedMessage(sessionId: string, message?: string): string | undefine
 let ssh: SshManager | null = null
 let rdp: RdpManager | null = null
 let clipSync: ClipboardSync | null = null
+/** macOS build; the Windows build (Orkestro for Windows) differs in the window, menu and what it has yet. */
+const IS_MAC = process.platform === 'darwin'
+if (process.platform === 'win32') app.setAppUserModelId('com.cfteamoo.orkestro') // notifications and taskbar
 let vpnCtl: VpnController | null = null
 let files: FilesManager | null = null
 /** Dock progress and "download finished" notifications (Settings → Notifications). */
@@ -210,7 +213,7 @@ function startVpnWatch(): void {
 
 /** The red/yellow/green buttons line up with the sidebar toolbar icons (its size and labels). */
 function placeWindowButtons(s: Settings): void {
-  if (process.platform !== 'darwin' || !win || win.isDestroyed()) return
+  if (!IS_MAC || !win || win.isDestroyed()) return
   win.setWindowButtonPosition(trafficLightPosition(s.toolbarSize, s.toolbarLabels))
 }
 
@@ -241,8 +244,11 @@ function createWindow(): void {
     minWidth: 760,
     minHeight: 480,
     show: false,
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: trafficLightPosition('medium', false), // moved to the settings' toolbar size once the vault is open
+    // macOS: the toolbar and tabs go up into the title bar, beside the window buttons (moved to the
+    // settings' toolbar size once the vault is open). Windows: the usual frame with its menu row.
+    ...(IS_MAC
+      ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: trafficLightPosition('medium', false) }
+      : { autoHideMenuBar: false }),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff',
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
@@ -406,10 +412,22 @@ async function confirmClose(): Promise<boolean> {
 
 /** Open a downloaded file: in its default app, or (edit) in the chosen editor / default text editor. */
 function openLocal(path: string, edit: boolean): Promise<string | null> {
-  if (edit && process.platform === 'darwin') {
+  if (edit && IS_MAC) {
     const editor = vault.getSettings().filesEditor
     const args = editor ? ['-a', editor, path] : ['-t', path]
     return new Promise((resolve) => execFile('/usr/bin/open', args, (err) => resolve(err ? err.message : null)))
+  }
+  const editor = edit ? vault.getSettings().filesEditor : ''
+  if (editor && /\.exe$/i.test(editor)) {
+    // Windows: the chosen editor (an .exe), left running on its own.
+    return new Promise((resolve) => {
+      const p = spawn(editor, [path], { detached: true, stdio: 'ignore' })
+      p.once('error', (e) => resolve(e.message))
+      p.once('spawn', () => {
+        p.unref()
+        resolve(null)
+      })
+    })
   }
   return shell.openPath(path).then((err) => err || null)
 }
@@ -547,9 +565,9 @@ function registerFilesIpc(): void {
   ipcMain.handle(IPC.appPickApp, async () => {
     if (!win) return null
     const r = await dialog.showOpenDialog(win, {
-      defaultPath: '/Applications',
+      defaultPath: IS_MAC ? '/Applications' : process.env.ProgramFiles,
       properties: ['openFile'],
-      filters: [{ name: 'Applications', extensions: ['app'] }]
+      filters: [{ name: 'Applications', extensions: [IS_MAC ? 'app' : 'exe'] }]
     })
     return r.canceled ? null : (r.filePaths[0] ?? null)
   })
@@ -618,7 +636,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.appInfo, () => ({
     version: displayVersion(app.getVersion()),
-    name: 'Orkestro',
+    name: IS_MAC ? 'Orkestro' : 'Orkestro for Windows',
     repoUrl: REPO_URL
   }))
   ipcMain.handle(IPC.accent, () => accentHex())
@@ -781,6 +799,7 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.rdpOpen, async (_e, req: RdpOpenRequest) => {
+    if (!IS_MAC) return { ok: false, error: T().main.rdpSoon } // Windows: RDP comes in 0.2
     if (!rdp) return { ok: false, error: T().main.windowClosed }
     const node = vault.getNodes().find((n) => n.id === req.nodeId)
     if (!node || node.kind !== 'rdp') return { ok: false, error: T().main.connectionNotFound }
@@ -885,7 +904,8 @@ app.whenReady().then(async () => {
     log.error('backup before the new version failed', e)
   }
 
-  vpnCtl = new VpnController(
+  // Windows 0.1: no VPN control yet (comes in 0.3); connections open over a VPN the user started.
+  if (IS_MAC) vpnCtl = new VpnController(
     {
       step: (sessionId, step) => sendToWindow(IPC.vpnStep, { sessionId, step }),
       active: (names) => sendToWindow(IPC.vpnActive, names),
@@ -909,9 +929,13 @@ app.whenReady().then(async () => {
   rebuildMenu()
   createWindow()
 
-  systemPreferences.subscribeNotification('AppleColorPreferencesChangedNotification', () => {
-    win?.webContents.send(IPC.accentChanged, accentHex())
-  })
+  if (IS_MAC) {
+    systemPreferences.subscribeNotification('AppleColorPreferencesChangedNotification', () => {
+      win?.webContents.send(IPC.accentChanged, accentHex())
+    })
+  } else {
+    systemPreferences.on('accent-color-changed', () => win?.webContents.send(IPC.accentChanged, accentHex()))
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

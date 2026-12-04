@@ -7,6 +7,7 @@ import { useT } from '../i18n'
 import { Tree, confirmDelete } from './Tree'
 import { ContextMenu } from './ContextMenu'
 import { RdpIcon, SshIcon, FolderIcon, TrashIcon, SortIcon, GearIcon, EditIcon, UserIcon, KeyIcon, MoreIcon, CollapseIcon, FtpIcon } from '../icons'
+import { IS_WIN } from '../platform'
 
 /** Toolbar icons; labels come from the dictionary (L.toolbar). */
 export const TOOLBAR_ICON: Record<ToolbarButton, (p: { size: number }) => React.ReactNode> = {
@@ -59,7 +60,8 @@ export function runToolbar(btn: ToolbarButton): void {
   }
 }
 
-const LIGHTS_W = 76 // space for the traffic lights
+// Space for the macOS window buttons (traffic lights); Windows has its own frame above.
+const LIGHTS_W = IS_WIN ? 8 : 76
 
 
 /** Sidebar: one solid panel without lines; user-resizable; toolbar overflows into a ⋯ menu. */

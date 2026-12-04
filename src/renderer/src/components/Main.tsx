@@ -14,9 +14,11 @@ import type { BackupStatus } from '@shared/ipc'
 import { useT } from '../i18n'
 import { dropTarget, dropBefore, type DropAt } from '../tabDrop'
 import { tabCompanies, TAB_COMPANY_WIDTH } from '@shared/tabCompany'
+import { IS_WIN } from '../platform'
 
 /** Room for the window's traffic lights when the sidebar (which normally leaves it) is hidden. */
-const LIGHTS_W = 78
+// Room for the macOS window buttons when the sidebar is hidden (none on Windows: its frame is above).
+const LIGHTS_W = IS_WIN ? 0 : 78
 
 /**
  * Workspace: tab bar + content. Home comes first unless hidden (View → Toggle Home Screen);

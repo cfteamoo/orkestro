@@ -2,6 +2,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles.css'
 import { App } from './App'
+import { IS_WIN } from './platform'
+
+if (IS_WIN) document.documentElement.classList.add('win')
 
 // Scrollbars appear only while an element is being scrolled, like macOS ("when scrolling"), and
 // fade out smoothly after it: --sb-alpha on the scrolled element (the thumb's opacity, see

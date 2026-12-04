@@ -11,6 +11,7 @@ import { focusSoon } from '../focus'
 import { SessionOverlay } from './SessionOverlay'
 import type { TermTheme } from '@shared/model'
 import { useT } from '../i18n'
+import { mod, IS_WIN } from '../platform'
 
 function b64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64)
@@ -74,7 +75,7 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
     setBg(theme.background)
 
     const term = new Xterm({
-      fontFamily: 'ui-monospace, SF Mono, Menlo, monospace',
+      fontFamily: "ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono', Consolas, monospace",
       fontSize: s.sshFontSize,
       scrollback: s.sshScrollback,
       macOptionIsMeta: s.sshOptionMeta,
@@ -89,10 +90,26 @@ export function TerminalView({ tab, active }: { tab: Tab; active: boolean }) {
     // Links open in the browser with ⌘-click (a plain click selects text, as usual).
     term.loadAddon(
       new WebLinksAddon((e, uri) => {
-        if (e.metaKey) void window.orkestro.app.openExternal(uri)
+        if (mod(e)) void window.orkestro.app.openExternal(uri)
       })
     )
     term.open(boxRef.current!)
+    // Windows: Ctrl+C / Ctrl+V go to the server (as in any terminal there); copying and pasting
+    // is Ctrl+Shift+C / Ctrl+Shift+V, like in Windows Terminal.
+    if (IS_WIN) {
+      term.attachCustomKeyEventHandler((e) => {
+        if (e.type !== 'keydown' || !e.ctrlKey || !e.shiftKey || e.altKey) return true
+        if (e.code === 'KeyC') {
+          if (term.hasSelection()) void window.orkestro.app.copyText(term.getSelection())
+          return false
+        }
+        if (e.code === 'KeyV') {
+          void navigator.clipboard.readText().then((t) => t && term.paste(t))
+          return false
+        }
+        return true
+      })
+    }
     // GPU drawing: much faster with large outputs. Falls back to the normal renderer.
     try {
       const webgl = new WebglAddon()

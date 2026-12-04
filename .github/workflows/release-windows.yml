@@ -1,0 +1,104 @@
+# Orkestro for Windows: build the installer and publish it as a pre-release.
+# Trigger: a push to main with a new version in windows/VERSION (0.N → release win-v0.N,
+# "Orkestro for Windows 0.N"). If that release exists, nothing is built.
+# The macOS release (release.yml) is separate: its own version, its own queue.
+name: Release Windows
+
+on:
+  push:
+    branches: [main]
+    paths: [windows/VERSION]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$(tr -d ' \r\n' < windows/VERSION)"
+          TAG="win-v$V"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists, skipping the build"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "New version $TAG, building"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      # The app's version on Windows is the Windows one (0.N.0): the About window and the update
+      # check use it. Only in this build, never committed.
+      - name: Version
+        run: npm pkg set version="${{ needs.check.outputs.version }}.0"
+
+      - name: Build
+        run: npm run build
+
+      - name: Package installer
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: exe
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: exe
+          path: release
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          # Only this version's section of windows/RELEASE_NOTES.md (the first "## " block). No line
+          # about Orkestro X here: it is a macOS app (the owner's decision).
+          awk '/^## /{n++} n==1' windows/RELEASE_NOTES.md > notes.md
+          test -s notes.md || cp windows/RELEASE_NOTES.md notes.md
+          gh release create "$TAG" release/*.exe \
+            --target "$GITHUB_SHA" \
+            --title "Orkestro for Windows $VERSION" \
+            --prerelease \
+            --notes-file notes.md

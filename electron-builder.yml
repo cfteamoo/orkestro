@@ -9,10 +9,6 @@ files:
   - package.json
 asarUnpack:
   - '**/*.node'
-extraResources:
-  # RDP helper (FreeRDP) with all its libraries: Contents/Resources/rdp/{ork-rdp-helper,libs/}.
-  - from: native/rdp-helper/dist
-    to: rdp
 afterPack: build/afterPack.cjs
 # The interface is English and Russian: Chromium's other languages are left out.
 electronLanguages:
@@ -20,6 +16,10 @@ electronLanguages:
   - en-US # Windows / Linux name
   - ru
 mac:
+  extraResources:
+    # RDP helper (FreeRDP) with all its libraries: Contents/Resources/rdp/{ork-rdp-helper,libs/}.
+    - from: native/rdp-helper/dist
+      to: rdp
   target:
     - target: dmg
       arch: arm64
@@ -35,5 +35,22 @@ mac:
 dmg:
   artifactName: Orkestro-${version}-arm64.${ext}
   title: Orkestro ${version}
+# Orkestro for Windows (release-windows.yml): an installer for the current user only, so no
+# administrator rights are needed (AppData\Local\Programs\Orkestro). Not signed: SmartScreen asks
+# on first launch ("More info → Run anyway").
+win:
+  target:
+    - target: nsis
+      arch: x64
+  icon: build/icon.png
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Orkestro
+  deleteAppDataOnUninstall: false
+  artifactName: Orkestro-for-Windows-Setup-${version}-x64.${ext}
 npmRebuild: false
 publish: null

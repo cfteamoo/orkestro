@@ -24,6 +24,7 @@ import {
 import type { FilesTransferEvent } from '@shared/ipc'
 import { explainError } from '@shared/errors'
 import { FolderIcon, BackIcon, ForwardIcon, UpIcon, RefreshIcon, NewFolderIcon, UploadIcon, CloseIcon } from '../icons'
+import { mod, IS_WIN } from '../platform'
 
 /** Double click on these downloads them instead of opening them in the text editor. */
 const BINARY_EXT =
@@ -228,7 +229,7 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
   // ─── selection & keys ──────────────────────────────────────────────────────
 
   const clickRow = (ev: React.MouseEvent, e: RemoteEntry) => {
-    if (ev.metaKey) {
+    if (mod(ev)) {
       const next = new Set(selected)
       if (next.has(e.name)) next.delete(e.name)
       else next.add(e.name)
@@ -244,7 +245,7 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
       anchor.current = e.name
     }
     // Every second click in a row opens (quick repeated double clicks are not lost).
-    if (ev.detail >= 2 && ev.detail % 2 === 0 && !ev.metaKey && !ev.shiftKey) void activate(e)
+    if (ev.detail >= 2 && ev.detail % 2 === 0 && !mod(ev) && !ev.shiftKey) void activate(e)
   }
 
   const onKey = (ev: React.KeyboardEvent) => {
@@ -252,7 +253,8 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
     const idx = shown.findIndex((x) => x.name === anchor.current)
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
       ev.preventDefault()
-      if (ev.metaKey && ev.key === 'ArrowUp') return path && path !== '/' && go(parentPath(path))
+      // Up a folder: ⌘↑ on macOS, Alt+↑ on Windows (as in Explorer).
+      if ((IS_WIN ? ev.altKey : ev.metaKey) && ev.key === 'ArrowUp') return path && path !== '/' && go(parentPath(path))
       const next = shown[Math.max(0, Math.min(shown.length - 1, idx + (ev.key === 'ArrowDown' ? 1 : -1)))]
       if (next) {
         setSelected(new Set([next.name]))
@@ -260,9 +262,9 @@ export function FilesView({ tab, active }: { tab: Tab; active: boolean }) {
       }
     } else if (ev.key === 'Enter' && sel.length === 1) {
       void activate(sel[0]!)
-    } else if (ev.key === 'Backspace' && ev.metaKey) {
+    } else if (IS_WIN ? ev.key === 'Delete' : ev.key === 'Backspace' && ev.metaKey) {
       remove(sel)
-    } else if (ev.key === 'a' && ev.metaKey) {
+    } else if (ev.key === 'a' && mod(ev)) {
       ev.preventDefault()
       setSelected(new Set(shown.map((x) => x.name)))
     }

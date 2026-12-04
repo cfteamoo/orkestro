@@ -6,6 +6,7 @@ import { NodeIcon, ChevronIcon } from '../icons'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
 import { useIconColor } from '../theme'
 import { tr, useT } from '../i18n'
+import { mod, keyLabel } from '../platform'
 
 interface Row {
   node: TreeNode
@@ -102,19 +103,19 @@ export function Tree() {
           break
         case 'Backspace':
         case 'Delete':
-          if (cur && (e.metaKey || e.key === 'Delete')) {
+          if (cur && (mod(e) || e.key === 'Delete')) {
             e.preventDefault()
             if (confirmDelete(cur, nodes)) remove(cur.id)
           }
           break
         case 'd':
-          if (e.metaKey && cur && cur.kind !== 'folder') {
+          if (mod(e) && cur && cur.kind !== 'folder') {
             e.preventDefault()
             useStore.getState().duplicate(cur.id)
           }
           break
         case 'o':
-          if (e.metaKey && cur) {
+          if (mod(e) && cur) {
             e.preventDefault()
             openEditor(cur.id)
           }
@@ -157,7 +158,7 @@ export function Tree() {
     ]
     const del: MenuEntry = {
       label: L.tree.delete,
-      shortcut: '⌘⌫',
+      shortcut: keyLabel('⌘⌫', 'Del'),
       danger: true,
       onClick: () => confirmDelete(node!, nodes) && remove(node!.id)
     }
@@ -167,7 +168,7 @@ export function Tree() {
     if (node.kind === 'folder') {
       const st = useStore.getState()
       return [
-        { label: L.tree.properties, shortcut: '⌘O', onClick: () => openEditor(node.id) },
+        { label: L.tree.properties, shortcut: keyLabel('⌘O', 'Ctrl+O'), onClick: () => openEditor(node.id) },
         'separator',
         {
           label: L.tree.add,
@@ -195,7 +196,7 @@ export function Tree() {
     // Connection: Edit first, then Connect (and for SSH a new session while one is open).
     const st = useStore.getState()
     return [
-      { label: L.tree.properties, shortcut: '⌘O', onClick: () => openEditor(node.id) },
+      { label: L.tree.properties, shortcut: keyLabel('⌘O', 'Ctrl+O'), onClick: () => openEditor(node.id) },
       'separator',
       ...(node.kind === 'ssh'
         ? ([
@@ -213,7 +214,7 @@ export function Tree() {
       { label: L.tree.copyPassword, disabled: !node.password, onClick: () => void st.copyPassword(node.id) },
       'separator',
       { label: L.tree.rename, shortcut: '↩', onClick: () => setRenaming(node.id) },
-      { label: L.tree.duplicate, shortcut: '⌘D', onClick: () => st.duplicate(node.id) },
+      { label: L.tree.duplicate, shortcut: keyLabel('⌘D', 'Ctrl+D'), onClick: () => st.duplicate(node.id) },
       'separator',
       del
     ]

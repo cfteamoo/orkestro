@@ -2,6 +2,8 @@
 
 import { en } from './en'
 import { ru } from './ru'
+import { winEn, winRu, overlay } from './windows'
+import { isWindows } from '../platform'
 
 export type Lang = 'en' | 'ru'
 export type Strings = typeof en
@@ -11,7 +13,13 @@ export const LANGUAGES: { value: Lang; label: string }[] = [
   { value: 'ru', label: 'Русский' }
 ]
 
+let windows: { en: Strings; ru: Strings } | null = null
+
 export function strings(lang: Lang | undefined): Strings {
+  if (isWindows()) {
+    windows ??= { en: overlay(en, winEn), ru: overlay(ru as Strings, winRu) }
+    return lang === 'ru' ? windows.ru : windows.en
+  }
   return lang === 'ru' ? ru : en
 }
 

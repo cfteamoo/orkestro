@@ -6,6 +6,7 @@
 import { createContext, useContext, useEffect } from 'react'
 import { ResetIcon } from '../icons'
 import { useT } from '../i18n'
+import { mod } from '../platform'
 
 export function Modal({
   width,
@@ -26,7 +27,7 @@ export function Modal({
       if (e.key === 'Escape') onClose()
       if (e.key !== 'Enter' || !onEnter || e.isComposing) return
       const t = e.target as HTMLElement | null
-      if (t?.tagName === 'TEXTAREA' && !e.metaKey) return // a new line; ⌘Enter saves
+      if (t?.tagName === 'TEXTAREA' && !mod(e)) return // a new line; ⌘Enter saves
       if (t?.closest('[data-own-enter]')) return // a field whose Enter does something else
       e.preventDefault()
       e.stopPropagation()

@@ -9,14 +9,22 @@
   A list of planned work is not a go-ahead: wait for "делай" after showing it.
 - Never enter passwords or credentials.
 - Small change: run only the affected tests. Large change: the whole suite (`npm test`, `npm run typecheck`) before a build.
-- Versions: 1.0, 1.1, 1.2 … (after 1.9 comes 1.10). Each .dmg build bumps the version by 0.1
-  (`package.json`: `1.N.0` → release `v1.N`).
-- A release is a push to `main` with a new version in `package.json` (tags can't be pushed from the
-  session; the workflow creates them). macOS build minutes are limited: bump the version only for
-  finished work. Tests run on Linux on every push.
-- Update `RELEASE_NOTES.md` before a release.
-- The first line of every release description says where the native app is: "The current version of
-  the native app is available at https://github.com/cfteamoo/orkestro-x/releases". `release.yml` adds
-  it; don't repeat it in `RELEASE_NOTES.md`. Old releases are not edited.
+- Two apps from one code base: **Orkestro** (macOS) and **Orkestro for Windows**. Shared code works
+  on both; what differs is branched by platform (`IS_MAC` in main, `IS_WIN` / `mod()` in the
+  renderer, `shared/i18n/windows.ts` for wording). macOS behavior must not change for Windows work.
+- macOS versions: 1.0, 1.1, 1.2 … (after 1.9 comes 1.10). Each .dmg build bumps the version by 0.1
+  (`package.json`: `1.N.0` → release `v1.N`). A macOS release is a push to `main` with a new
+  version in `package.json` (`release.yml`, GitHub's macos-15; dropped queued jobs are restarted by
+  `retry-release.yml`). Bump only for finished work.
+- Windows versions: 0.1, 0.2 … in `windows/VERSION` → pre-release `win-v0.N` "Orkestro for Windows
+  0.N" (`release-windows.yml`, windows-latest, x64 installer for the current user, unsigned). Notes in
+  `windows/RELEASE_NOTES.md`.
+- Tags can't be pushed from the session, and the session can't create or edit releases: the
+  workflows do. Tests run on Linux and Windows on every push.
+- Update `RELEASE_NOTES.md` (macOS) / `windows/RELEASE_NOTES.md` before a release.
+- The first line of every macOS release description says where the native app is: "The current
+  version of the native app is available at https://github.com/cfteamoo/orkestro-x/releases".
+  `release.yml` adds it; don't repeat it in `RELEASE_NOTES.md`. Not in Windows releases (Orkestro X
+  is a macOS app). Old releases are not edited.
 - New settings default to how things look "out of the box".
 - Our own code only: nothing copied from Conduit, only experience.

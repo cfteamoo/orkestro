@@ -4,6 +4,16 @@ import { REPO_URL } from '@shared/ipc'
 import { T } from './i18n'
 import { log } from './log'
 
+const IS_MAC = process.platform === 'darwin'
+
+/**
+ * A shortcut: the macOS one, or the Windows one. On Windows the app's own shortcuts are
+ * Ctrl+Shift+… (like Windows Terminal), so Ctrl+W, Ctrl+F, Ctrl+N… stay with the SSH terminal.
+ */
+function key(mac: string, win?: string): string | undefined {
+  return IS_MAC ? mac : win
+}
+
 /**
  * Built again when the interface language changes. Standard items keep their roles (behavior and
  * shortcuts) but get labels from the dictionary — Electron's own role labels are English only.
@@ -11,8 +21,11 @@ import { log } from './log'
 export function buildMenu(send: (cmd: MenuCommand) => void): void {
   const M = T().menu
   const Tr = T().tree
+  // Windows: Ctrl+C / Ctrl+V / Ctrl+A… are shown in the Edit menu but not taken by it: text fields
+  // handle them themselves, and in the SSH terminal Ctrl+C must reach the server.
+  const editKey = IS_MAC ? {} : { registerAccelerator: false }
   const template: MenuItemConstructorOptions[] = [
-    {
+    ...((IS_MAC ? [{
       label: 'Orkestro',
       // About is in the Help menu.
       submenu: [
@@ -27,42 +40,51 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
         { type: 'separator' },
         { role: 'quit', label: M.quit }
       ]
-    },
+    }] : []) as MenuItemConstructorOptions[]),
     {
       label: M.file,
       submenu: [
         {
           label: Tr.add,
           submenu: [
-            { label: Tr.addFolder, accelerator: 'Shift+Cmd+N', click: () => send('new-folder') },
+            { label: Tr.addFolder, accelerator: key('Shift+Cmd+N'), click: () => send('new-folder') },
             { type: 'separator' },
-            { label: Tr.addRdp, accelerator: 'Cmd+N', click: () => send('new-rdp') },
-            { label: Tr.addSsh, accelerator: 'Alt+Cmd+N', click: () => send('new-ssh') },
+            { label: Tr.addRdp, accelerator: key('Cmd+N', 'Ctrl+Shift+N'), click: () => send('new-rdp') },
+            { label: Tr.addSsh, accelerator: key('Alt+Cmd+N', 'Ctrl+Alt+Shift+N'), click: () => send('new-ssh') },
             { label: Tr.addFtp, click: () => send('new-ftp') }
           ]
         },
         { type: 'separator' },
-        { label: M.importAny, accelerator: 'Shift+Cmd+I', click: () => send('import-rdm') },
+        { label: M.importAny, accelerator: key('Shift+Cmd+I'), click: () => send('import-rdm') },
         { label: M.exportRdm, click: () => send('export-rdm') },
         { label: M.exportShare, click: () => send('export-share') },
         { type: 'separator' },
         // ⌘W closes the tab, like in Safari or Terminal; the window (and every session) is ⇧⌘W.
-        { label: M.closeTab, accelerator: 'Cmd+W', click: () => send('close-tab') },
-        { role: 'close', label: M.closeWindow, accelerator: 'Shift+Cmd+W' }
+        { label: M.closeTab, accelerator: key('Cmd+W', 'Ctrl+Shift+W'), click: () => send('close-tab') },
+        ...((IS_MAC
+          ? [{ role: 'close', label: M.closeWindow, accelerator: 'Shift+Cmd+W' }]
+          : [
+              // Windows: Settings and Check for Updates live here, and Exit ends the File menu.
+              { type: 'separator' },
+              { label: M.settings, accelerator: 'Ctrl+,', click: () => send('settings') },
+              { label: M.checkUpdates, click: () => send('check-updates') },
+              { type: 'separator' },
+              { role: 'quit', label: M.exit, accelerator: 'Alt+F4' }
+            ]) as MenuItemConstructorOptions[])
       ]
     },
     {
       label: M.edit,
       submenu: [
-        { role: 'undo', label: M.undo },
-        { role: 'redo', label: M.redo },
+        { role: 'undo', label: M.undo, ...editKey },
+        { role: 'redo', label: M.redo, ...editKey },
         { type: 'separator' },
-        { role: 'cut', label: M.cut },
-        { role: 'copy', label: M.copy },
-        { role: 'paste', label: M.paste },
-        { role: 'selectAll', label: M.selectAll },
+        { role: 'cut', label: M.cut, ...editKey },
+        { role: 'copy', label: M.copy, ...editKey },
+        { role: 'paste', label: M.paste, ...editKey },
+        { role: 'selectAll', label: M.selectAll, ...editKey },
         { type: 'separator' },
-        { label: M.find, accelerator: 'Cmd+F', click: () => send('find') },
+        { label: M.find, accelerator: key('Cmd+F', 'Ctrl+Shift+F'), click: () => send('find') },
         { type: 'separator' },
         { label: M.rename, click: () => send('rename') },
         { label: M.delete, click: () => send('delete') }
@@ -71,16 +93,16 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
     {
       label: M.view,
       submenu: [
-        { label: M.toggleSidebar, accelerator: 'Ctrl+Cmd+S', click: () => send('toggle-sidebar') },
-        { label: M.toggleHome, accelerator: 'Ctrl+Cmd+H', click: () => send('toggle-home') },
+        { label: M.toggleSidebar, accelerator: key('Ctrl+Cmd+S', 'Ctrl+Shift+S'), click: () => send('toggle-sidebar') },
+        { label: M.toggleHome, accelerator: key('Ctrl+Cmd+H', 'Ctrl+Shift+H'), click: () => send('toggle-home') },
         { type: 'separator' },
         // Terminal text size.
-        { label: M.fontBigger, accelerator: 'Cmd+=', click: () => send('font-bigger') },
-        { label: M.fontBigger, accelerator: 'Cmd+Plus', visible: false, click: () => send('font-bigger') },
-        { label: M.fontSmaller, accelerator: 'Cmd+-', click: () => send('font-smaller') },
-        { label: M.fontReset, accelerator: 'Cmd+0', click: () => send('font-reset') },
+        { label: M.fontBigger, accelerator: 'CmdOrCtrl+=', click: () => send('font-bigger') },
+        { label: M.fontBigger, accelerator: 'CmdOrCtrl+Plus', visible: false, click: () => send('font-bigger') },
+        { label: M.fontSmaller, accelerator: 'CmdOrCtrl+-', click: () => send('font-smaller') },
+        { label: M.fontReset, accelerator: 'CmdOrCtrl+0', click: () => send('font-reset') },
         { type: 'separator' },
-        { role: 'togglefullscreen', label: M.fullScreen },
+        { role: 'togglefullscreen', label: M.fullScreen, accelerator: key('Ctrl+Cmd+F', 'F11') },
         ...(process.env.ELECTRON_RENDERER_URL
           ? ([{ role: 'reload' }, { role: 'toggleDevTools' }] as MenuItemConstructorOptions[])
           : [])
@@ -90,20 +112,25 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
       label: M.tools,
       submenu: [{ label: M.sendCad, click: () => send('send-cad') }]
     },
-    {
-      role: 'windowMenu',
-      label: M.window,
-      submenu: [
-        { role: 'minimize', label: M.minimize },
-        { role: 'zoom', label: M.zoom },
-        { type: 'separator' },
-        { role: 'front', label: M.front }
-      ]
-    },
+    // The Window menu is a macOS one: Windows has the window's own buttons.
+    ...((IS_MAC
+      ? [
+          {
+            role: 'windowMenu',
+            label: M.window,
+            submenu: [
+              { role: 'minimize', label: M.minimize },
+              { role: 'zoom', label: M.zoom },
+              { type: 'separator' },
+              { role: 'front', label: M.front }
+            ]
+          }
+        ]
+      : []) as MenuItemConstructorOptions[]),
     {
       // No search field: macOS adds one to the menu marked as Help (role 'help') or titled
       // "Help"; the invisible zero-width space keeps the title from matching.
-      label: `${M.help}\u200B`,
+      label: IS_MAC ? `${M.help}\u200B` : M.help,
       submenu: [
         { label: M.about, click: () => send('about') },
         { label: M.github, click: () => void shell.openExternal(REPO_URL) },

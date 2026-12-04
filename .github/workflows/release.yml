@@ -1,11 +1,14 @@
 # Build the .dmg and publish it to GitHub Releases.
 # Trigger: a push to main with a new version in package.json (1.N.0 → release v1.N).
 # If a release with that version exists, the macOS build is skipped (limited minutes).
+# Orkestro for Windows has its own workflow and version (release-windows.yml, windows/VERSION).
 name: Release
 
 on:
   push:
     branches: [main]
+    # Only pushes that can carry a new version: Windows-only work doesn't start a macOS run.
+    paths: [package.json]
   workflow_dispatch:
 
 permissions:

@@ -72,7 +72,7 @@ body,
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', sans-serif;
   font-size: 13px;
   color: var(--text);
   background: var(--content);
@@ -94,6 +94,10 @@ select {
   -webkit-app-region: drag;
 }
 .no-drag {
+  -webkit-app-region: no-drag;
+}
+/* Windows: the window has its own frame and title bar; nothing inside drags it. */
+.win .drag {
   -webkit-app-region: no-drag;
 }
 

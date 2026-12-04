@@ -255,6 +255,23 @@ Kept up to date for the owner and for future sessions.
     tab (9.5 px, 7 px from the right, as in Orkestro X 0.40); an invisible copy widens short tabs.
     Settings → Appearance → Tabs. Unverified on a Mac.
 
+- **Orkestro for Windows 0.1** (owner, 5 Dec 2026: x64, Windows 10 and 11, step by step — 0.1
+  without RDP and VPN, 0.2 RDP, 0.3 VPN and the clipboard with files; separate pre-releases
+  `win-v0.N`; unsigned; installs without admin rights; same connection file).
+  - main: `IS_MAC`; Windows window = default frame + menu row (`titleBarStyle` only on macOS); menu
+    without the app and Window menus, Settings / Check for Updates / Exit in File, app shortcuts
+    Ctrl+Shift+… so Ctrl keys stay with the terminal, Edit roles shown but not registered;
+    `VpnController` only on macOS; `rdpOpen` refuses on Windows; accent via `accent-color-changed`;
+    `app.setAppUserModelId` for notifications; editor .exe for Edit in file tabs.
+  - Updates: Windows looks for the newest `win-v` release (`pickWindowsRelease`, `pickExe`).
+  - renderer: `platform.ts` (`IS_WIN`, `mod()`, `keyLabel()`), `.win .drag` no-drag, no room for
+    traffic lights, Segoe UI / Cascadia fallbacks, terminal Ctrl+Shift+C / V, RDP opens a notice.
+  - Wording: `shared/i18n/windows.ts` overlays the Mac-specific strings (⌘, Finder, .dmg, this Mac).
+  - Build: `windows/VERSION`, `release-windows.yml` (windows-latest; version set to 0.N.0 in the
+    build only; NSIS oneClick per-user), publish job on Linux; `release.yml` now runs only when
+    `package.json` changes; `test.yml` also runs the tests on Windows.
+  - Unverified on Windows: everything visual and the installer.
+
 ## Waiting for the owner
 
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
