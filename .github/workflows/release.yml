@@ -141,12 +141,10 @@ jobs:
             awk '/^## /{n++} n==1' RELEASE_NOTES.md | grep . >/dev/null && awk '/^## /{n++} n==1' RELEASE_NOTES.md || cat RELEASE_NOTES.md
           } > notes.md
           head -3 notes.md
-          # The tag goes on the commit the .dmg was built from.
-          TARGET="$GITHUB_SHA"
-          if [ -n "${{ inputs.dmg_run }}" ]; then
-            TARGET="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${{ inputs.dmg_run }}" --jq .head_sha)"
-          fi
+          # The tag goes on this run's commit. Not on an older one (dmg_run): GitHub refuses a tag
+          # (HTTP 403) on a commit whose workflow files differ from today's, as this token may not
+          # change workflows — that stopped 1.26, built before the workflows changed.
           gh release create "$TAG" release/*.dmg \
-            --target "$TARGET" \
+            --target "$GITHUB_SHA" \
             --title "Orkestro ${TAG#v}" \
             --notes-file notes.md
