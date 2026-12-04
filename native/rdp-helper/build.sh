@@ -19,8 +19,8 @@ case "$(uname)" in
     EXTRA="-Wl,-rpath,$(brew --prefix)/lib -Wl,-headerpad_max_install_names -mmacosx-version-min=13.0"
     ;;
   MINGW* | MSYS*)
-    # libcrypto is called directly on Windows (no dlsym there).
-    LIBS="$LIBS $(pkg-config --libs libcrypto)"
+    # libcrypto is called directly on Windows (no dlsym there); ws2_32 for WSAStartup.
+    LIBS="$LIBS $(pkg-config --libs libcrypto) -lws2_32"
     CFLAGS="$CFLAGS $(pkg-config --cflags libcrypto)"
     # MinGW's C library has no <threads.h>, which WinPR includes for C11 unless told so.
     # Lean windows.h everywhere (clipfiles.c too): shellapi.h clashes with FreeRDP's rail.h.
