@@ -23,6 +23,7 @@ import type { RemoteEntry } from '@shared/files'
 import { resolveGfx, resolvePerf, resolveRdp, helperOptions } from '@shared/rdp'
 import { ClipboardSync } from './rdp/clipboard'
 import { macClipboard } from './rdp/macclip'
+import { winClipboard } from './rdp/winclip'
 import { PasteboardWatch } from './rdp/pbwatch'
 import { Trust, describeSshKey, describeCert, parseChain, chainTrusted } from './trust'
 import type { TLSSocket } from 'node:tls'
@@ -333,7 +334,7 @@ function createWindow(): void {
   )
   clipSync = new ClipboardSync(
     rdp,
-    macClipboard,
+    IS_MAC ? macClipboard : winClipboard,
     (e) => emit(IPC.rdpFiles, e),
     join(app.getPath('temp'), 'Orkestro-clipboard'),
     process.platform === 'darwin' ? (onChange, onFail) => new PasteboardWatch(onChange, onFail) : null,
@@ -903,8 +904,7 @@ app.whenReady().then(async () => {
     log.error('backup before the new version failed', e)
   }
 
-  // Windows 0.1: no VPN control yet (comes in 0.3); connections open over a VPN the user started.
-  if (IS_MAC) vpnCtl = new VpnController(
+  vpnCtl = new VpnController(
     {
       step: (sessionId, step) => sendToWindow(IPC.vpnStep, { sessionId, step }),
       active: (names) => sendToWindow(IPC.vpnActive, names),

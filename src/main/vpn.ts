@@ -1,4 +1,4 @@
-// VPN per folder (macOS). Brings up the VPN service a connection needs before connecting and
+// VPN per folder (macOS; Windows through vpnWin.ts). Brings up the VPN service a connection needs before connecting and
 // looks after the VPNs its sessions use, whether Orkestro started them or they were connected by
 // hand: they are disconnected when no longer needed and switched with a question.
 //
@@ -28,12 +28,16 @@ import {
 } from '@shared/vpn'
 import { T } from './i18n'
 import { log } from './log'
+import { listWinVpns, winStatus, winStart, winStop, winRouteInterface } from './vpnWin'
 
 const run = promisify(execFile)
 
 const CONNECT_TIMEOUT_MS = 60_000
 
+const WIN = process.platform === 'win32'
+
 export async function listVpns(): Promise<VpnService[]> {
+  if (WIN) return listWinVpns()
   if (process.platform !== 'darwin') return []
   const [nc, services] = await Promise.all([
     run('/usr/sbin/scutil', ['--nc', 'list'])
@@ -182,10 +186,10 @@ export class VpnController {
   ) {
     this.ops = {
       list: listVpns,
-      status,
-      start,
-      stop,
-      routeInterface,
+      status: WIN ? winStatus : status,
+      start: WIN ? winStart : start,
+      stop: WIN ? winStop : stop,
+      routeInterface: WIN ? winRouteInterface : routeInterface,
       confirmSwitch: async (name, otherName, sessions) => {
         const win = this.window()
         const opts = {

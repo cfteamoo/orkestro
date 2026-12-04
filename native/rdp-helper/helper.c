@@ -1222,6 +1222,10 @@ int main(int argc, char** argv) {
   // The protocol is binary: no CR/LF translation on the pipes.
   _setmode(STDIN_FILENO, _O_BINARY);
   _setmode(STDOUT_FILENO, _O_BINARY);
+  // Windows' sockets must be switched on by the program itself (macOS has no such step): without
+  // it every name, even an IP address, fails to resolve (ERRCONNECT_DNS_NAME_NOT_FOUND).
+  WSADATA wsa;
+  if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) fprintf(stderr, "orkestro: WSAStartup failed\n");
 #endif
   g_proto_fd = dup(STDOUT_FILENO);
   if (g_proto_fd < 0) g_proto_fd = STDOUT_FILENO;

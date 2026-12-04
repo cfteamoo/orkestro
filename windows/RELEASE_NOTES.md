@@ -1,3 +1,17 @@
+## Orkestro for Windows 0.3 — RDP fixed, VPN, files through the clipboard
+
+- **RDP connects**: in 0.2 every connection stopped with “The DNS host name was not found”, even
+  for an IP address — the RDP helper did not switch Windows’ network functions on. The build now
+  checks the helper reaches the network before it is shipped.
+- **VPN**, as on the Mac: the VPN connections made in Windows Settings (Network & internet → VPN)
+  are chosen for a folder or a connection, started before connecting with the sign-in saved in
+  Windows (without one, Windows’ own window asks for it), shown in the tab bar, switched between
+  companies with a question, and disconnected after the last tab or on quit. When a VPN goes down,
+  the tabs that use it end with Reconnect.
+- **Files through the clipboard in RDP**, both ways: copy files or folders on the server (Ctrl+C in
+  its Explorer) and paste them on this computer (Ctrl+V in Explorer), or the other way round — with
+  the copy card and the Settings → Notifications options.
+
 ## Orkestro for Windows 0.2 — RDP, installation wizard
 
 - **RDP**: remote desktops open in tabs, as in Orkestro on the Mac — the picture, keyboard, mouse,

@@ -294,6 +294,20 @@ Kept up to date for the owner and for future sessions.
   got a publish-only path (`workflow_dispatch` input `dmg_run`: take another run's .dmg artifact)
   that tags the dispatch's own commit; 1.26 was published that way.
 
+- **Orkestro for Windows 0.3 — RDP fix, VPN, clipboard files.**
+  - 0.2 RDP never connected: no `WSAStartup` in the helper (getaddrinfo fails with 8 even for an
+    IP). Fixed; `bundle_win.sh` now connects to 127.0.0.1:1 and requires `CONNECT_FAILED`, not
+    `DNS_NAME_NOT_FOUND`.
+  - `powershell.ts`: one PowerShell (`-Sta -Command -`) kept open, a line per question with an end
+    marker, UTF-8 output, non-ASCII arguments as base64 (`psString`); Windows-only test.
+  - `vpnWin.ts`: Get-VpnConnection (+ -AllUserConnection) → services; `rasdial "name"` to start
+    (no saved sign-in → `rasphone -d` window), `rasdial name /disconnect`, Find-NetRoute for the
+    route. `VpnController` runs on Windows too with these ops.
+  - `rdp/winclip.ts`: file drop list via System.Windows.Forms.Clipboard in that PowerShell
+    (polled each second while RDP runs), Set-Clipboard -LiteralPath for downloaded files; text and
+    images as on the Mac.
+  - Unverified on Windows: VPN with the owner's L2TP connections, clipboard files.
+
 ## Waiting for the owner
 
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —

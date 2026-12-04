@@ -22,12 +22,15 @@ export const winEn: DeepPartial<Strings> = {
       'Passwords in the file are always encrypted. Without a master password the key is kept on this computer; with it, the file can be opened on another computer (Mac or Windows) if you know the password.',
     masterOffConfirm: 'Turn off the master password? The file will open without a password on this computer.',
     showInFinder: 'Show in Explorer',
+    vpnSwitchOthersHint: 'Before a company’s VPN comes up. Off: Orkestro only connects the VPN it needs; Windows may still keep the other one.',
     updatesHint: 'New versions are published on GitHub Releases (Orkestro for Windows). To install: download the installer and run it.'
   },
   vault: {
     noKey:
       'the encryption key for this file was not found. If the file was moved from another computer, turn on the master password there and move the file again.'
   },
+  conn: { noVpns: 'No VPN in Windows Settings (Network & internet → VPN)' },
+  vpn: { notFound: (name: string) => `VPN “${name}” was not found in Windows Settings` },
   files: { pasteInFinder: 'Files are on the clipboard — paste them in Explorer (Ctrl+V)' },
   fileTab: { show: 'Show in Explorer' }
 }
@@ -49,12 +52,15 @@ export const winRu: DeepPartial<Strings> = {
       'Пароли в файле зашифрованы всегда. Без мастер-пароля ключ хранится на этом компьютере; с ним — файл можно открыть на другом компьютере (Mac или Windows), зная пароль.',
     masterOffConfirm: 'Выключить мастер-пароль? Файл будет открываться без пароля на этом компьютере.',
     showInFinder: 'Показать в Проводнике',
+    vpnSwitchOthersHint: 'Перед подключением VPN компании. Выключено: Orkestro только подключает нужный VPN, а старый Windows может оставить подключённым.',
     updatesHint: 'Новые версии публикуются в GitHub Releases (Orkestro for Windows). Установка — скачать установщик и запустить.'
   },
   vault: {
     noKey:
       'не найден ключ шифрования для этого файла. Если файл перенесён с другого компьютера, включите там мастер-пароль и перенесите файл снова.'
   },
+  conn: { noVpns: 'В параметрах Windows нет VPN (Сеть и Интернет → VPN)' },
+  vpn: { notFound: (name: string) => `VPN «${name}» не найден в параметрах Windows` },
   files: { pasteInFinder: 'Файлы в буфере обмена — вставьте в Проводнике (Ctrl+V)' },
   fileTab: { show: 'Показать в Проводнике' }
 }
