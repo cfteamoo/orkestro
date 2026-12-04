@@ -202,7 +202,8 @@ describe('SFTP file tab', { timeout: 30000 }, () => {
     expect((await m.mkdir('s1', '/home/new')).ok).toBe(true)
     expect((await m.rename('s1', '/home/new', '/home/renamed')).ok).toBe(true)
     expect((await m.chmod('s1', '/home/readme.txt', 0o600)).ok).toBe(true)
-    expect(statSync(join(root, 'home/readme.txt')).mode & 0o777).toBe(0o600)
+    // The fake server keeps files on the local disk: Windows has no Unix permissions to check.
+    if (process.platform !== 'win32') expect(statSync(join(root, 'home/readme.txt')).mode & 0o777).toBe(0o600)
 
     m.upload('s1', [join(local, 'upme')], '/home')
     const docs = ls.value.find((e) => e.name === 'docs')!
