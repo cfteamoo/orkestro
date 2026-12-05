@@ -1,3 +1,10 @@
+## Orkestro 1.28 — fixes
+
+- **Properties, Settings and menus can be clicked again.** In 1.27, with the Home tab off and no tab
+  open, the empty window area could drag the window — and took the clicks meant for the dialogs
+  and menus opened above it.
+- That area is grey again, like Home, and has no stray vertical line at the left of the tab bar.
+
 ## Orkestro 1.27 — new defaults, connection count
 
 - **New out-of-the-box settings** (for a new installation; settings you already have stay as they

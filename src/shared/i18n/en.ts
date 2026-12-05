@@ -428,7 +428,11 @@ export const en = {
       modes: { always: 'Always', same: 'Only when names repeat', never: 'Never' },
       width: 'Company name length',
       widths: { short: 'Short', medium: 'Medium', long: 'Long', full: 'Whole' },
-      plain: 'Company name without brackets'
+      plain: 'Company name without brackets',
+      widthMode: 'Tab size',
+      widthModes: { dynamic: 'Dynamic (by the title)', fixed: 'Fixed (180 px)' },
+      closeSide: 'Close button',
+      closeSides: { right: 'Right, always shown', left: 'Left, on hover' }
     },
     notify: {
       any: 'For any files',

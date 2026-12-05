@@ -344,6 +344,10 @@ export interface Settings {
   tabCompanyWidth: TabCompanyWidth
   /** "Company (admin)" shown as "Company". */
   tabCompanyPlain: boolean
+  /** Windows: tabs as wide as their titles, or all of one width (180 px). */
+  tabWidthMode: 'dynamic' | 'fixed'
+  /** Windows: the tab's ×, always shown at the right, or at the left over the icon on hover (as on the Mac). */
+  tabCloseSide: 'right' | 'left'
   /** RDP file copies: when the card at the bottom right of the tab shows (errors always show). */
   rdpTransferCard: TransferNotice
   /** RDP: server copies up to this many MB download right away; 0 = always ask. */
@@ -425,6 +429,8 @@ export const DEFAULT_SETTINGS: Settings = {
   tabCompanyMode: 'same',
   tabCompanyWidth: 'medium',
   tabCompanyPlain: true,
+  tabWidthMode: 'dynamic', // owner's choice
+  tabCloseSide: 'right', // owner's choice
   rdpTransferCard: 'all',
   rdpAutoDownloadMb: 10,
   filesTransferPanel: 'never', // owner's choice

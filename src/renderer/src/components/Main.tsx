@@ -64,6 +64,11 @@ export function Main() {
   const companyMode = useStore((s) => s.settings.tabCompanyMode)
   const companyPlain = useStore((s) => s.settings.tabCompanyPlain)
   const companyWidth = TAB_COMPANY_WIDTH[useStore((s) => s.settings.tabCompanyWidth)]
+  // Orkestro for Windows: tab size and the × side (Settings → Appearance → Tabs).
+  const tabWidthMode = useStore((s) => s.settings.tabWidthMode)
+  const tabCloseSide = useStore((s) => s.settings.tabCloseSide)
+  const fixedTabs = IS_WIN && tabWidthMode === 'fixed'
+  const closeRight = IS_WIN && tabCloseSide === 'right'
   const companies = useMemo(
     () => tabCompanies(allTabs, allNodes, companyMode, companyPlain),
     [allTabs, allNodes, companyMode, companyPlain]
@@ -227,13 +232,13 @@ export function Main() {
               // one is accent-tinted and underlined (see .tab-flat in styles.css). When they don't
               // fit, they shrink and the titles end with "…".
               // With a company the title moves down a little to leave the top for it.
-              // Windows: tabs of one width (180 px, all shrinking alike when they don't fit) with the
-              // × always shown at the right, as Windows apps have them.
-              className={`tab-flat no-drag group relative flex shrink items-center gap-[6px] text-[12px] ${IS_WIN ? 'w-[180px] min-w-[60px] pl-[10px] pr-[6px]' : 'min-w-[46px] max-w-[220px] px-[12px]'}${company ? ' pt-[6px]' : ''}${act ? ' active' : ''}${dragId === t.id ? ' z-10' : ''}`}
+              // Windows can have tabs of one width (180 px, all shrinking alike when they don't fit)
+              // and the × always shown at the right, as Windows apps have them.
+              className={`tab-flat no-drag group relative flex shrink items-center gap-[6px] text-[12px] ${fixedTabs ? 'w-[180px] min-w-[60px]' : 'min-w-[46px] max-w-[220px]'} ${closeRight ? 'pl-[10px] pr-[6px]' : 'px-[12px]'}${company ? ' pt-[6px]' : ''}${act ? ' active' : ''}${dragId === t.id ? ' z-10' : ''}`}
               style={{ opacity: t.status === 'closed' ? 0.5 : dragId === t.id ? 0.8 : 1 }}
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
-                <span className={t.kind === 'home' || IS_WIN ? '' : 'group-hover:invisible'}>
+                <span className={t.kind === 'home' || closeRight ? '' : 'group-hover:invisible'}>
                   {t.kind === 'home' ? (
                     <HomeIcon size={15} />
                   ) : t.kind === 'rdp' ? (
@@ -244,7 +249,7 @@ export function Main() {
                     <SshIcon size={15} />
                   )}
                 </span>
-                {t.kind !== 'home' && !IS_WIN && (
+                {t.kind !== 'home' && !closeRight && (
                   <button
                     onMouseDown={(e) => {
                       e.stopPropagation()
@@ -258,7 +263,7 @@ export function Main() {
               </span>
               {company ? (
                 <>
-                  <span className={`flex min-w-0 flex-col${IS_WIN ? ' flex-1' : ''}`}>
+                  <span className={`flex min-w-0 flex-col${closeRight ? ' flex-1' : ''}`}>
                     <span className="truncate">{t.title}</span>
                     {/* An unseen copy of the company widens a short tab so the company fits. */}
                     <span aria-hidden className="invisible h-0 truncate text-[9.5px]" style={{ maxWidth: companyWidth ?? undefined }}>
@@ -266,16 +271,16 @@ export function Main() {
                     </span>
                   </span>
                   <span
-                    className={`pointer-events-none absolute top-[1.5px] truncate text-[9.5px] font-normal leading-[12px] ${IS_WIN ? 'right-[30px]' : 'right-[7px]'}`}
+                    className={`pointer-events-none absolute top-[1.5px] truncate text-[9.5px] font-normal leading-[12px] ${closeRight ? 'right-[30px]' : 'right-[7px]'}`}
                     style={{ maxWidth: companyMax, color: 'var(--text-2)' }}
                   >
                     {company}
                   </span>
                 </>
               ) : (
-                <span className={`truncate${IS_WIN ? ' flex-1' : ''}`}>{t.kind === 'home' ? L.tabs.home : t.title}</span>
+                <span className={`truncate${closeRight ? ' flex-1' : ''}`}>{t.kind === 'home' ? L.tabs.home : t.title}</span>
               )}
-              {IS_WIN && t.kind !== 'home' && (
+              {closeRight && t.kind !== 'home' && (
                 <button
                   onMouseDown={(e) => {
                     e.stopPropagation()
@@ -298,7 +303,7 @@ export function Main() {
         })}
         {/* The free space after the tabs (at least 36 px) drags the window; a tab released over it
             goes to the end. */}
-        <div className="min-w-[36px] flex-1" style={{ borderLeft: '1px solid var(--separator)' }} />
+        <div className="min-w-[36px] flex-1" style={{ borderLeft: tabs.length ? '1px solid var(--separator)' : undefined }} />
         {/* The connected VPNs at the right, without a line before them (they are not a tab). */}
         {showVpns && activeVpns.length > 0 && (
           <div className="flex shrink-0 items-center gap-1 px-2">
@@ -352,8 +357,10 @@ export function Main() {
         ) : (
           homeHidden &&
           tabs.length === 0 && (
-            // Home is off and nothing is open: how many connections there are, by type.
-            <div className="drag flex h-full items-center justify-center text-[13px]" style={{ color: 'var(--text-3)' }}>
+            // Home is off and nothing is open: how many connections there are, by type, on Home's grey.
+            // Not a window-drag area: Electron gives such areas the clicks meant for dialogs above
+            // them (1.27: Properties and Settings could not be clicked).
+            <div className="flex h-full items-center justify-center text-[13px]" style={{ color: 'var(--text-3)', background: 'var(--pane)' }}>
               {connectionStats(allNodes, L)}
             </div>
           )

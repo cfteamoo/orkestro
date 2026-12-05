@@ -38,7 +38,8 @@ export function Modal({
     return () => window.removeEventListener('keydown', onKey, true)
   }, [onClose, onEnter])
   return (
-    <div data-modal="" className="fixed inset-0 z-40 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.25)' }}>
+    // no-drag: a window-drag area under a dialog would take its clicks (Electron, 1.27).
+    <div data-modal="" className="no-drag fixed inset-0 z-40 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.25)' }}>
       <div
         className="flex flex-col overflow-hidden rounded-[12px] shadow-2xl"
         style={{

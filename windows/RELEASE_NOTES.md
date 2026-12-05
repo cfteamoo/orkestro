@@ -1,3 +1,12 @@
+## Orkestro for Windows 0.7 — fixes, tab size and close button settings
+
+- **Properties, Settings and menus can be clicked again** (0.6: with no tab open, the empty area took
+  their clicks), the empty area is grey again, without a stray vertical line.
+- **Settings → Appearance → Tabs → Tab size**: dynamic, by the title (out of the box), or fixed,
+  180 px.
+- **Settings → Appearance → Tabs → Close button**: at the right and always shown (out of the box), or
+  at the left over the tab’s icon on hover.
+
 ## Orkestro for Windows 0.6 — compact window, tabs with ×, new defaults
 
 - **A compact window, like Chrome**: no title bar and no menu row. One row at the top holds the menu

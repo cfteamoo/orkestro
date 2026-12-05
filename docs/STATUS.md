@@ -335,6 +335,13 @@ Kept up to date for the owner and for future sessions.
   opens it (not in RDP canvas / terminal); drag regions on again; tabs 180 px with a right ×;
   Settings: Windows card title, High DPI, no text rendering / Option as Meta rows.
 
+- **1.28 / Windows 0.7.** The 1.27 empty area (Home off, no tabs) had `drag` over the whole main
+  pane: Electron's drag regions take clicks even under dialogs → Properties / Settings / menus
+  could not be clicked. Removed; the modal overlay and context menus are `no-drag` too. Grey
+  (`--pane`), and the spacer's left line only after a tab. Windows settings `tabWidthMode`
+  (dynamic default / fixed 180 px) and `tabCloseSide` (right default / left on hover), shown only on
+  Windows.
+
 ## Waiting for the owner
 
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —

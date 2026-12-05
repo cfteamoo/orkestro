@@ -742,6 +742,25 @@ function TabSettings() {
       <Row label={T.plain} end>
         <Toggle value={s.tabCompanyPlain} onChange={(tabCompanyPlain) => update({ tabCompanyPlain })} disabled={off} />
       </Row>
+      {/* Orkestro for Windows only: on the Mac tabs follow their titles and the × is on the left. */}
+      {IS_WIN && (
+        <>
+          <Row label={T.widthMode}>
+            <Select<'dynamic' | 'fixed'>
+              value={s.tabWidthMode}
+              onChange={(tabWidthMode) => update({ tabWidthMode })}
+              options={(['dynamic', 'fixed'] as const).map((v) => ({ value: v, label: T.widthModes[v] }))}
+            />
+          </Row>
+          <Row label={T.closeSide}>
+            <Select<'right' | 'left'>
+              value={s.tabCloseSide}
+              onChange={(tabCloseSide) => update({ tabCloseSide })}
+              options={(['right', 'left'] as const).map((v) => ({ value: v, label: T.closeSides[v] }))}
+            />
+          </Row>
+        </>
+      )}
     </Card>
   )
 }

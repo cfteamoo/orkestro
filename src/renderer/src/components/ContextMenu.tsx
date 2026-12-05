@@ -66,7 +66,7 @@ export function ContextMenu({ x, y, items, onClose, nested, alignRight, width }:
     <div
       ref={ref}
       data-context-menu
-      className="fixed z-50 min-w-[200px] rounded-[7px] p-[5px] shadow-xl"
+      className="no-drag fixed z-50 min-w-[200px] rounded-[7px] p-[5px] shadow-xl"
       style={{
         left: pos.x,
         top: pos.y,
