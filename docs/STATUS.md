@@ -367,6 +367,12 @@ Kept up to date for the owner and for future sessions.
   visible line `#cfd0d4` at a light sidebar's edge). The renderer sets `--sidebar` on <html>
   (`useChromeEffect`), the bar and, in full width, the sidebar's top row get the colour and
   white-text variables (`tabBarVars`); Windows' buttons get it through `app:tab-bar-color`.
+- **1.32 / Windows 0.12.** Root cause of the Windows restore failures: `createNew()` wrote a new
+  `vault.key` whenever the connections file was missing, so all earlier backups stopped opening.
+  Now `ensureKey()` keeps the existing key; a key that is replaced or removed (master password
+  on/off) is kept in `vault.key.old` ("<date> <base64>" per line); `restoreBackup`, `open` and
+  `listBackups` try those keys and re-encrypt with the current one (`rekeyFile`). Mac: no second
+  white tab bar swatch.
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
   only an explicit choice per connection (Password / Key), no automatic trying of the Mac's
   keys (rejected keys count as failed logins on some servers); the key stays a file in `~/.ssh`

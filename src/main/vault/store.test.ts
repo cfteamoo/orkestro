@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { mkdtempSync, readdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, existsSync, readFileSync, writeFileSync, rmSync, mkdirSync, copyFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { VaultStore, WrongPasswordError, BACKUPS_KEPT, type VaultPaths } from './store'
@@ -163,23 +163,77 @@ describe('VaultStore', () => {
     await expect(s.restoreBackup('../Connections.orkestro')).rejects.toThrow()
   })
 
-  it('a backup made with another key is marked and refused without touching the current file', async () => {
+  it('a backup made on another computer is marked and refused without touching the current file', async () => {
+    // Another computer: its own folders and its own key.
+    const other = new VaultStore(makePaths())
+    await other.open()
+    await other.save([rdp('elsewhere', other.encrypt('p1'))])
+    const copy = await other.backup('manual')
     const s = new VaultStore(paths)
     await s.open()
-    await s.save([rdp('old', s.encrypt('p1'))])
-    await s.backup('manual')
-    const name = (await s.listBackups())[0]!.name
-    expect((await s.listBackups())[0]!.access).toBe('key')
-    // The key of this computer is made again (a reinstall): the old backup no longer opens here.
-    await s.enableMasterPassword('m')
-    await s.disableMasterPassword()
     await s.save([rdp('current', null)])
+    const name = copy!.replace(/.*[\\/]/, '')
+    mkdirSync(paths.backupDir, { recursive: true })
+    copyFileSync(copy!, join(paths.backupDir, name))
     const before = readFileSync(paths.vault, 'utf8')
     expect((await s.listBackups()).find((b) => b.name === name)!.access).toBe('otherKey')
     await expect(s.restoreBackup(name)).rejects.toThrow(/another key/)
     expect(readFileSync(paths.vault, 'utf8')).toBe(before)
     expect((await s.listBackups()).some((b) => b.kind === 'restore')).toBe(false)
     expect(s.getNodes().map((n) => n.id)).toEqual(['current'])
+  })
+
+  it('deleting the connections file keeps the key: old backups still restore', async () => {
+    const s = new VaultStore(paths)
+    await s.open()
+    await s.save([rdp('old', s.encrypt('p1'))])
+    const copy = await s.backup('manual')
+    const key = readFileSync(paths.keyFile, 'utf8')
+    rmSync(paths.vault)
+    const fresh = new VaultStore(paths)
+    await fresh.open() // a new empty file
+    expect(readFileSync(paths.keyFile, 'utf8')).toBe(key)
+    expect(fresh.getNodes()).toEqual([])
+    const name = copy!.replace(/.*[\\/]/, '')
+    expect((await fresh.listBackups()).find((b) => b.name === name)!.access).toBe('key')
+    await fresh.restoreBackup(name)
+    const n = fresh.getNodes()[0] as RdpNode
+    expect(n.id).toBe('old')
+    expect(fresh.decrypt(n.password!)).toBe('p1')
+  })
+
+  it('a key that is replaced is kept: backups made with it restore, re-encrypted', async () => {
+    const s = new VaultStore(paths)
+    await s.open()
+    await s.save([rdp('old', s.encrypt('p1'))])
+    const copy = await s.backup('manual')
+    // The master password on and off again: a new key for this computer.
+    await s.enableMasterPassword('m')
+    await s.disableMasterPassword()
+    await s.save([rdp('current', null)])
+    const name = copy!.replace(/.*[\\/]/, '')
+    expect((await s.listBackups()).find((b) => b.name === name)!.access).toBe('key')
+    await s.restoreBackup(name)
+    const n = s.getNodes()[0] as RdpNode
+    expect(n.id).toBe('old')
+    expect(s.decrypt(n.password!)).toBe('p1')
+    // Opened again later, it opens with the current key alone.
+    const again = new VaultStore(paths)
+    await again.open()
+    expect(again.decrypt((again.getNodes()[0] as RdpNode).password!)).toBe('p1')
+  })
+
+  it('a connections file encrypted with an earlier key opens and is re-encrypted', async () => {
+    const s = new VaultStore(paths)
+    await s.open()
+    await s.save([rdp('old', s.encrypt('p1'))])
+    const text = readFileSync(paths.vault, 'utf8')
+    await s.enableMasterPassword('m')
+    await s.disableMasterPassword()
+    writeFileSync(paths.vault, text) // the file as it was, with the earlier key
+    const again = new VaultStore(paths)
+    await again.open()
+    expect(again.decrypt((again.getNodes()[0] as RdpNode).password!)).toBe('p1')
   })
 
   it('backups with a master password and damaged ones are marked', async () => {

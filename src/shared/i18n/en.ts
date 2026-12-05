@@ -724,7 +724,7 @@ export const en = {
     noKey:
       'the encryption key for this file was not found. If the file was moved from another Mac, turn on the master password on the old Mac and move the file again.',
     backupOtherKey:
-      'this backup was encrypted with another key: it was made on another Mac, before Orkestro was reinstalled, or before the master password was turned on. It cannot be opened on this Mac. The current connections were not changed.',
+      'this backup was encrypted with another key: it was made on another Mac, or this Mac’s key was lost (in versions before 1.32 it was replaced when the connections file was deleted). It cannot be opened on this Mac. The current connections were not changed.',
     masterNotOn: 'the master password is not on',
     notOpen: 'the vault is not open',
     locked: 'the vault is locked',

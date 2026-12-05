@@ -35,7 +35,7 @@ export const winEn: DeepPartial<Strings> = {
     noKey:
       'the encryption key for this file was not found. If the file was moved from another computer, turn on the master password there and move the file again.',
     backupOtherKey:
-      'this backup was encrypted with another key: it was made on another computer, before Orkestro was reinstalled, or before the master password was turned on. It cannot be opened on this computer. The current connections were not changed.'
+      'this backup was encrypted with another key: it was made on another computer, or this computer’s key was lost (in versions before 0.12 it was replaced when the connections file was deleted). It cannot be opened on this computer. The current connections were not changed.'
   },
   backup: { otherKey: 'another encryption key — cannot be opened on this computer' },
   conn: { noVpns: 'No VPN in Windows Settings (Network & internet → VPN)' },
@@ -73,7 +73,7 @@ export const winRu: DeepPartial<Strings> = {
     noKey:
       'не найден ключ шифрования для этого файла. Если файл перенесён с другого компьютера, включите там мастер-пароль и перенесите файл снова.',
     backupOtherKey:
-      'этот бэкап зашифрован другим ключом: он сделан на другом компьютере, до переустановки Orkestro или до включения мастер-пароля. На этом компьютере его не открыть. Текущие подключения не изменены.'
+      'этот бэкап зашифрован другим ключом: он сделан на другом компьютере, или ключ этого компьютера потерян (до версии 0.12 он заменялся, когда удаляли файл подключений). На этом компьютере его не открыть. Текущие подключения не изменены.'
   },
   backup: { otherKey: 'другой ключ шифрования — на этом компьютере не открыть' },
   conn: { noVpns: 'В параметрах Windows нет VPN (Сеть и Интернет → VPN)' },

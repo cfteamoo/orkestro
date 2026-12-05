@@ -1,3 +1,15 @@
+## Orkestro 1.32 — backups survive a new connections file
+
+- **Deleting the connections file no longer breaks backups.** Before, Orkestro made a new encryption
+  key when it started without the file, and every backup made earlier stopped opening. Now the new
+  file uses the key this computer already has.
+- **A key is never thrown away.** When it has to change (the master password on or off, a broken key
+  file), the previous one is kept, and backups made with it restore: Orkestro re-encrypts them with
+  the current key.
+- Backups that became unreadable in earlier versions (their key was already replaced) still can’t
+  be opened; they keep the “another encryption key” mark.
+- Settings → Appearance → Theme → Tab bar color: no second white swatch (the standard bar is white).
+
 ## Orkestro 1.31 — Theme
 
 - **Settings → Appearance → Theme** (first in the section):

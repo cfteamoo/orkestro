@@ -337,7 +337,8 @@ function ThemeSettings() {
   const accent = useStore((st) => st.accent)
   const update = useStore.getState().updateSettings
   const sidebarKeys = Object.keys(SIDEBAR_COLORS) as (keyof typeof SIDEBAR_COLORS)[]
-  const barKeys = Object.keys(TAB_BAR_COLORS) as (keyof typeof TAB_BAR_COLORS)[]
+  // The Mac's standard tab bar is white already: no second white swatch there.
+  const barKeys = (Object.keys(TAB_BAR_COLORS) as (keyof typeof TAB_BAR_COLORS)[]).filter((k) => IS_WIN || k !== 'white')
   return (
     <Card title={T.title} hint={T.hint}>
       <Row label={T.sidebar} end>
@@ -357,7 +358,7 @@ function ThemeSettings() {
             ...barKeys.map((k) => ({ key: k, name: T.tabBarColors[k], color: TAB_BAR_COLORS[k] })),
             { key: 'accent' as const, name: T.tabBarColors.accent, color: accent }
           ]}
-          value={s.tabBarColor}
+          value={!IS_WIN && s.tabBarColor === 'white' ? 'standard' : s.tabBarColor}
           custom={s.tabBarCustomColor}
           onChange={(tabBarColor) => update({ tabBarColor })}
           onCustom={(tabBarCustomColor) => update({ tabBarCustomColor, tabBarColor: 'custom' })}

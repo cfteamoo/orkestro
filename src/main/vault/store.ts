@@ -122,10 +122,18 @@ export class VaultStore {
     this.key = null
     if (!this.file.kdf) {
       const key = await this.readKeyFile()
-      if (!key || !checkKey(this.file.sentinel, key)) {
-        throw new Error(T().vault.noKey)
+      if (key && checkKey(this.file.sentinel, key)) {
+        this.key = key
+      } else {
+        // Encrypted with a key this computer had before: re-encrypt it with the key it has now.
+        const sentinel = this.file.sentinel
+        const old = (await this.oldKeys()).find((k) => checkKey(sentinel, k))
+        if (!old) throw new Error(T().vault.noKey)
+        const key = await this.ensureKey()
+        this.file = rekeyFile(this.file, old, key)
+        this.key = key
+        await this.write()
       }
-      this.key = key
     }
     return this.status
   }
@@ -199,12 +207,17 @@ export class VaultStore {
     this.rekey(newK)
     this.file = { ...this.file!, kdf, settings: { ...this.file!.settings, masterPassword: true } }
     await this.write()
+    // Backups made before still need it: kept with the old keys, not deleted.
+    const prev = await this.readKeyFile()
+    if (prev) await this.retireKey(prev)
     await fs.rm(this.paths.keyFile, { force: true })
   }
 
   /** Disable the master password: random key in the key file, all passwords re-encrypted. */
   async disableMasterPassword(): Promise<void> {
     this.requireUnlocked()
+    const prev = await this.readKeyFile()
+    if (prev) await this.retireKey(prev)
     const newK = newKey()
     await writeAtomic(this.paths.keyFile, newK.toString('base64'), 0o600)
     this.rekey(newK)
@@ -272,13 +285,14 @@ export class VaultStore {
       out.push({ name, time, size, access: 'key', ...backupKind(m[2]!) })
     }
     out.sort((a, b) => b.time - a.time)
-    const key = await this.readKeyFile()
-    for (const b of out) b.access = await this.backupAccess(join(this.paths.backupDir, b.name), key)
+    const current = await this.readKeyFile()
+    const keys = [...(current ? [current] : []), ...(await this.oldKeys())]
+    for (const b of out) b.access = await this.backupAccess(join(this.paths.backupDir, b.name), keys)
     return out
   }
 
   /** Can this backup be opened here? Read once per file; the key file is read by the caller. */
-  private async backupAccess(path: string, key: Buffer | null): Promise<BackupAccess> {
+  private async backupAccess(path: string, keys: Buffer[]): Promise<BackupAccess> {
     let file: VaultFile
     try {
       file = parseVaultFile(await fs.readFile(path, 'utf8'))
@@ -286,7 +300,7 @@ export class VaultStore {
       return 'damaged'
     }
     if (file.kdf) return 'master'
-    return key && checkKey(file.sentinel, key) ? 'key' : 'otherKey'
+    return keys.some((k) => checkKey(file.sentinel, k)) ? 'key' : 'otherKey'
   }
 
   /**
@@ -312,13 +326,21 @@ export class VaultStore {
   async restoreBackup(name: string): Promise<VaultStatus> {
     if (!BACKUP_RE.test(name) || basename(name) !== name) throw new Error('invalid backup name')
     const src = join(this.paths.backupDir, name)
-    const file = parseVaultFile(await fs.readFile(src, 'utf8')) // must be a readable Orkestro file
+    const text = await fs.readFile(src, 'utf8')
+    const file = parseVaultFile(text) // must be a readable Orkestro file
+    let restored = text
     if (!file.kdf) {
       const key = await this.readKeyFile()
-      if (!key || !checkKey(file.sentinel, key)) throw new Error(T().vault.backupOtherKey)
+      if (!key || !checkKey(file.sentinel, key)) {
+        // Made with a key this computer had before (kept in the old keys): re-encrypted with the
+        // key it has now. Made elsewhere: refused, nothing changed.
+        const old = (await this.oldKeys()).find((k) => checkKey(file.sentinel, k))
+        if (!old) throw new Error(T().vault.backupOtherKey)
+        restored = serializeVaultFile(rekeyFile(file, old, await this.ensureKey()))
+      }
     }
     if (await exists(this.paths.vault)) await this.backup('restore')
-    await writeAtomic(this.paths.vault, await fs.readFile(src))
+    await writeAtomic(this.paths.vault, restored)
     return this.open()
   }
 
@@ -332,17 +354,14 @@ export class VaultStore {
   }
 
   private rekey(newK: Buffer): void {
-    const oldK = this.key!
-    const nodes = mapSecrets(this.file!.nodes, (s) => encryptSecret(decryptSecret(s, oldK), newK))
-    const t = this.file!.trust
-    const trust = t ? encryptSecret(decryptSecret(t, oldK), newK) : null
-    this.file = { ...this.file!, nodes, trust, sentinel: makeSentinel(newK) }
+    this.file = rekeyFile(this.file!, this.key!, newK)
     this.key = newK
   }
 
   private async createNew(): Promise<void> {
-    const key = newKey()
-    await writeAtomic(this.paths.keyFile, key.toString('base64'), 0o600)
+    // The key this computer already has, if any: a new file made after the old one was deleted
+    // keeps the key, so every backup still opens.
+    const key = await this.ensureKey()
     this.key = key
     this.file = {
       app: 'orkestro',
@@ -354,6 +373,46 @@ export class VaultStore {
       trust: null
     }
     await this.write()
+  }
+
+  /** This computer's key: the one in the key file, or a new one written there (none or a broken one). */
+  private async ensureKey(): Promise<Buffer> {
+    const have = await this.readKeyFile()
+    if (have) return have
+    const key = newKey()
+    await writeAtomic(this.paths.keyFile, key.toString('base64'), 0o600)
+    return key
+  }
+
+  /** Where keys this computer had before are kept, one per line: "<date> <base64>". */
+  private get oldKeysFile(): string {
+    return this.paths.keyFile + '.old'
+  }
+
+  /** Keep a key that is being replaced or removed: backups made with it still open. */
+  private async retireKey(key: Buffer): Promise<void> {
+    const known = await this.oldKeys()
+    if (known.some((k) => k.equals(key))) return
+    const lines = (await this.readOldKeysText()).split('\n').filter((l) => l.trim())
+    lines.push(`${new Date().toISOString()} ${key.toString('base64')}`)
+    await writeAtomic(this.oldKeysFile, lines.join('\n') + '\n', 0o600)
+  }
+
+  private async readOldKeysText(): Promise<string> {
+    try {
+      return await fs.readFile(this.oldKeysFile, 'utf8')
+    } catch {
+      return ''
+    }
+  }
+
+  /** Keys this computer had before, newest last. */
+  private async oldKeys(): Promise<Buffer[]> {
+    return (await this.readOldKeysText())
+      .split('\n')
+      .map((l) => l.trim().split(/\s+/).pop() ?? '')
+      .map((b) => Buffer.from(b, 'base64'))
+      .filter((k) => k.length === KEY_LEN)
   }
 
   private async readKeyFile(): Promise<Buffer | null> {
@@ -375,4 +434,11 @@ export class VaultStore {
   private requireUnlocked(): void {
     if (!this.file || !this.key) throw new Error(T().vault.locked)
   }
+}
+
+/** The file with every secret (and the trust list) re-encrypted from oldK to newK. */
+function rekeyFile(file: VaultFile, oldK: Buffer, newK: Buffer): VaultFile {
+  const nodes = mapSecrets(file.nodes, (s) => encryptSecret(decryptSecret(s, oldK), newK))
+  const trust = file.trust ? encryptSecret(decryptSecret(file.trust, oldK), newK) : null
+  return { ...file, nodes, trust, sentinel: makeSentinel(newK) }
 }
