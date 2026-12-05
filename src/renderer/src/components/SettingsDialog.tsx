@@ -42,8 +42,7 @@ import { CUSTOM_COLOR } from '../colors'
 import { IS_WIN } from '../platform'
 import { TOOLBAR_ICON } from './Sidebar'
 import { ContextMenu } from './ContextMenu'
-import { SIDEBAR_COLORS, TAB_BAR_COLORS } from '@shared/theme'
-import { WIN_TAB_BAR } from '@shared/winTitleBar'
+import { SIDEBAR_COLORS, TAB_BAR_COLORS, STANDARD_TAB_BAR } from '@shared/theme'
 
 type Section = 'general' | 'appearance' | 'rdp' | 'terminal' | 'files' | 'vpn' | 'notifications' | 'security'
 
@@ -337,10 +336,10 @@ function ThemeSettings() {
   const accent = useStore((st) => st.accent)
   const update = useStore.getState().updateSettings
   const sidebarKeys = Object.keys(SIDEBAR_COLORS) as (keyof typeof SIDEBAR_COLORS)[]
-  // The Mac's standard tab bar is white already: no second white swatch there.
-  const barKeys = (Object.keys(TAB_BAR_COLORS) as (keyof typeof TAB_BAR_COLORS)[]).filter((k) => IS_WIN || k !== 'white')
+  const barKeys = Object.keys(TAB_BAR_COLORS) as (keyof typeof TAB_BAR_COLORS)[]
   return (
     <Card title={T.title} hint={T.hint}>
+      {/* Both rows as the icon colours: 10 circles, the same hues in the same columns. */}
       <Row label={T.sidebar} end>
         <NamedSwatches<keyof typeof SIDEBAR_COLORS>
           options={sidebarKeys.map((k) => ({ key: k, name: T.sidebarColors[k], color: SIDEBAR_COLORS[k] }))}
@@ -351,14 +350,12 @@ function ThemeSettings() {
         />
       </Row>
       <Row label={T.tabBar} end>
-        <NamedSwatches<'standard' | 'accent' | keyof typeof TAB_BAR_COLORS>
+        <NamedSwatches<'standard' | keyof typeof TAB_BAR_COLORS>
           options={[
-            // The standard bar: grey on Windows, the content's white on the Mac.
-            { key: 'standard' as const, name: T.tabBarColors.standard, color: IS_WIN ? WIN_TAB_BAR.light : '#ffffff' },
-            ...barKeys.map((k) => ({ key: k, name: T.tabBarColors[k], color: TAB_BAR_COLORS[k] })),
-            { key: 'accent' as const, name: T.tabBarColors.accent, color: accent }
+            { key: 'standard' as const, name: T.tabBarColors.standard, color: STANDARD_TAB_BAR },
+            ...barKeys.map((k) => ({ key: k, name: T.tabBarColors[k], color: TAB_BAR_COLORS[k] }))
           ]}
-          value={!IS_WIN && s.tabBarColor === 'white' ? 'standard' : s.tabBarColor}
+          value={s.tabBarColor}
           custom={s.tabBarCustomColor}
           onChange={(tabBarColor) => update({ tabBarColor })}
           onCustom={(tabBarCustomColor) => update({ tabBarCustomColor, tabBarColor: 'custom' })}
@@ -383,7 +380,8 @@ function ListSettings() {
   const num = <T extends number>(v: T[]) => v.map((n) => ({ value: String(n), label: `${n} px` }))
   return (
     <>
-      <Card>
+      {/* Not first in the section any more (Theme is, since 1.31): it needs its title. */}
+      <Card title={L.settings.connectionList}>
         <Row label={L.settings.order} hint={L.settings.orderHint}>
           <Select<SortMode>
             value={s.sort}

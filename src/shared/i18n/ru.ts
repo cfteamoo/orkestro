@@ -435,6 +435,7 @@ export const ru: Strings = {
     vpnSwitchOthers: 'Отключать VPN другой компании',
     vpnSwitchOthersHint: 'Перед подключением VPN компании. Выключено: Orkestro только подключает нужный VPN, а старый macOS может отключить сама.',
     vpnAskSwitch: 'Спрашивать перед переключением',
+    connectionList: 'Список подключений',
     themeColors: {
       title: 'Тема',
       hint: 'В тёмной теме боковая панель остаётся тёмной, а цветная панель вкладок берёт более тёмный оттенок.',
@@ -442,16 +443,27 @@ export const ru: Strings = {
       tabBar: 'Цвет панели вкладок',
       fullWidth: 'Панель вкладок на всю ширину',
       fullWidthHint: 'Панель вкладок продолжается над боковой панелью до левого края окна.',
-      sidebarColors: { gray: 'Серый', white: 'Белый', blue: 'Голубой', mint: 'Мятный', lavender: 'Лавандовый', sand: 'Песочный' },
+      sidebarColors: {
+        white: 'Белый',
+        gray: 'Серый',
+        blue: 'Голубой',
+        purple: 'Сиреневый',
+        pink: 'Розовый',
+        red: 'Красноватый',
+        orange: 'Персиковый',
+        yellow: 'Песочный',
+        green: 'Мятный'
+      },
       tabBarColors: {
         standard: 'Стандартный',
         white: 'Белый',
         blue: 'Синий',
-        teal: 'Морская волна',
-        graphite: 'Графит',
         purple: 'Фиолетовый',
-        green: 'Зелёный',
-        accent: 'Цвет акцента системы'
+        pink: 'Розовый',
+        red: 'Красный',
+        orange: 'Оранжевый',
+        yellow: 'Жёлтый',
+        green: 'Зелёный'
       }
     },
     tabs: {

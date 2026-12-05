@@ -177,9 +177,9 @@ export function Main() {
           // In full width the bar lines up with the sidebar's top row (a taller toolbar).
           height: chrome.fullWidth && sidebarVisible ? toolbarRowHeight(tbSize, tbLabels) : undefined,
           borderBottom: '1px solid var(--separator)',
-          // Windows: grey by default, one strip with Windows' buttons over its right end
-          // (shared/winTitleBar.ts; the main process gets the chosen colour too).
-          background: chrome.tabBar.bg ?? (IS_WIN ? 'var(--win-tabbar)' : undefined),
+          // Grey by default on both platforms (since 1.33); on Windows one strip with Windows' buttons
+          // over its right end (shared/winTitleBar.ts; the main process gets the chosen colour too).
+          background: chrome.tabBar.bg ?? 'var(--win-tabbar)',
           paddingLeft: !sidebarVisible && !fullScreen ? LIGHTS_W : undefined,
           // Windows: room for its minimize / maximize / close drawn over the right end of the bar.
           paddingRight: IS_WIN ? 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))' : undefined

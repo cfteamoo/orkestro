@@ -202,37 +202,51 @@ describe('VaultStore', () => {
     expect(fresh.decrypt(n.password!)).toBe('p1')
   })
 
-  it('a key that is replaced is kept: backups made with it restore, re-encrypted', async () => {
+  it('a backup made with an earlier key comes back as it is, and that key becomes the current one', async () => {
     const s = new VaultStore(paths)
     await s.open()
     await s.save([rdp('old', s.encrypt('p1'))])
     const copy = await s.backup('manual')
+    const k0 = readFileSync(paths.keyFile, 'utf8')
     // The master password on and off again: a new key for this computer.
     await s.enableMasterPassword('m')
     await s.disableMasterPassword()
-    await s.save([rdp('current', null)])
+    await s.save([rdp('current', s.encrypt('p2'))])
+    const k1 = readFileSync(paths.keyFile, 'utf8')
+    expect(k1).not.toBe(k0)
+    const newer = await s.backup('manual')
     const name = copy!.replace(/.*[\\/]/, '')
     expect((await s.listBackups()).find((b) => b.name === name)!.access).toBe('key')
     await s.restoreBackup(name)
+    // The file is the backup byte for byte; its key is current, the other one is kept.
+    expect(readFileSync(paths.vault, 'utf8')).toBe(readFileSync(copy!, 'utf8'))
+    expect(readFileSync(paths.keyFile, 'utf8')).toBe(k0)
+    expect(readFileSync(paths.keyFile + '.old', 'utf8')).toContain(k1)
+    expect(readFileSync(paths.keyFile + '.old', 'utf8')).not.toContain(k0)
     const n = s.getNodes()[0] as RdpNode
     expect(n.id).toBe('old')
     expect(s.decrypt(n.password!)).toBe('p1')
-    // Opened again later, it opens with the current key alone.
-    const again = new VaultStore(paths)
-    await again.open()
-    expect(again.decrypt((again.getNodes()[0] as RdpNode).password!)).toBe('p1')
+    // The backup made with the other key still restores, switching back.
+    const newerName = newer!.replace(/.*[\\/]/, '')
+    expect((await s.listBackups()).find((b) => b.name === newerName)!.access).toBe('key')
+    await s.restoreBackup(newerName)
+    expect(readFileSync(paths.keyFile, 'utf8')).toBe(k1)
+    expect(s.decrypt((s.getNodes()[0] as RdpNode).password!)).toBe('p2')
   })
 
-  it('a connections file encrypted with an earlier key opens and is re-encrypted', async () => {
+  it('a connections file encrypted with an earlier key opens: that key becomes the current one', async () => {
     const s = new VaultStore(paths)
     await s.open()
     await s.save([rdp('old', s.encrypt('p1'))])
     const text = readFileSync(paths.vault, 'utf8')
+    const k0 = readFileSync(paths.keyFile, 'utf8')
     await s.enableMasterPassword('m')
     await s.disableMasterPassword()
     writeFileSync(paths.vault, text) // the file as it was, with the earlier key
     const again = new VaultStore(paths)
     await again.open()
+    expect(readFileSync(paths.vault, 'utf8')).toBe(text)
+    expect(readFileSync(paths.keyFile, 'utf8')).toBe(k0)
     expect(again.decrypt((again.getNodes()[0] as RdpNode).password!)).toBe('p1')
   })
 

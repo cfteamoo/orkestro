@@ -1,10 +1,10 @@
-import { wantsLightText } from './theme'
+import { wantsLightText, STANDARD_TAB_BAR } from './theme'
 
 // Orkestro for Windows: the tab bar and Windows' own minimize / maximize / close drawn over its
 // right end (titleBarOverlay) are one strip of one colour. The tab bar's colour is also in
 // styles.css (--win-tabbar); a test keeps the two the same.
 
-export const WIN_TAB_BAR = { light: '#e1e2e6', dark: '#1e1e1e' }
+export const WIN_TAB_BAR = { light: STANDARD_TAB_BAR, dark: '#1e1e1e' }
 
 /** The tab bar is 38 px with its bottom line inside; the buttons stop 1 px above, so the line runs on. */
 export const WIN_BUTTONS_HEIGHT = 37

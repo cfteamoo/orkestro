@@ -1,6 +1,7 @@
 // On-disk .orkestro file format and schema migrations.
 // Pure module: no fs/electron, only parsing and transforming — easy to test.
 
+import { migrateThemeColors } from '@shared/theme'
 import {
   SCHEMA_VERSION,
   type TreeNode,
@@ -72,6 +73,8 @@ export function migrate(obj: Record<string, unknown>): VaultFile {
     rdpMods: { ...DEFAULT_SETTINGS.rdpMods, ...(savedSettings.rdpMods ?? {}) },
     typeColors: { ...DEFAULT_SETTINGS.typeColors, ...(savedSettings.typeColors ?? {}) }
   }
+  // Theme colours of 1.31–1.32 that left the rows in 1.33: your own colour of the same look.
+  Object.assign(settings, migrateThemeColors(settings))
   // The small toolbar was removed in 1.25.
   if ((settings.toolbarSize as string) === 'small') settings.toolbarSize = 'medium'
   // Before 1.12 the scale was "Windows scale for High DPI" (100/150/200): the same look is now

@@ -125,14 +125,13 @@ export class VaultStore {
       if (key && checkKey(this.file.sentinel, key)) {
         this.key = key
       } else {
-        // Encrypted with a key this computer had before: re-encrypt it with the key it has now.
+        // Encrypted with a key this computer had before: that key becomes the current one again (the
+        // file is left as it is), and the current one is kept with the old keys.
         const sentinel = this.file.sentinel
         const old = (await this.oldKeys()).find((k) => checkKey(sentinel, k))
         if (!old) throw new Error(T().vault.noKey)
-        const key = await this.ensureKey()
-        this.file = rekeyFile(this.file, old, key)
-        this.key = key
-        await this.write()
+        await this.makeCurrentKey(old)
+        this.key = old
       }
     }
     return this.status
@@ -328,19 +327,21 @@ export class VaultStore {
     const src = join(this.paths.backupDir, name)
     const text = await fs.readFile(src, 'utf8')
     const file = parseVaultFile(text) // must be a readable Orkestro file
-    let restored = text
+    // Made with a key this computer had before (kept with the old keys): the backup comes back
+    // exactly as it is and its key becomes the current one; the current key joins the old ones
+    // (owner's choice, 1.33). Made elsewhere: refused, nothing changed.
+    let switchTo: Buffer | null = null
     if (!file.kdf) {
       const key = await this.readKeyFile()
       if (!key || !checkKey(file.sentinel, key)) {
-        // Made with a key this computer had before (kept in the old keys): re-encrypted with the
-        // key it has now. Made elsewhere: refused, nothing changed.
-        const old = (await this.oldKeys()).find((k) => checkKey(file.sentinel, k))
-        if (!old) throw new Error(T().vault.backupOtherKey)
-        restored = serializeVaultFile(rekeyFile(file, old, await this.ensureKey()))
+        switchTo = (await this.oldKeys()).find((k) => checkKey(file.sentinel, k)) ?? null
+        if (!switchTo) throw new Error(T().vault.backupOtherKey)
       }
     }
     if (await exists(this.paths.vault)) await this.backup('restore')
-    await writeAtomic(this.paths.vault, restored)
+    // The key first: if the file write fails, open() still finds the current file's key among the old.
+    if (switchTo) await this.makeCurrentKey(switchTo)
+    await writeAtomic(this.paths.vault, text)
     return this.open()
   }
 
@@ -396,6 +397,21 @@ export class VaultStore {
     const lines = (await this.readOldKeysText()).split('\n').filter((l) => l.trim())
     lines.push(`${new Date().toISOString()} ${key.toString('base64')}`)
     await writeAtomic(this.oldKeysFile, lines.join('\n') + '\n', 0o600)
+  }
+
+  /**
+   * An old key becomes this computer's key again: the current one is kept with the old keys
+   * first (nothing is lost if anything below fails), then the old one is written as the key and
+   * taken off the old list.
+   */
+  private async makeCurrentKey(key: Buffer): Promise<void> {
+    const current = await this.readKeyFile()
+    if (current?.equals(key)) return
+    if (current) await this.retireKey(current)
+    await writeAtomic(this.paths.keyFile, key.toString('base64'), 0o600)
+    const b64 = key.toString('base64')
+    const lines = (await this.readOldKeysText()).split('\n').filter((l) => l.trim() && l.trim().split(/\s+/).pop() !== b64)
+    await writeAtomic(this.oldKeysFile, lines.length ? lines.join('\n') + '\n' : '', 0o600)
   }
 
   private async readOldKeysText(): Promise<string> {

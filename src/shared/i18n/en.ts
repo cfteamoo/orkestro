@@ -424,6 +424,7 @@ export const en = {
     vpnSwitchOthers: 'Disconnect another company’s VPN',
     vpnSwitchOthersHint: 'Before a company’s VPN comes up. Off: Orkestro only connects the VPN it needs; macOS may still drop the other one itself.',
     vpnAskSwitch: 'Ask before switching',
+    connectionList: 'Connection list',
     themeColors: {
       title: 'Theme',
       hint: 'In the dark theme the sidebar stays dark and a coloured tab bar gets a darker shade.',
@@ -431,16 +432,27 @@ export const en = {
       tabBar: 'Tab bar color',
       fullWidth: 'Tab bar across the full width',
       fullWidthHint: 'The tab bar continues over the sidebar to the left edge of the window.',
-      sidebarColors: { gray: 'Gray', white: 'White', blue: 'Light blue', mint: 'Mint', lavender: 'Lavender', sand: 'Sand' },
+      sidebarColors: {
+        white: 'White',
+        gray: 'Gray',
+        blue: 'Light blue',
+        purple: 'Lilac',
+        pink: 'Pink',
+        red: 'Light red',
+        orange: 'Peach',
+        yellow: 'Sand',
+        green: 'Mint'
+      },
       tabBarColors: {
         standard: 'Standard',
         white: 'White',
         blue: 'Blue',
-        teal: 'Teal',
-        graphite: 'Graphite',
         purple: 'Purple',
-        green: 'Green',
-        accent: 'System accent color'
+        pink: 'Pink',
+        red: 'Red',
+        orange: 'Orange',
+        yellow: 'Yellow',
+        green: 'Green'
       }
     },
     tabs: {

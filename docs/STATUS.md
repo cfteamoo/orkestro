@@ -373,6 +373,12 @@ Kept up to date for the owner and for future sessions.
   on/off) is kept in `vault.key.old` ("<date> <base64>" per line); `restoreBackup`, `open` and
   `listBackups` try those keys and re-encrypt with the current one (`rekeyFile`). Mac: no second
   white tab bar swatch.
+- **1.33 / Windows 0.13.** Restore (owner's choice): a backup made with an old key is written as
+  it is and `makeCurrentKey` makes that key `vault.key` (the previous one goes to `vault.key.old`
+  first); `open()` does the same for a file with an old key. Theme rows: two neutrals + blue,
+  purple, pink, red, orange, yellow, green + own (`migrateThemeColors` turns mint/lavender/sand and
+  teal/graphite into own colours; 'accent' still resolves). Standard tab bar `#e1e2e6` on the Mac
+  too. The Order card is titled “Connection list”.
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
   only an explicit choice per connection (Password / Key), no automatic trying of the Mac's
   keys (rejected keys count as failed logins on some servers); the key stays a file in `~/.ssh`

@@ -1,3 +1,15 @@
+## Orkestro for Windows 0.13 — color rows and backups
+
+- **A backup made with an earlier key is restored exactly as it is**, and that key becomes the current
+  one again; the key in use until then is kept with the old keys, so backups made with it still
+  restore. (1.32/0.12 re-encrypted such a backup instead.)
+- **Settings → Appearance → Theme: both color rows look like the icon colors** — 10 circles, the
+  same hues in the same order:
+  - sidebar: white (default), gray, light blue, lilac, pink, light red, peach, sand, mint, your own;
+  - tab bar: standard (gray), white, blue, purple, pink, red, orange, yellow, green, your own.
+  A color you picked that left the list becomes your own color of the same look.
+- **Settings → Appearance:** the Order card has its title, “Connection list”.
+
 ## Orkestro for Windows 0.12 — backups survive a new connections file
 
 - **Deleting the connections file no longer breaks backups.** Before, Orkestro made a new encryption

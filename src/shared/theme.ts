@@ -1,27 +1,54 @@
 // Settings → Appearance → Theme: the colours of the sidebar and of the tab bar.
 // Colours apply to the light theme; the dark theme keeps its own dark panels (see resolve*).
 
-export type SidebarColor = 'gray' | 'white' | 'blue' | 'mint' | 'lavender' | 'sand' | 'custom'
-export type TabBarColor = 'standard' | 'white' | 'blue' | 'teal' | 'graphite' | 'purple' | 'green' | 'accent' | 'custom'
+// Both rows have the same shape as the icon colours (owner's choice, 1.33): two neutrals, then the
+// same seven hues in the same order (blue, purple, pink, red, orange, yellow, green), then your own.
+export type SidebarColor = 'white' | 'gray' | Hue | 'custom'
+export type TabBarColor = 'standard' | 'white' | Hue | 'custom'
+export type Hue = 'blue' | 'purple' | 'pink' | 'red' | 'orange' | 'yellow' | 'green'
 
-/** Sidebar colours; gray is the original look. */
+/** Sidebar colours in their order; white is the default, gray the original look. */
 export const SIDEBAR_COLORS: Record<Exclude<SidebarColor, 'custom'>, string> = {
-  gray: '#ecedee',
   white: '#ffffff',
+  gray: '#ecedee',
   blue: '#eef2f9',
-  mint: '#ecf5f5',
-  lavender: '#f1effa',
-  sand: '#f6f1e7'
+  purple: '#f1effa',
+  pink: '#faeff4',
+  red: '#fbefee',
+  orange: '#fbf2e9',
+  yellow: '#faf5e2',
+  green: '#edf5ee'
 }
 
-/** Tab bar colours besides 'standard' (the original look), 'accent' and 'custom'. */
-export const TAB_BAR_COLORS: Record<'white' | 'blue' | 'teal' | 'graphite' | 'purple' | 'green', string> = {
+/** The standard tab bar (gray on both platforms since 1.33). */
+export const STANDARD_TAB_BAR = '#e1e2e6'
+
+/** Tab bar colours after 'standard', in their order. */
+export const TAB_BAR_COLORS: Record<Exclude<TabBarColor, 'standard' | 'custom'>, string> = {
   white: '#ffffff',
   blue: '#2f5fb3',
-  teal: '#0f7b83',
-  graphite: '#3a3f47',
   purple: '#5b4bb7',
+  pink: '#b03a78',
+  red: '#b8393b',
+  orange: '#c0631a',
+  yellow: '#b8900f',
   green: '#2e7d4f'
+}
+
+/** Colours of 1.31–1.32 that are no longer in the rows: they become your own colour, same look. */
+const RETIRED_SIDEBAR: Record<string, string> = { mint: '#ecf5f5', lavender: '#f1effa', sand: '#f6f1e7' }
+const RETIRED_TAB_BAR: Record<string, string> = { teal: '#0f7b83', graphite: '#3a3f47' }
+
+/** Settings saved with a colour that is gone: your own colour of the same look. */
+export function migrateThemeColors<T extends { sidebarColor: string; sidebarCustomColor: string; tabBarColor: string; tabBarCustomColor: string }>(
+  s: T
+): T {
+  const out = { ...s }
+  const side = RETIRED_SIDEBAR[s.sidebarColor]
+  if (side) Object.assign(out, { sidebarColor: 'custom', sidebarCustomColor: side })
+  const bar = RETIRED_TAB_BAR[s.tabBarColor]
+  if (bar) Object.assign(out, { tabBarColor: 'custom', tabBarCustomColor: bar })
+  return out
 }
 
 /** The line between a light sidebar and the content, which would merge otherwise. */
@@ -84,7 +111,8 @@ export function resolveTabBar(choice: TabBarColor, custom: string, accent: strin
       ? null
       : choice === 'custom'
         ? isHex(custom) ? custom.toLowerCase() : null
-        : choice === 'accent'
+        : // 'accent' of 1.31–1.32 (no longer in the row) keeps working.
+          (choice as string) === 'accent'
           ? isHex(accent) ? accent.toLowerCase() : null
           : TAB_BAR_COLORS[choice] ?? null
   if (c && dark) c = wantsLightText(c) ? mixBlack(c, 0.3) : null
