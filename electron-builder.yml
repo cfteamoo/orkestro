@@ -43,8 +43,9 @@ win:
   target:
     - target: nsis
       arch: x64
-  # Every size from 16 to 256 px, each scaled down from the 1024 px picture: Windows' own shrinking
-  # of a single 256 px picture made the taskbar and title bar icons jagged.
+  # The picture of icon.png without the transparent margin macOS icons have (Windows draws an icon
+  # to its full size: with the margin it looked smaller than its neighbours), in every size Windows
+  # uses at 100–200 % scale (16–256 px), each scaled down from the large picture (Lanczos).
   icon: build/icon.ico
   extraResources:
     # RDP helper (FreeRDP from MSYS2) with its DLLs: resources\rdp\{orkestro-rdp-helper.exe, *.dll, libs\}.

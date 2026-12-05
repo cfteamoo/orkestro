@@ -316,6 +316,14 @@ Kept up to date for the owner and for future sessions.
   Windows build sets the package description to "Orkestro". Helper renamed on Windows to
   `orkestro-rdp-helper.exe` (owner: no abbreviations; macOS rename asked, not answered yet).
 
+- **Orkestro for Windows 0.5.** Owner's log (0.3–0.4): 26 s from "open" to "start VPN", 20 s to
+  learn the VPN was up, 10 s route wait — every PowerShell answer took seconds and the clipboard
+  poll queued in the same PowerShell. `orkestro-vpn.exe` got `list` (RasEnumEntries over all
+  phonebooks, VPN entries only, RasEnumConnections + RasGetConnectStatus → JSON lines) and `route`
+  (GetBestInterfaceEx → interface alias); vpnWin.ts uses it for list / status / route. PowerShell
+  now only for the clipboard. Icon: icon.png cropped to the visible square (+2 %) for Windows,
+  14 sizes.
+
 ## Waiting for the owner
 
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —

@@ -1,14 +1,14 @@
 // VPN on Windows (Orkestro for Windows): the VPN connections made in Windows Settings (L2TP and
 // others), found and switched by name, like the macOS services.
 //
-// - The list and states come from PowerShell's Get-VpnConnection (the user's connections and the
-//   ones for all users), asked of the one PowerShell that stays open (powershell.ts).
-// - A VPN is started by orkestro-vpn.exe (native/windows-vpn): it dials with the sign-in saved in
-//   Windows, as Windows' own dialog does (`rasdial "<name>"` can't use it: error 691). Without a
-//   saved sign-in Windows' own window asks for it (`rasphone -d`); Orkestro then waits for the VPN
-//   to come up as usual.
-// - Stopped with `rasdial "<name>" /disconnect`.
-// - The route to a server (to know the VPN carries it) from Find-NetRoute.
+// Everything goes through orkestro-vpn.exe (native/windows-vpn), which calls Windows' own VPN and
+// network functions and answers in milliseconds (0.3–0.4 asked PowerShell and waited seconds):
+// - `list`: the VPN connections and their states;
+// - `dial <name>`: connects with the sign-in saved in Windows, as Windows' own dialog does
+//   (`rasdial "<name>"` can't use it: error 691). Without a saved sign-in Windows' own window
+//   asks for it (`rasphone -d`); Orkestro then waits for the VPN to come up as usual;
+// - `route <IP>`: the interface the route to a server goes through (a VPN's has the VPN's name).
+// Stopped with `rasdial "<name>" /disconnect`.
 
 import { execFile, spawn } from 'node:child_process'
 import { lookup } from 'node:dns/promises'
@@ -16,52 +16,49 @@ import { isIP } from 'node:net'
 import { join } from 'node:path'
 import type { VpnService, VpnState } from '@shared/vpn'
 import { log } from './log'
-import { powershell as ps } from './powershell'
 
 
-interface PsVpn {
-  Name?: string
-  Guid?: string
-  TunnelType?: string | number
-  ConnectionStatus?: string | number
-}
-
-/** Get-VpnConnection's ConnectionStatus as Orkestro's state. */
-export function winState(s: string | number | undefined): VpnState {
-  const v = String(s ?? '').toLowerCase()
-  if (v === 'connected' || v === '1') return 'connected'
-  if (v === 'connecting') return 'connecting'
-  if (v === 'disconnecting') return 'disconnecting'
-  if (v === 'disconnected' || v === '0') return 'disconnected'
-  return 'unknown'
-}
-
-/** The JSON of Get-VpnConnection (one object or a list) as services, sorted by name. */
-export function parseWinVpns(json: string): VpnService[] {
-  let data: unknown
-  try {
-    data = JSON.parse(json.trim() || '[]')
-  } catch {
-    return []
-  }
-  const list = (Array.isArray(data) ? data : [data]) as PsVpn[]
+/** `orkestro-vpn.exe list` output (a JSON object per line) as services, sorted by name. */
+export function parseWinVpns(out: string): VpnService[] {
   const seen = new Set<string>()
   const res: VpnService[] = []
-  for (const v of list) {
-    if (!v || !v.Name || seen.has(v.Name)) continue
-    seen.add(v.Name)
-    res.push({ id: v.Guid ?? v.Name, name: v.Name, type: `VPN:${v.TunnelType ?? ''}`, state: winState(v.ConnectionStatus) })
+  for (const line of out.split(/\r?\n/)) {
+    if (!line.trim()) continue
+    let v: { name?: unknown; state?: unknown }
+    try {
+      v = JSON.parse(line) as typeof v
+    } catch {
+      continue
+    }
+    if (typeof v.name !== 'string' || !v.name || seen.has(v.name)) continue
+    seen.add(v.name)
+    const state: VpnState = v.state === 'connected' || v.state === 'connecting' ? v.state : 'disconnected'
+    res.push({ id: v.name, name: v.name, type: 'VPN', state })
   }
   return res.sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/** orkestro-vpn.exe: in resources\\vpn when installed, native/windows-vpn/dist in development. */
+async function connectorPath(): Promise<string> {
+  const { app } = await import('electron') // loaded here: tests run without Electron
+  return app.isPackaged
+    ? join(process.resourcesPath, 'vpn', 'orkestro-vpn.exe')
+    : join(app.getAppPath(), 'native', 'windows-vpn', 'dist', 'orkestro-vpn.exe')
+}
+
+/** Run the connector; its output (UTF-8), empty on failure. */
+async function connector(args: string[], timeout: number): Promise<{ out: string; ok: boolean }> {
+  const exe = await connectorPath()
+  return new Promise((resolve) => {
+    execFile(exe, args, { windowsHide: true, timeout, encoding: 'utf8' }, (err, stdout) => {
+      if (err && args[0] !== 'dial') log.warn(`orkestro-vpn ${args[0]}: ${err.message}`)
+      resolve({ out: String(stdout ?? ''), ok: !err })
+    })
+  })
+}
+
 export async function listWinVpns(): Promise<VpnService[]> {
-  const out = await ps.run(
-    '@(Get-VpnConnection -ErrorAction SilentlyContinue) + @(Get-VpnConnection -AllUserConnection -ErrorAction SilentlyContinue) | ' +
-      'Select-Object Name, Guid, @{n="TunnelType";e={"$($_.TunnelType)"}}, @{n="ConnectionStatus";e={"$($_.ConnectionStatus)"}} | ' +
-      'ConvertTo-Json -Compress'
-  )
-  return out === null ? [] : parseWinVpns(out)
+  return parseWinVpns((await connector(['list'], 10_000)).out)
 }
 
 export async function winStatus(v: VpnService): Promise<VpnState> {
@@ -78,23 +75,10 @@ function rasdial(args: string[]): Promise<boolean> {
   })
 }
 
-/** orkestro-vpn.exe: in resources\\vpn when installed, native/windows-vpn/dist in development. */
-async function connectorPath(): Promise<string> {
-  const { app } = await import('electron') // loaded here: tests run without Electron
-  return app.isPackaged
-    ? join(process.resourcesPath, 'vpn', 'orkestro-vpn.exe')
-    : join(app.getAppPath(), 'native', 'windows-vpn', 'dist', 'orkestro-vpn.exe')
-}
-
 /** Dial with the saved sign-in; its answer: "ok", "no-password" or "error <code>". */
 async function connect(name: string): Promise<string> {
-  const exe = await connectorPath()
-  return new Promise((resolve) => {
-    execFile(exe, ['dial', name], { windowsHide: true, timeout: 90_000 }, (err, stdout) => {
-      const answer = String(stdout ?? '').trim() || (err ? `error ${err.message}` : 'ok')
-      resolve(answer)
-    })
-  })
+  const r = await connector(['dial', name], 90_000)
+  return r.out.trim() || (r.ok ? 'ok' : 'error')
 }
 
 export async function winStart(v: VpnService): Promise<void> {
@@ -124,9 +108,7 @@ export async function winRouteInterface(host: string): Promise<string | null> {
     }
   }
   if (!isIP(ip)) return null
-  const out = await ps.run(
-    `(Find-NetRoute -RemoteIPAddress '${ip}' -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceAlias } | Select-Object -First 1).InterfaceAlias`
-  )
-  const alias = out?.trim()
-  return alias ? alias : null
+  const r = await connector(['route', ip], 5_000)
+  const alias = r.out.trim()
+  return r.ok && alias ? alias : null
 }

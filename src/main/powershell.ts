@@ -1,5 +1,6 @@
-// One PowerShell kept open for Orkestro for Windows (VPN list and state, files on the clipboard):
-// starting a new one for every question would cost about a second of CPU each time. Questions go
+// One PowerShell kept open for Orkestro for Windows, for the files on the clipboard (the VPN uses
+// orkestro-vpn.exe since 0.5, so it never waits behind these): starting a new one for every
+// question would cost about a second of CPU each time. Questions go
 // one at a time; each answer ends with a marker line. It runs single-threaded (STA), as the
 // clipboard needs.
 

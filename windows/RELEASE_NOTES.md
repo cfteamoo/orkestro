@@ -1,3 +1,14 @@
+## Orkestro for Windows 0.5 — fast VPN, larger icon
+
+- **Connecting through a VPN is much faster.** The VPN list and state and the route to the server
+  now come straight from Windows (`orkestro-vpn.exe`, milliseconds) instead of PowerShell, which
+  took seconds and made sessions wait in line — 20 s just to learn a VPN was already up. Now it is
+  the VPN’s own connecting time plus a second or two. The clipboard keeps its own PowerShell, so it
+  never holds the VPN up.
+- **A larger, sharp icon** in the taskbar, the title bar and the Start menu: without the transparent
+  margin of Mac icons, so it is as large as other Windows apps’ icons, and in every size Windows uses
+  on high-resolution screens (16–256 px).
+
 ## Orkestro for Windows 0.4 — VPN without a window, sharp icon
 
 - **The VPN connects by itself, without Windows’ sign-in window**, with the user name and
