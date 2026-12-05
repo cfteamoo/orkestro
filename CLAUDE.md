@@ -28,3 +28,7 @@
   is a macOS app). Old releases are not edited.
 - New settings default to how things look "out of the box".
 - Our own code only: nothing copied from Conduit, only experience.
+- The repository is public: tests, examples, comments and docs use made-up data only — no real
+  company, server, VPN or folder names, addresses, user names or IDs from the owner's machines
+  (even when a bug report shows them). Keep the shape that matters (spaces, cut names, Cyrillic),
+  change the words.

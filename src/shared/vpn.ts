@@ -30,8 +30,8 @@ function toState(s: string): VpnState {
  * `scutil --nc list` lines look like:
  *   * (Disconnected)   5D0B9A3C-1A2B-4C5D-8E9F-0123456789AB PPP --> L2TP   "Office VPN"   [PPP:L2TP]
  * A long name is cut, closing quote and all:
- *   * (Disconnected)   728C10F6-… PPP --> L2TP   "Mikrotik CCR2004-1G-12S+2XS DC Netrack (CF-17 [PPP:L2TP]
- * Names may start or end with spaces ("  ЛФБ (CF-03) "): kept as they are, they are the real names.
+ *   * (Disconnected)   728C10F6-… PPP --> L2TP   "Router RX2004-1G-12S+2XS Data Center North (AB-17 [PPP:L2TP]
+ * Names may start or end with spaces ("  Сигма (AB-03) "): kept as they are, they are the real names.
  * Modems (PPP over serial) are hidden.
  */
 export type NcEntry = Omit<VpnService, 'name'> & { shortName: string }

@@ -43,41 +43,41 @@ describe('VPN list parsing', () => {
     expect(parseStatus('Disconnected\n')).toBe('disconnected')
   })
   it('long names cut without the closing quote, and names with spaces around them', () => {
-    // Lines as the owner's Mac prints them (4 Dec 2026).
+    // Lines shaped as macOS prints them (names made up).
     const nc = [
-      '* (Disconnected)   20AC4C92-78F7-4A67-8ED9-938C27376EED PPP --> L2TP       "Тест"                           [PPP:L2TP]',
-      '* (Disconnected)   728C10F6-7A57-478A-B894-A712629AB439 PPP --> L2TP       "Mikrotik CCR2004-1G-12S+2XS DC Netrack (CF-17 [PPP:L2TP]',
-      '* (Disconnected)   30950D08-D928-4CD1-9F0E-1F4E56DE22CF PPP --> VITURE Beast XR Glasses "VITURE Beast XR Glasses"        [PPP:Modem]',
-      '* (Disconnected)   97776329-E9AC-4F1F-96D0-2F085975FD60 PPP --> L2TP       "РЕЗЕРВ ЦДЗ Папафуд Катран Родис и Апети (CF-14 [PPP:L2TP]',
-      '* (Disconnected)   09596E4D-5C24-4E4F-9BD5-000161100AE0 PPP --> L2TP       " Неовелл  (CF-09)"              [PPP:L2TP]',
-      '* (Disconnected)   5E087F29-DEE4-4101-AB3C-181978FEAD9A PPP --> L2TP       "  ЛФБ (CF-03) "                 [PPP:L2TP]',
-      '* (Disconnected)   938C2A1D-323C-46C9-AFE8-7E5853731C7D PPP --> L2TP       "Два настроения - Титков сервер (CF-2 [PPP:L2TP]'
+      '* (Disconnected)   A0000001-0000-4000-8000-000000000001 PPP --> L2TP       "Тест"                           [PPP:L2TP]',
+      '* (Disconnected)   A0000002-0000-4000-8000-000000000002 PPP --> L2TP       "Router RX2004-1G-12S+2XS Data Center North (AB-17 [PPP:L2TP]',
+      '* (Disconnected)   A0000003-0000-4000-8000-000000000003 PPP --> Phone Modem X1 "Phone Modem X1"                  [PPP:Modem]',
+      '* (Disconnected)   A0000004-0000-4000-8000-000000000004 PPP --> L2TP       "РЕЗЕРВ ЦОД Альфа Бета Гамма и Дельта (AB-14 [PPP:L2TP]',
+      '* (Disconnected)   A0000005-0000-4000-8000-000000000005 PPP --> L2TP       " Омега  (AB-09)"              [PPP:L2TP]',
+      '* (Disconnected)   A0000006-0000-4000-8000-000000000006 PPP --> L2TP       "  Сигма (AB-03) "                 [PPP:L2TP]',
+      '* (Disconnected)   A0000007-0000-4000-8000-000000000007 PPP --> L2TP       "Три сезона - Северный сервер (AB-2 [PPP:L2TP]'
     ].join('\n')
     const services = [
       'An asterisk (*) denotes that a network service is disabled.',
       'Тест',
-      'Mikrotik CCR2004-1G-12S+2XS DC Netrack (CF-17)',
-      'РЕЗЕРВ ЦДЗ Папафуд Катран Родис и Апети (CF-14)',
-      ' Неовелл  (CF-09)',
-      '  ЛФБ (CF-03) ',
-      'Два настроения - Титков сервер (CF-21)'
+      'Router RX2004-1G-12S+2XS Data Center North (AB-17)',
+      'РЕЗЕРВ ЦОД Альфа Бета Гамма и Дельта (AB-14)',
+      ' Омега  (AB-09)',
+      '  Сигма (AB-03) ',
+      'Три сезона - Северный сервер (AB-21)'
     ].join('\n')
     const list = mergeVpnList(nc, services)
     expect(list.map((v) => v.name).sort()).toEqual(
       [
-        'Mikrotik CCR2004-1G-12S+2XS DC Netrack (CF-17)',
+        'Router RX2004-1G-12S+2XS Data Center North (AB-17)',
         'Тест',
-        'РЕЗЕРВ ЦДЗ Папафуд Катран Родис и Апети (CF-14)',
-        ' Неовелл  (CF-09)',
-        '  ЛФБ (CF-03) ',
-        'Два настроения - Титков сервер (CF-21)'
+        'РЕЗЕРВ ЦОД Альфа Бета Гамма и Дельта (AB-14)',
+        ' Омега  (AB-09)',
+        '  Сигма (AB-03) ',
+        'Три сезона - Северный сервер (AB-21)'
       ].sort()
     )
-    expect(list.find((v) => v.name.startsWith('Mikrotik'))!.id).toBe('728C10F6-7A57-478A-B894-A712629AB439')
+    expect(list.find((v) => v.name.startsWith('Router'))!.id).toBe('A0000002-0000-4000-8000-000000000002')
   })
   it('a name cut in the middle of a letter still finds its service', () => {
-    expect(fullName('Кенгуру Exchnage и Терминал (CF-04\uFFFD', ['Кенгуру Exchnage и Терминал (CF-04)'])).toBe(
-      'Кенгуру Exchnage и Терминал (CF-04)'
+    expect(fullName('Альфа Exchange и Терминал (AB-04\uFFFD', ['Альфа Exchange и Терминал (AB-04)'])).toBe(
+      'Альфа Exchange и Терминал (AB-04)'
     )
   })
   it('ambiguous prefix keeps the short name', () => {
@@ -88,7 +88,7 @@ describe('VPN list parsing', () => {
 describe('route to a server', () => {
   it('reads the interface from `route -n get`', () => {
     const out = [
-      '   route to: 10.89.133.20',
+      '   route to: 10.0.0.20',
       'destination: 10.0.0.0',
       '       mask: 255.0.0.0',
       '  interface: ppp0',

@@ -7,7 +7,7 @@ describe.runIf(process.platform === 'win32')('PowerShell kept open (Windows)', (
   afterAll(() => powershell.close())
   it('answers each line, in order, with any letters', async () => {
     expect((await powershell.run("Write-Output 'one'"))?.trim()).toBe('one')
-    expect((await powershell.run(`Write-Output ${psString("Кенгуру 'CF-04'")}`))?.trim()).toBe("Кенгуру 'CF-04'")
+    expect((await powershell.run(`Write-Output ${psString("Альфа 'AB-04'")}`))?.trim()).toBe("Альфа 'AB-04'")
     expect((await powershell.run('[System.Windows.Forms.Clipboard] -ne $null'))?.trim()).toBe('True')
   }, 30_000)
 })
