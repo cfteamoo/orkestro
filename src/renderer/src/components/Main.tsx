@@ -169,6 +169,8 @@ export function Main() {
         className="drag flex h-[38px] shrink-0 items-stretch"
         style={{
           borderBottom: '1px solid var(--separator)',
+          // Windows: grey, one strip with Windows' buttons over its right end (shared/winTitleBar.ts).
+          background: IS_WIN ? 'var(--win-tabbar)' : undefined,
           paddingLeft: !sidebarVisible && !fullScreen ? LIGHTS_W : undefined,
           // Windows: room for its minimize / maximize / close drawn over the right end of the bar.
           paddingRight: IS_WIN ? 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))' : undefined

@@ -1,3 +1,12 @@
+## Orkestro for Windows 0.9 — grey tab bar
+
+- **The tab bar is grey** (it was white), a shade darker than the sidebar; Windows’ minimize /
+  maximize / close are the same grey, one strip with the tabs. The dark theme is unchanged.
+- **The line under the tab bar runs to the right edge of the window**; it used to stop before
+  Windows’ buttons.
+- **With Settings or a connection’s properties open, Windows’ buttons are darkened** together with
+  the rest of the window (they used to stay light).
+
 ## Orkestro for Windows 0.8 — safe backup restore
 
 - **A backup that can’t be opened on this computer is no longer restored.** Before, restoring a

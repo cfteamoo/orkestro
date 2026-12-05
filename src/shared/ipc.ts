@@ -171,6 +171,8 @@ export interface OrkestroApi {
     keysToMenu(): void
     /** Windows: open the app menu (the ☰ button) at this point of the window. */
     popupMenu(x: number, y: number): void
+    /** Windows: a dialog opened (true) or the last one closed (false). */
+    dialogShown(open: boolean): void
   }
   vault: {
     open(): Promise<VaultInfo>
@@ -406,6 +408,7 @@ export const IPC = {
   copyText: 'app:copy-text',
   keysToMenu: 'app:keys-to-menu',
   popupMenu: 'app:popup-menu',
+  dialogShown: 'app:dialog-shown',
   vaultCopyPassword: 'vault:copy-password',
   vaultReveal: 'vault:reveal',
   menu: 'app:menu',

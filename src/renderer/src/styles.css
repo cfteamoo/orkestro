@@ -5,6 +5,8 @@
   --accent: #007aff;
   --sidebar: #ecedee;
   --content: #ffffff;
+  /* Orkestro for Windows: the tab bar and Windows' buttons over it (shared/winTitleBar.ts). */
+  --win-tabbar: #e1e2e6;
   /* Home and the connecting screen: grey in the light theme, the content colour in the dark one. */
   --pane: #f5f5f7;
   --text: #000000;
@@ -44,6 +46,7 @@
   --warn: #ff9f0a;
   --sidebar: #2b2b2d;
   --content: #1e1e1e;
+  --win-tabbar: #1e1e1e;
   --pane: #1e1e1e;
   --text: #ffffff;
   --text-2: #98989d;

@@ -14,6 +14,7 @@ import { SshManager } from './ssh/manager'
 import { VpnController, listVpns } from './vpn'
 import { TransferWatch } from './transfers'
 import { trafficLightPosition } from '@shared/toolbar'
+import { winTitleBarOverlay } from '@shared/winTitleBar'
 import { resolveVpn, companyVpns } from '@shared/vpn'
 import { RdpManager } from './rdp/manager'
 import type { SshOpenRequest, RdpOpenRequest, FilesOpenRequest } from '@shared/ipc'
@@ -235,9 +236,11 @@ function applyLang(settings: Settings): void {
 }
 
 /** Windows' window buttons over the tab bar: its background and text colours (styles.css --content). */
+/** Windows: a dialog is open, so Windows' buttons are darkened with the rest of the window. */
+let dialogOpen = false
+
 function overlayColors(): { color: string; symbolColor: string; height: number } {
-  const dark = nativeTheme.shouldUseDarkColors
-  return { color: dark ? '#1e1e1e' : '#ffffff', symbolColor: dark ? '#ffffff' : '#000000', height: 38 }
+  return winTitleBarOverlay(nativeTheme.shouldUseDarkColors, dialogOpen)
 }
 
 function applyTheme(settings: Settings): void {
@@ -266,6 +269,12 @@ function createWindow(): void {
       nodeIntegration: false,
       spellcheck: false
     }
+  })
+  // A reloaded page has no dialog open: Windows' buttons take the tab bar's colour again.
+  win.webContents.on('did-start-loading', () => {
+    if (!dialogOpen || IS_MAC || !win || win.isDestroyed()) return
+    dialogOpen = false
+    win.setTitleBarOverlay(overlayColors())
   })
   win.on('enter-full-screen', () => win?.webContents.send(IPC.fullScreen, true))
   win.on('leave-full-screen', () => win?.webContents.send(IPC.fullScreen, false))
@@ -879,6 +888,10 @@ function registerIpc(): void {
   })
   // Focus moved to an ordinary control (a field, a dialog, the tree).
   ipcMain.on(IPC.keysToMenu, () => releaseKeys(null))
+  ipcMain.on(IPC.dialogShown, (_e, open: boolean) => {
+    dialogOpen = !!open
+    if (!IS_MAC && win && !win.isDestroyed()) win.setTitleBarOverlay(overlayColors())
+  })
   ipcMain.on(IPC.popupMenu, (_e, x: number, y: number) => {
     if (!win || win.isDestroyed()) return
     ;(popupMenu() ?? Menu.getApplicationMenu())?.popup({ window: win, x: Math.round(x), y: Math.round(y) })

@@ -350,6 +350,11 @@ Kept up to date for the owner and for future sessions.
   (or has a master password) before it backs up and replaces the current file; `listBackups`
   returns `access` ('key' | 'master' | 'otherKey' | 'damaged') and Settings marks such copies and
   turns their Restore off.
+- **Windows 0.9.** Grey tab bar (`--win-tabbar`, light `#e1e2e6`, dark unchanged). Windows'
+  buttons (`titleBarOverlay`) take its colour from `shared/winTitleBar.ts` and are 37 px tall, so
+  the bar's bottom line (inside its 38 px) runs under them. `Modal` tells the main process when the
+  first dialog opens and the last one closes (`app:dialog-shown`); the buttons are then darkened by
+  the same 25% black as the backdrop. macOS unchanged.
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
   only an explicit choice per connection (Password / Key), no automatic trying of the Mac's
   keys (rejected keys count as failed logins on some servers); the key stays a file in `~/.ssh`
@@ -389,6 +394,11 @@ Kept up to date for the owner and for future sessions.
   Daily counts per connection stored inside the encrypted vault (kept 7 days, part of backups, never
   exported). Counted: successful connects, including Open Another Session; not auto-reconnects or
   failed attempts. Sort order still to be decided.
+- **RDP memory (later; the owner will come back to it)**: on Windows at 3200×2000 with High DPI
+  one RDP tab's `orkestro-rdp-helper.exe` takes ~330 MB (Orkestro in all ~440 MB). Likely the
+  progressive codec's per-tile state (no H.264) plus the GFX cache. Ideas: `FreeRDP_GfxSmallCache`
+  (≤1024 cache slots, ~16 MB instead of ~85 MB; a bit more traffic) and a log line with the
+  helper's memory a minute after connecting. First check: High DPI off should give ~¼.
 - **Windows version (later)**: for the owner's Windows laptop and maybe colleagues. Stages: (1) tree,
   vault, backups, SSH, import/export, in-window menu, Windows title bar; (2) RDP helper on FreeRDP for
   Windows (pipes instead of fds, CF_HDROP clipboard files); (3) VPN via rasdial / PowerShell. NSIS

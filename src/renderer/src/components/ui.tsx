@@ -6,7 +6,21 @@
 import { createContext, useContext, useEffect } from 'react'
 import { ResetIcon } from '../icons'
 import { useT } from '../i18n'
-import { mod } from '../platform'
+import { mod, IS_WIN } from '../platform'
+import { MODAL_DIM } from '@shared/winTitleBar'
+
+// Windows draws its own minimize / maximize / close over the window, out of reach of the dialog
+// backdrop: the main process darkens them while at least one dialog is open.
+let openDialogs = 0
+function useDarkenWindowButtons(): void {
+  useEffect(() => {
+    if (!IS_WIN) return
+    if (openDialogs++ === 0) window.orkestro.app.dialogShown(true)
+    return () => {
+      if (--openDialogs === 0) window.orkestro.app.dialogShown(false)
+    }
+  }, [])
+}
 
 export function Modal({
   width,
@@ -37,9 +51,10 @@ export function Modal({
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [onClose, onEnter])
+  useDarkenWindowButtons()
   return (
     // no-drag: a window-drag area under a dialog would take its clicks (Electron, 1.27).
-    <div data-modal="" className="no-drag fixed inset-0 z-40 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.25)' }}>
+    <div data-modal="" className="no-drag fixed inset-0 z-40 flex items-center justify-center" style={{ background: `rgba(0,0,0,${MODAL_DIM})` }}>
       <div
         className="flex flex-col overflow-hidden rounded-[12px] shadow-2xl"
         style={{
