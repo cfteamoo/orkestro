@@ -4,7 +4,7 @@
 import { promises as fs } from 'node:fs'
 import { dirname, join, basename } from 'node:path'
 import type { TreeNode, Settings, Secret, BackupFrequency, TrustEntry } from '@shared/model'
-import type { BackupInfo, BackupKind } from '@shared/ipc'
+import type { BackupInfo, BackupKind, BackupAccess } from '@shared/ipc'
 import { DEFAULT_SETTINGS, SCHEMA_VERSION } from '@shared/model'
 import { newKey, deriveKey, newKdfParams, encryptSecret, decryptSecret, makeSentinel, checkKey, KEY_LEN } from './crypto'
 import { parseVaultFile, serializeVaultFile, type VaultFile } from './format'
@@ -269,9 +269,24 @@ export class VaultStore {
       } catch {
         continue
       }
-      out.push({ name, time, size, ...backupKind(m[2]!) })
+      out.push({ name, time, size, access: 'key', ...backupKind(m[2]!) })
     }
-    return out.sort((a, b) => b.time - a.time)
+    out.sort((a, b) => b.time - a.time)
+    const key = await this.readKeyFile()
+    for (const b of out) b.access = await this.backupAccess(join(this.paths.backupDir, b.name), key)
+    return out
+  }
+
+  /** Can this backup be opened here? Read once per file; the key file is read by the caller. */
+  private async backupAccess(path: string, key: Buffer | null): Promise<BackupAccess> {
+    let file: VaultFile
+    try {
+      file = parseVaultFile(await fs.readFile(path, 'utf8'))
+    } catch {
+      return 'damaged'
+    }
+    if (file.kdf) return 'master'
+    return key && checkKey(file.sentinel, key) ? 'key' : 'otherKey'
   }
 
   /**
@@ -291,11 +306,17 @@ export class VaultStore {
   /**
    * Restore a backup: the current file is backed up first ('restore'), then replaced and reopened.
    * Returns the new status (locked when the backup has a master password).
+   * A backup that cannot be opened here (damaged, or made with another key) is refused before
+   * anything is changed, so the current file stays as it was.
    */
   async restoreBackup(name: string): Promise<VaultStatus> {
     if (!BACKUP_RE.test(name) || basename(name) !== name) throw new Error('invalid backup name')
     const src = join(this.paths.backupDir, name)
-    parseVaultFile(await fs.readFile(src, 'utf8')) // must be a readable Orkestro file
+    const file = parseVaultFile(await fs.readFile(src, 'utf8')) // must be a readable Orkestro file
+    if (!file.kdf) {
+      const key = await this.readKeyFile()
+      if (!key || !checkKey(file.sentinel, key)) throw new Error(T().vault.backupOtherKey)
+    }
     if (await exists(this.paths.vault)) await this.backup('restore')
     await writeAtomic(this.paths.vault, await fs.readFile(src))
     return this.open()

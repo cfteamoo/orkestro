@@ -296,7 +296,10 @@ export const en = {
     restored: 'Backup restored',
     restoreFailed: 'Could not restore the backup',
     kinds: { auto: 'Automatic', manual: 'Manual', restore: 'Before restoring' },
-    beforeVersion: (v: string) => `Before version ${v}`
+    beforeVersion: (v: string) => `Before version ${v}`,
+    withMaster: 'with a master password',
+    otherKey: 'another encryption key — cannot be opened on this Mac',
+    damaged: 'the file is damaged'
   },
 
   settings: {
@@ -698,6 +701,8 @@ export const en = {
     wrongMaster: 'wrong master password',
     noKey:
       'the encryption key for this file was not found. If the file was moved from another Mac, turn on the master password on the old Mac and move the file again.',
+    backupOtherKey:
+      'this backup was encrypted with another key: it was made on another Mac, before Orkestro was reinstalled, or before the master password was turned on. It cannot be opened on this Mac. The current connections were not changed.',
     masterNotOn: 'the master password is not on',
     notOpen: 'the vault is not open',
     locked: 'the vault is locked',

@@ -1,3 +1,14 @@
+## Orkestro for Windows 0.8 — safe backup restore
+
+- **A backup that can’t be opened on this computer is no longer restored.** Before, restoring a
+  backup encrypted with another key (made on another computer, before Orkestro was reinstalled, or
+  before the master password was turned on) replaced the connections file and then asked for a
+  master password that was never set. Now Orkestro checks the backup first; if it can’t be opened,
+  it says why and the current connections stay as they were.
+- **The backup list shows such copies**: “another encryption key — cannot be opened on this
+  computer” (Restore is off), “the file is damaged” (Restore is off), or “with a master password”
+  (restoring asks for that backup’s password).
+
 ## Orkestro for Windows 0.7 — fixes, tab size and close button settings
 
 - **Properties, Settings and menus can be clicked again** (0.6: with no tab open, the empty area took

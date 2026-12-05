@@ -31,8 +31,11 @@ export const winEn: DeepPartial<Strings> = {
   },
   vault: {
     noKey:
-      'the encryption key for this file was not found. If the file was moved from another computer, turn on the master password there and move the file again.'
+      'the encryption key for this file was not found. If the file was moved from another computer, turn on the master password there and move the file again.',
+    backupOtherKey:
+      'this backup was encrypted with another key: it was made on another computer, before Orkestro was reinstalled, or before the master password was turned on. It cannot be opened on this computer. The current connections were not changed.'
   },
+  backup: { otherKey: 'another encryption key — cannot be opened on this computer' },
   conn: { noVpns: 'No VPN in Windows Settings (Network & internet → VPN)' },
   vpn: { notFound: (name: string) => `VPN “${name}” was not found in Windows Settings` },
   files: { pasteInFinder: 'Files are on the clipboard — paste them in Explorer (Ctrl+V)' },
@@ -65,8 +68,11 @@ export const winRu: DeepPartial<Strings> = {
   },
   vault: {
     noKey:
-      'не найден ключ шифрования для этого файла. Если файл перенесён с другого компьютера, включите там мастер-пароль и перенесите файл снова.'
+      'не найден ключ шифрования для этого файла. Если файл перенесён с другого компьютера, включите там мастер-пароль и перенесите файл снова.',
+    backupOtherKey:
+      'этот бэкап зашифрован другим ключом: он сделан на другом компьютере, до переустановки Orkestro или до включения мастер-пароля. На этом компьютере его не открыть. Текущие подключения не изменены.'
   },
+  backup: { otherKey: 'другой ключ шифрования — на этом компьютере не открыть' },
   conn: { noVpns: 'В параметрах Windows нет VPN (Сеть и Интернет → VPN)' },
   vpn: { notFound: (name: string) => `VPN «${name}» не найден в параметрах Windows` },
   files: { pasteInFinder: 'Файлы в буфере обмена — вставьте в Проводнике (Ctrl+V)' },

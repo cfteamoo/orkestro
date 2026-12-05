@@ -162,4 +162,36 @@ describe('VaultStore', () => {
     expect((await s.listBackups()).some((b) => b.kind === 'restore')).toBe(true)
     await expect(s.restoreBackup('../Connections.orkestro')).rejects.toThrow()
   })
+
+  it('a backup made with another key is marked and refused without touching the current file', async () => {
+    const s = new VaultStore(paths)
+    await s.open()
+    await s.save([rdp('old', s.encrypt('p1'))])
+    await s.backup('manual')
+    const name = (await s.listBackups())[0]!.name
+    expect((await s.listBackups())[0]!.access).toBe('key')
+    // The key of this computer is made again (a reinstall): the old backup no longer opens here.
+    await s.enableMasterPassword('m')
+    await s.disableMasterPassword()
+    await s.save([rdp('current', null)])
+    const before = readFileSync(paths.vault, 'utf8')
+    expect((await s.listBackups()).find((b) => b.name === name)!.access).toBe('otherKey')
+    await expect(s.restoreBackup(name)).rejects.toThrow(/another key/)
+    expect(readFileSync(paths.vault, 'utf8')).toBe(before)
+    expect((await s.listBackups()).some((b) => b.kind === 'restore')).toBe(false)
+    expect(s.getNodes().map((n) => n.id)).toEqual(['current'])
+  })
+
+  it('backups with a master password and damaged ones are marked', async () => {
+    const s = new VaultStore(paths)
+    await s.open()
+    await s.enableMasterPassword('m')
+    await s.backup('manual')
+    await new Promise((r) => setTimeout(r, 5))
+    const damaged = (await s.backup('manual')).replace(/.*[\\/]/, '')
+    writeFileSync(join(paths.backupDir, damaged), 'not json')
+    const list = await s.listBackups()
+    expect(list.find((b) => b.name === damaged)!.access).toBe('damaged')
+    expect(list.find((b) => b.name !== damaged)!.access).toBe('master')
+  })
 })

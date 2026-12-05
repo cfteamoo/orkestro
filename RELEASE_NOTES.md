@@ -1,3 +1,14 @@
+## Orkestro 1.29 — safe backup restore
+
+- **A backup that can’t be opened on this Mac is no longer restored.** Before, restoring a backup
+  encrypted with another key (made on another Mac, before Orkestro was reinstalled, or before the
+  master password was turned on) replaced the connections file and then asked for a master password
+  that was never set. Now Orkestro checks the backup first; if it can’t be opened, it says why and
+  the current connections stay as they were.
+- **The backup list shows such copies**: “another encryption key — cannot be opened on this Mac”
+  (Restore is off), “the file is damaged” (Restore is off), or “with a master password” (restoring
+  asks for that backup’s password).
+
 ## Orkestro 1.28 — fixes
 
 - **Properties, Settings and menus can be clicked again.** In 1.27, with the Home tab off and no tab

@@ -980,13 +980,19 @@ function Backups() {
             {B.empty}
           </div>
         )}
-        {data?.items.map((b) => (
-          <Row key={b.name} label={fmtDate(b.time)} hint={`${kindLabel(b)} · ${formatBytes(b.size, L)}`} end>
-            <button className="mac-button" disabled={busy} onClick={() => void restore(b)}>
-              {B.restore}
-            </button>
-          </Row>
-        ))}
+        {data?.items.map((b) => {
+          // A backup that cannot be opened here says why, and its Restore button is off.
+          const blocked = b.access === 'otherKey' || b.access === 'damaged'
+          const note = b.access === 'master' ? B.withMaster : b.access === 'otherKey' ? B.otherKey : b.access === 'damaged' ? B.damaged : ''
+          const hint = [kindLabel(b), formatBytes(b.size, L), note].filter(Boolean).join(' · ')
+          return (
+            <Row key={b.name} label={fmtDate(b.time)} hint={hint} end>
+              <button className="mac-button" disabled={busy || blocked} onClick={() => void restore(b)}>
+                {B.restore}
+              </button>
+            </Row>
+          )
+        })}
       </Card>
     </>
   )

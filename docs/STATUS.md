@@ -344,6 +344,12 @@ Kept up to date for the owner and for future sessions.
 
 ## Waiting for the owner
 
+- **1.29 / Windows 0.8.** Backup restore on Windows asked for a master password that was never set:
+  old backups in `Documents/Orkestro/Backups` were encrypted with an earlier `vault.key` (the key
+  lives in userData, the backups don't). `restoreBackup` now checks the backup opens with the key
+  (or has a master password) before it backs up and replaces the current file; `listBackups`
+  returns `access` ('key' | 'master' | 'otherKey' | 'damaged') and Settings marks such copies and
+  turns their Restore off.
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
   only an explicit choice per connection (Password / Key), no automatic trying of the Mac's
   keys (rejected keys count as failed logins on some servers); the key stays a file in `~/.ssh`

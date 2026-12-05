@@ -111,6 +111,13 @@ export interface ExportSummary {
 
 export type BackupKind = 'auto' | 'manual' | 'update' | 'restore'
 
+/**
+ * Whether a backup can be opened here: 'key' — with this computer's key, 'master' — with that
+ * backup's master password, 'otherKey' — made with another key (another computer, a reinstall, or
+ * before the master password was turned on), 'damaged' — not a readable Orkestro file.
+ */
+export type BackupAccess = 'key' | 'master' | 'otherKey' | 'damaged'
+
 export interface BackupInfo {
   name: string
   kind: BackupKind
@@ -119,6 +126,7 @@ export interface BackupInfo {
   /** ms since epoch. */
   time: number
   size: number
+  access: BackupAccess
 }
 
 /** What a server identity question is about: RDP and FTPS certificates, SSH (and SFTP) keys. */
