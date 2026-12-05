@@ -1,6 +1,7 @@
 // Orkestro data model, shared by main and renderer.
 // Stored in ~/Documents/Orkestro/Connections.orkestro (JSON).
 
+import type { SidebarColor, TabBarColor } from './theme'
 import type { Lang } from './i18n'
 import type { TabCompanyMode, TabCompanyWidth } from './tabCompany'
 
@@ -348,6 +349,16 @@ export interface Settings {
   tabWidthMode: 'dynamic' | 'fixed'
   /** Windows: the tab's ×, always shown at the right, or at the left over the icon on hover (as on the Mac). */
   tabCloseSide: 'right' | 'left'
+  /** Appearance → Theme: the sidebar's colour (light theme). */
+  sidebarColor: SidebarColor
+  /** #rrggbb for sidebarColor 'custom'. */
+  sidebarCustomColor: string
+  /** Appearance → Theme: the tab bar's colour (light theme; dark colours are kept, darker, in the dark one). */
+  tabBarColor: TabBarColor
+  /** #rrggbb for tabBarColor 'custom'. */
+  tabBarCustomColor: string
+  /** Windows: the tab bar's colour continues over the sidebar's top row. */
+  tabBarFullWidth: boolean
   /** RDP file copies: when the card at the bottom right of the tab shows (errors always show). */
   rdpTransferCard: TransferNotice
   /** RDP: server copies up to this many MB download right away; 0 = always ask. */
@@ -431,6 +442,11 @@ export const DEFAULT_SETTINGS: Settings = {
   tabCompanyPlain: true,
   tabWidthMode: 'dynamic', // owner's choice
   tabCloseSide: 'right', // owner's choice
+  sidebarColor: 'white', // owner's choice (like the left side of Explorer)
+  sidebarCustomColor: '',
+  tabBarColor: 'standard',
+  tabBarCustomColor: '',
+  tabBarFullWidth: false,
   rdpTransferCard: 'all',
   rdpAutoDownloadMb: 10,
   filesTransferPanel: 'never', // owner's choice

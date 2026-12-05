@@ -360,6 +360,13 @@ Kept up to date for the owner and for future sessions.
   'ask', `filesShowHidden` true, `filesParallel` 4, `vpnAskSwitch` false. Windows: `Modal` keeps
   below `WIN_BUTTONS_HEIGHT` (paddingTop, shorter maxHeight), Tabs settings start with Tab size and
   Close button, `languageHint` empty (Mac Edit menu items).
+- **1.31 / Windows 0.11.** Appearance → Theme (`ThemeSettings`, first): `sidebarColor` (default
+  'white', owner's choice) / `tabBarColor` (default 'standard') with own colours, Windows
+  `tabBarFullWidth`. `shared/theme.ts` works the colours out (light theme only for the sidebar;
+  dark tab bar colours kept 30% darker in the dark theme; white text below luminance 0.179; a
+  visible line `#cfd0d4` at a light sidebar's edge). The renderer sets `--sidebar` on <html>
+  (`useChromeEffect`), the bar and, in full width, the sidebar's top row get the colour and
+  white-text variables (`tabBarVars`); Windows' buttons get it through `app:tab-bar-color`.
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
   only an explicit choice per connection (Password / Key), no automatic trying of the Mac's
   keys (rejected keys count as failed logins on some servers); the key stays a file in `~/.ssh`

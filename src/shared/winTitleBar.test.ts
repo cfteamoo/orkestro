@@ -15,6 +15,11 @@ describe('Windows title bar buttons', () => {
     expect(winTitleBarOverlay(false, true)).toEqual({ color: '#a9aaad', symbolColor: '#000000', height: 37 })
     expect(winTitleBarOverlay(true, true)).toEqual({ color: '#171717', symbolColor: '#bfbfbf', height: 37 })
   })
+  it('take the colour chosen for the tab bar, with white symbols on a dark one', () => {
+    expect(winTitleBarOverlay(false, false, '#2f5fb3')).toEqual({ color: '#2f5fb3', symbolColor: '#ffffff', height: 37 })
+    expect(winTitleBarOverlay(false, false, '#ffffff')).toEqual({ color: '#ffffff', symbolColor: '#000000', height: 37 })
+    expect(winTitleBarOverlay(false, true, '#ffffff')).toEqual({ color: '#bfbfbf', symbolColor: '#000000', height: 37 })
+  })
   it('the tab bar in styles.css has the same colours', () => {
     const css = readFileSync(join(__dirname, '../renderer/src/styles.css'), 'utf8')
     const vars = [...css.matchAll(/--win-tabbar:\s*(#[0-9a-f]{6})/gi)].map((m) => m[1]!.toLowerCase())

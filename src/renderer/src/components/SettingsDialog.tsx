@@ -42,6 +42,8 @@ import { CUSTOM_COLOR } from '../colors'
 import { IS_WIN } from '../platform'
 import { TOOLBAR_ICON } from './Sidebar'
 import { ContextMenu } from './ContextMenu'
+import { SIDEBAR_COLORS, TAB_BAR_COLORS } from '@shared/theme'
+import { WIN_TAB_BAR } from '@shared/winTitleBar'
 
 type Section = 'general' | 'appearance' | 'rdp' | 'terminal' | 'files' | 'vpn' | 'notifications' | 'security'
 
@@ -106,6 +108,7 @@ export function SettingsDialog() {
         )}
         {section === 'appearance' && (
           <>
+            <ThemeSettings />
             <ListSettings />
             <TabSettings />
             <ToolbarSettings />
@@ -261,6 +264,112 @@ function Swatches({
         />
       </label>
     </div>
+  )
+}
+
+/**
+ * A row of named colours and "your own colour" at the end (as the icon colours have it): the own
+ * colour is kept and picked again with one click. White swatches get a thin ring to be seen.
+ */
+function NamedSwatches<K extends string>({
+  options,
+  value,
+  custom,
+  onChange,
+  onCustom
+}: {
+  options: { key: K; name: string; color: string }[]
+  value: K | 'custom'
+  custom: string
+  onChange: (key: K | 'custom') => void
+  onCustom: (hex: string) => void
+}) {
+  const L = useT()
+  const ring = '0 0 0 2px var(--card), 0 0 0 4px rgba(128,128,128,0.6)'
+  const edge = 'inset 0 0 0 1px rgba(0,0,0,0.15)'
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  return (
+    <div className="flex flex-wrap items-center gap-[7px]">
+      {options.map((o) => (
+        <button
+          key={o.key}
+          title={o.name}
+          aria-label={o.name}
+          onClick={() => onChange(o.key)}
+          className="h-[18px] w-[18px] shrink-0 rounded-full"
+          style={{ background: o.color, boxShadow: value === o.key ? `${edge}, ${ring}` : edge }}
+        />
+      ))}
+      <label
+        title={L.settings.customColor}
+        className="relative flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full"
+        style={{
+          background: custom || undefined,
+          border: custom ? undefined : '1.5px dashed var(--text-3)',
+          boxShadow: value === 'custom' ? `${edge}, ${ring}` : custom ? edge : undefined,
+          color: 'var(--text-3)'
+        }}
+      >
+        {!custom && <span className="text-[12px] leading-none">+</span>}
+        <input
+          type="color"
+          value={custom || '#ffffff'}
+          onClick={() => custom && onChange('custom')}
+          onChange={(e) => {
+            const hex = e.target.value
+            clearTimeout(timer.current)
+            timer.current = setTimeout(() => onCustom(hex), 250)
+          }}
+          className="absolute inset-0 h-full w-full cursor-default opacity-0"
+          aria-label={L.settings.customColor}
+        />
+      </label>
+    </div>
+  )
+}
+
+/** Appearance → Theme: the sidebar's and the tab bar's colours (first in the section, owner's choice). */
+function ThemeSettings() {
+  const L = useT()
+  const T = L.settings.themeColors
+  const s = useStore((st) => st.settings)
+  const accent = useStore((st) => st.accent)
+  const update = useStore.getState().updateSettings
+  const sidebarKeys = Object.keys(SIDEBAR_COLORS) as (keyof typeof SIDEBAR_COLORS)[]
+  const barKeys = Object.keys(TAB_BAR_COLORS) as (keyof typeof TAB_BAR_COLORS)[]
+  return (
+    <Card title={T.title} hint={T.hint}>
+      <Row label={T.sidebar} end>
+        <NamedSwatches<keyof typeof SIDEBAR_COLORS>
+          options={sidebarKeys.map((k) => ({ key: k, name: T.sidebarColors[k], color: SIDEBAR_COLORS[k] }))}
+          value={s.sidebarColor}
+          custom={s.sidebarCustomColor}
+          onChange={(sidebarColor) => update({ sidebarColor })}
+          onCustom={(sidebarCustomColor) => update({ sidebarCustomColor, sidebarColor: 'custom' })}
+        />
+      </Row>
+      <Row label={T.tabBar} end>
+        <NamedSwatches<'standard' | 'accent' | keyof typeof TAB_BAR_COLORS>
+          options={[
+            // The standard bar: grey on Windows, the content's white on the Mac.
+            { key: 'standard' as const, name: T.tabBarColors.standard, color: IS_WIN ? WIN_TAB_BAR.light : '#ffffff' },
+            ...barKeys.map((k) => ({ key: k, name: T.tabBarColors[k], color: TAB_BAR_COLORS[k] })),
+            { key: 'accent' as const, name: T.tabBarColors.accent, color: accent }
+          ]}
+          value={s.tabBarColor}
+          custom={s.tabBarCustomColor}
+          onChange={(tabBarColor) => update({ tabBarColor })}
+          onCustom={(tabBarCustomColor) => update({ tabBarCustomColor, tabBarColor: 'custom' })}
+        />
+      </Row>
+      {/* Orkestro for Windows only: the Mac's top row holds the window's own buttons. */}
+      {IS_WIN && (
+        <Row label={T.fullWidth} hint={T.fullWidthHint} end>
+          <Toggle value={s.tabBarFullWidth} onChange={(tabBarFullWidth) => update({ tabBarFullWidth })} />
+        </Row>
+      )}
+    </Card>
   )
 }
 

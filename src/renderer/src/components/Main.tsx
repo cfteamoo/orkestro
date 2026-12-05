@@ -4,7 +4,8 @@ import { searchNodes, ancestry } from '@shared/tree'
 import { HomeIcon, SearchIcon, NodeIcon, CloseIcon, SshIcon, RdpIcon, FilesIcon } from '../icons'
 import { FilesView } from './FilesView'
 import { formatWhen } from '../format'
-import { useIconColor } from '../theme'
+import { useIconColor, useChromeColors, tabBarVars } from '../theme'
+import { toolbarRowHeight } from '@shared/toolbar'
 import { TerminalView, FIND_EVENT } from './Terminal'
 import { RdpView } from './RdpView'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
@@ -57,6 +58,9 @@ export function Main() {
   const showVpns = useStore((s) => s.settings.vpnShowInTabBar)
   const showHome = useStore((s) => s.settings.showHome)
   const sidebarVisible = useStore((s) => s.sidebarVisible)
+  const chrome = useChromeColors()
+  const tbSize = useStore((s) => s.settings.toolbarSize)
+  const tbLabels = useStore((s) => s.settings.toolbarLabels)
   const fullScreen = useStore((s) => s.fullScreen)
   const tabs = useMemo(() => (showHome ? allTabs : allTabs.filter((t) => t.kind !== 'home')), [allTabs, showHome])
   // The company (the connection's folder) on tabs, small at the top right (Settings → Appearance).
@@ -168,9 +172,14 @@ export function Main() {
         ref={bar}
         className="drag flex h-[38px] shrink-0 items-stretch"
         style={{
+          // Settings → Appearance → Theme; a dark colour brings white text (tabBarVars).
+          ...tabBarVars(chrome.tabBar),
+          // In full width the bar lines up with the sidebar's top row (a taller toolbar).
+          height: chrome.fullWidth && sidebarVisible ? toolbarRowHeight(tbSize, tbLabels) : undefined,
           borderBottom: '1px solid var(--separator)',
-          // Windows: grey, one strip with Windows' buttons over its right end (shared/winTitleBar.ts).
-          background: IS_WIN ? 'var(--win-tabbar)' : undefined,
+          // Windows: grey by default, one strip with Windows' buttons over its right end
+          // (shared/winTitleBar.ts; the main process gets the chosen colour too).
+          background: chrome.tabBar.bg ?? (IS_WIN ? 'var(--win-tabbar)' : undefined),
           paddingLeft: !sidebarVisible && !fullScreen ? LIGHTS_W : undefined,
           // Windows: room for its minimize / maximize / close drawn over the right end of the bar.
           paddingRight: IS_WIN ? 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))' : undefined

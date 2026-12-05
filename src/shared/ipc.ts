@@ -173,6 +173,8 @@ export interface OrkestroApi {
     popupMenu(x: number, y: number): void
     /** Windows: a dialog opened (true) or the last one closed (false). */
     dialogShown(open: boolean): void
+    /** Windows: the tab bar's colour (#rrggbb), or null for the standard one. */
+    tabBarColor(color: string | null): void
   }
   vault: {
     open(): Promise<VaultInfo>
@@ -409,6 +411,7 @@ export const IPC = {
   keysToMenu: 'app:keys-to-menu',
   popupMenu: 'app:popup-menu',
   dialogShown: 'app:dialog-shown',
+  tabBarColor: 'app:tab-bar-color',
   vaultCopyPassword: 'vault:copy-password',
   vaultReveal: 'vault:reveal',
   menu: 'app:menu',

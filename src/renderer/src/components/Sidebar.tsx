@@ -9,6 +9,8 @@ import { ContextMenu } from './ContextMenu'
 import { RdpIcon, SshIcon, FolderIcon, TrashIcon, SortIcon, GearIcon, EditIcon, UserIcon, KeyIcon, MoreIcon, CollapseIcon, FtpIcon } from '../icons'
 import { IS_WIN } from '../platform'
 import { WinMenuButton } from './WinMenuButton'
+import { useChromeColors, tabBarVars } from '../theme'
+import { STRONG_DIVIDER } from '@shared/theme'
 
 /** Toolbar icons; labels come from the dictionary (L.toolbar). */
 export const TOOLBAR_ICON: Record<ToolbarButton, (p: { size: number }) => React.ReactNode> = {
@@ -112,15 +114,37 @@ export function Sidebar() {
     window.addEventListener('mouseup', onUp)
   }
 
+  const chrome = useChromeColors()
+  const rowH = toolbarRowHeight(tbSize, tbLabels)
   const hasSelection = useStore((s) => !!s.selectedId && s.nodes.some((n) => n.id === s.selectedId))
   const isDisabled = (b: ToolbarButton) =>
     (NEEDS_CONNECTION.includes(b) && !selectedIsConnection) || (b === 'properties' && !hasSelection)
 
   return (
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width, background: 'var(--sidebar)' }}>
+      {/* A light sidebar (white by default) would merge with the content: a visible line at its
+          edge, starting under the top row when the tab bar runs over it. */}
+      {chrome.divider && (
+        <div
+          className="pointer-events-none absolute bottom-0 right-0 z-10 w-px"
+          style={{ top: chrome.fullWidth ? rowH : 0, background: STRONG_DIVIDER }}
+        />
+      )}
       <div
         className="drag flex shrink-0 items-center justify-end gap-[2px] pr-[8px]"
-        style={{ paddingLeft: LIGHTS_W, height: toolbarRowHeight(tbSize, tbLabels) }}
+        style={{
+          paddingLeft: LIGHTS_W,
+          height: rowH,
+          // Windows, Settings → Theme → Tab bar across the full width: the top row is part of the tab
+          // bar (its colour and bottom line); the buttons stay where they are, at the right edge.
+          ...(chrome.fullWidth
+            ? {
+                ...tabBarVars(chrome.tabBar),
+                background: chrome.tabBar.bg ?? 'var(--win-tabbar)',
+                borderBottom: '1px solid var(--separator)'
+              }
+            : {})
+        }}
       >
         {IS_WIN && <WinMenuButton size={tb.icon} width={tb.w} height={tb.h} />}
         {visible.map((btn) => {

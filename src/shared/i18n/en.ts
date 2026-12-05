@@ -424,9 +424,28 @@ export const en = {
     vpnSwitchOthers: 'Disconnect another company’s VPN',
     vpnSwitchOthersHint: 'Before a company’s VPN comes up. Off: Orkestro only connects the VPN it needs; macOS may still drop the other one itself.',
     vpnAskSwitch: 'Ask before switching',
+    themeColors: {
+      title: 'Theme',
+      hint: 'In the dark theme the sidebar stays dark and a coloured tab bar gets a darker shade.',
+      sidebar: 'Sidebar color',
+      tabBar: 'Tab bar color',
+      fullWidth: 'Tab bar across the full width',
+      fullWidthHint: 'The tab bar continues over the sidebar to the left edge of the window.',
+      sidebarColors: { gray: 'Gray', white: 'White', blue: 'Light blue', mint: 'Mint', lavender: 'Lavender', sand: 'Sand' },
+      tabBarColors: {
+        standard: 'Standard',
+        white: 'White',
+        blue: 'Blue',
+        teal: 'Teal',
+        graphite: 'Graphite',
+        purple: 'Purple',
+        green: 'Green',
+        accent: 'System accent color'
+      }
+    },
     tabs: {
       title: 'Tabs',
-      hint: 'The company is the folder the connection lies in. Without brackets: “Company (admin)” is shown as “Company”.',
+      hint: 'The company is the folder the connection lies in. Without brackets: “Company (AB-3)” is shown as “Company”.',
       company: 'Company on the tab',
       modes: { always: 'Always', same: 'Only when names repeat', never: 'Never' },
       width: 'Company name length',

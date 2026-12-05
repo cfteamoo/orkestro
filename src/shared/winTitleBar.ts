@@ -1,3 +1,5 @@
+import { wantsLightText } from './theme'
+
 // Orkestro for Windows: the tab bar and Windows' own minimize / maximize / close drawn over its
 // right end (titleBarOverlay) are one strip of one colour. The tab bar's colour is also in
 // styles.css (--win-tabbar); a test keeps the two the same.
@@ -17,10 +19,17 @@ export function dimmed(hex: string, alpha = MODAL_DIM): string {
   return '#' + ch.map((c) => c.toString(16).padStart(2, '0')).join('')
 }
 
-/** Colours of Windows' buttons: the tab bar's, darkened like the window while a dialog is open. */
-export function winTitleBarOverlay(dark: boolean, dialog: boolean): { color: string; symbolColor: string; height: number } {
-  const color = dark ? WIN_TAB_BAR.dark : WIN_TAB_BAR.light
-  const symbolColor = dark ? '#ffffff' : '#000000'
+/**
+ * Colours of Windows' buttons: the tab bar's (`bar`, the colour chosen in Settings → Theme; null —
+ * the standard one), darkened like the window while a dialog is open.
+ */
+export function winTitleBarOverlay(
+  dark: boolean,
+  dialog: boolean,
+  bar: string | null = null
+): { color: string; symbolColor: string; height: number } {
+  const color = bar ?? (dark ? WIN_TAB_BAR.dark : WIN_TAB_BAR.light)
+  const symbolColor = wantsLightText(color) ? '#ffffff' : '#000000'
   return {
     color: dialog ? dimmed(color) : color,
     symbolColor: dialog ? dimmed(symbolColor) : symbolColor,

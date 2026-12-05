@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from './store'
-import { useThemeEffect } from './theme'
+import { useThemeEffect, useChromeEffect } from './theme'
 import { Sidebar } from './components/Sidebar'
 import { Main } from './components/Main'
 import { ConnectionDialog } from './components/ConnectionDialog'
@@ -21,6 +21,7 @@ import { IS_WIN } from './platform'
 
 export function App() {
   useThemeEffect()
+  useChromeEffect()
   useAltOpensMenu(IS_WIN)
   const phase = useStore((s) => s.phase)
   const vault = useStore((s) => s.vault)

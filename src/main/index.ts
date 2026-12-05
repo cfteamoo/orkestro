@@ -238,9 +238,11 @@ function applyLang(settings: Settings): void {
 /** Windows' window buttons over the tab bar: its background and text colours (styles.css --content). */
 /** Windows: a dialog is open, so Windows' buttons are darkened with the rest of the window. */
 let dialogOpen = false
+/** Windows: the tab bar's colour from Settings → Theme (null — the standard one). */
+let tabBarColor: string | null = null
 
 function overlayColors(): { color: string; symbolColor: string; height: number } {
-  return winTitleBarOverlay(nativeTheme.shouldUseDarkColors, dialogOpen)
+  return winTitleBarOverlay(nativeTheme.shouldUseDarkColors, dialogOpen, tabBarColor)
 }
 
 function applyTheme(settings: Settings): void {
@@ -888,6 +890,10 @@ function registerIpc(): void {
   })
   // Focus moved to an ordinary control (a field, a dialog, the tree).
   ipcMain.on(IPC.keysToMenu, () => releaseKeys(null))
+  ipcMain.on(IPC.tabBarColor, (_e, color: unknown) => {
+    tabBarColor = typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color : null
+    if (!IS_MAC && win && !win.isDestroyed()) win.setTitleBarOverlay(overlayColors())
+  })
   ipcMain.on(IPC.dialogShown, (_e, open: boolean) => {
     dialogOpen = !!open
     if (!IS_MAC && win && !win.isDestroyed()) win.setTitleBarOverlay(overlayColors())

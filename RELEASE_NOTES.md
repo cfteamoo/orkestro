@@ -1,3 +1,14 @@
+## Orkestro 1.31 — Theme
+
+- **Settings → Appearance → Theme** (first in the section):
+  - **Sidebar color**: gray, white, light blue, mint, lavender, sand, or your own color;
+  - **Tab bar color**: standard, white, blue, teal, graphite, purple, green, the system accent
+    color, or your own color. On a dark color the tabs’ text turns white.
+- **The sidebar is white by default** (it was gray); gray is still in the list. A light sidebar
+  gets a thin line at its edge, so it doesn’t merge with the content.
+- In the dark theme the sidebar stays dark, and a colored tab bar takes a darker shade.
+- Settings → Appearance → Tabs: the example in the note is “Company (AB-3)”.
+
 ## Orkestro 1.30 — toolbar settings and new defaults
 
 - **Settings → Toolbar → Buttons** lists only the buttons that are on, each with its icon, order

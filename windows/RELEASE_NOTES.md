@@ -1,3 +1,17 @@
+## Orkestro for Windows 0.11 — Theme
+
+- **Settings → Appearance → Theme** (first in the section):
+  - **Sidebar color**: gray, white, light blue, mint, lavender, sand, or your own color;
+  - **Tab bar color**: standard (gray), white, blue, teal, graphite, purple, green, the Windows
+    accent color, or your own color. Windows’ minimize / maximize / close take the same color; on a
+    dark color the tabs’ text and those buttons turn white;
+  - **Tab bar across the full width**: the tab bar’s color continues over the sidebar to the left
+    edge of the window. The toolbar buttons stay where they are, at the sidebar’s right edge.
+- **The sidebar is white by default** (it was gray); gray is still in the list. A light sidebar
+  gets a thin line at its edge, so it doesn’t merge with the content.
+- In the dark theme the sidebar stays dark, and a colored tab bar takes a darker shade.
+- Settings → Appearance → Tabs: the example in the note is “Company (AB-3)”.
+
 ## Orkestro for Windows 0.10 — settings
 
 - **Settings and other dialogs no longer go under Windows’ minimize / maximize / close** when the
