@@ -385,10 +385,11 @@ export const DEFAULT_SETTINGS: Settings = {
   typeCustomColors: { folder: '', rdp: '', ssh: '', ftp: '' },
   toolbarSize: 'medium',
   toolbarLabels: false,
-  toolbar: ['new-rdp', 'new-ssh', 'new-folder', 'properties', 'copy-user', 'copy-pass', 'settings', 'collapse'],
+  // The owner's choice (5 Dec 2026), like the other defaults marked so below.
+  toolbar: ['settings', 'collapse', 'properties', 'copy-user', 'copy-pass'],
   toolbarVersion: TOOLBAR_VERSION,
   sidebarWidth: 280,
-  showHome: true,
+  showHome: false, // owner's choice
   filesDownloadMode: 'downloads',
   filesDownloadDir: '',
   filesConflict: 'replace',
@@ -397,21 +398,21 @@ export const DEFAULT_SETTINGS: Settings = {
   filesShowHidden: false,
   filesParallel: 1,
   ftpDefaultProtocol: 'explicit',
-  terminalTheme: 'app',
+  terminalTheme: 'dark', // owner's choice
   sshFontSize: 13,
   sshScrollback: 10000,
   sshOptionMeta: false,
   sshHostKeyCheck: false,
   ftpsCertCheck: false,
-  rdpGfx: 'auto',
-  rdpPerf: { font: true, comp: true, themes: true, wallpaper: true, menuanim: true, fulldrag: true },
+  rdpGfx: 'noh264', // owner's choice
+  rdpPerf: { font: true, comp: false, themes: false, wallpaper: false, menuanim: false, fulldrag: false }, // owner's choice
   rdpMods: { shift: 'shift', ctrl: 'ctrl', alt: 'alt', cmd: 'ctrl' },
-  rdpHighDpi: false,
+  rdpHighDpi: true, // owner's choice
   rdpZoom: 100,
   rdpResolution: 'window',
   rdpColorDepth: 32,
   rdpClipboard: true,
-  rdpSound: 'local',
+  rdpSound: 'off', // owner's choice
   rdpNla: true,
   rdpCertCheck: false,
   rdpInput: 'keys',
@@ -426,7 +427,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tabCompanyPlain: true,
   rdpTransferCard: 'all',
   rdpAutoDownloadMb: 10,
-  filesTransferPanel: 'all',
+  filesTransferPanel: 'never', // owner's choice
   notifyDownloads: true,
   dockProgress: true,
   checkUpdates: true,

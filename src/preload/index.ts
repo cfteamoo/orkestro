@@ -19,7 +19,8 @@ const api: OrkestroApi = {
     onFullScreen: (cb) => on<boolean>(IPC.fullScreen, cb),
     pickApp: () => ipcRenderer.invoke(IPC.appPickApp),
     pickFolder: () => ipcRenderer.invoke(IPC.appPickFolder),
-    keysToMenu: () => ipcRenderer.send(IPC.keysToMenu)
+    keysToMenu: () => ipcRenderer.send(IPC.keysToMenu),
+    popupMenu: (x, y) => ipcRenderer.send(IPC.popupMenu, x, y)
   },
   vault: {
     open: () => ipcRenderer.invoke(IPC.vaultOpen),

@@ -44,6 +44,7 @@ import {
   RotateCcw,
   Search,
   Settings,
+  Menu as MenuLines,
   SquareTerminal,
   Trash2,
   User,
@@ -81,6 +82,7 @@ export const UploadIcon = make(ArrowUpFromLine)
 export const PlusIcon = make(Plus)
 export const TrashIcon = make(Trash2)
 export const GearIcon = make(Settings)
+export const MenuIcon = make(MenuLines)
 export const BellIcon = make(Bell)
 export const PaletteIcon = make(Palette)
 export const LockIcon = make(LockKeyhole)

@@ -324,6 +324,17 @@ Kept up to date for the owner and for future sessions.
   now only for the clipboard. Icon: icon.png cropped to the visible square (+2 %) for Windows,
   14 sizes.
 
+- **1.27 (macOS) and Windows 0.6.** Defaults (owner, 5 Dec 2026): rdpGfx noh264, rdpHighDpi on,
+  rdpPerf only font, rdpSound off, terminalTheme dark, toolbar [settings, collapse, properties,
+  copy-user, copy-pass], showHome off, filesTransferPanel never. Empty main area (Home off, no tabs):
+  `connectionStats` line (RDP / SSH / SFTP = ftp+sftp / FTP; no folders). macOS helper renamed
+  `orkestro-rdp-helper` (build.sh, bundle step, afterPack, manager). Windows: `titleBarStyle:
+  'hidden'` + `titleBarOverlay` (colours follow nativeTheme), the tab bar keeps room with
+  `env(titlebar-area-*)`, ☰ `WinMenuButton` (sidebar toolbar, or the tab bar when the sidebar is
+  hidden) pops `popupMenu()` (File items, Edit/View/Tools/Help, Settings/Updates/Exit); Alt alone
+  opens it (not in RDP canvas / terminal); drag regions on again; tabs 180 px with a right ×;
+  Settings: Windows card title, High DPI, no text rendering / Option as Meta rows.
+
 ## Waiting for the owner
 
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —

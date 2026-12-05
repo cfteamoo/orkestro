@@ -1,4 +1,4 @@
-// RDP session manager. Each session is a helper process (ork-rdp-helper, FreeRDP).
+// RDP session manager. Each session is a helper process (orkestro-rdp-helper, FreeRDP).
 // Frames, info, clipboard, cursor and file-transfer messages come from its protocol
 // output; input, resize requests, clipboard text, files and images go to its stdin.
 // See native/rdp-helper/helper.c and clipfiles.c.
@@ -93,8 +93,8 @@ const LOG_LINES = 30
 function helperPath(): string {
   // Packaged: Contents/Resources/rdp (macOS) or resources\rdp (Windows, with its DLLs);
   // development: native/rdp-helper/build.
-  // Windows: the full name, as the owner wants in Task Manager (macOS: renamed later, if at all).
-  const name = process.platform === 'win32' ? 'orkestro-rdp-helper.exe' : 'ork-rdp-helper'
+  // Full names, as the owner wants them in Task Manager / Activity Monitor (no "ork-").
+  const name = process.platform === 'win32' ? 'orkestro-rdp-helper.exe' : 'orkestro-rdp-helper'
   if (app.isPackaged) return join(process.resourcesPath, 'rdp', name)
   return join(app.getAppPath(), 'native/rdp-helper/build', name)
 }

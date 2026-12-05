@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard, dialog, Notification, type WebContents } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard, dialog, Notification, Menu, type WebContents } from 'electron'
 import { execFile, spawn } from 'node:child_process'
 import { join, basename } from 'node:path'
 import { existsSync } from 'node:fs'
@@ -7,7 +7,7 @@ import { IPC, REPO_URL, type VaultInfo, type BackupError, type BackupStatus, typ
 import type { Settings, TreeNode, Secret, FtpNode, FtpEncryption } from '@shared/model'
 import { VaultStore, WrongPasswordError } from './vault/store'
 import { checkForUpdates, displayVersion } from './updates'
-import { buildMenu } from './menu'
+import { buildMenu, popupMenu } from './menu'
 import { loadWindowState, initialSize, trackWindowState } from './windowState'
 import { pickRdm, importPicked, exportRdmFile, unlockShare, exportShareFile } from './rdm/service'
 import { SshManager } from './ssh/manager'
@@ -234,6 +234,12 @@ function applyLang(settings: Settings): void {
   }
 }
 
+/** Windows' window buttons over the tab bar: its background and text colours (styles.css --content). */
+function overlayColors(): { color: string; symbolColor: string; height: number } {
+  const dark = nativeTheme.shouldUseDarkColors
+  return { color: dark ? '#1e1e1e' : '#ffffff', symbolColor: dark ? '#ffffff' : '#000000', height: 38 }
+}
+
 function applyTheme(settings: Settings): void {
   nativeTheme.themeSource = settings.theme
 }
@@ -247,9 +253,11 @@ function createWindow(): void {
     show: false,
     // macOS: the toolbar and tabs go up into the title bar, beside the window buttons (moved to the
     // settings' toolbar size once the vault is open). Windows: the usual frame with its menu row.
+    // Windows: no title bar and no menu row (like Chrome); Windows draws its own minimize / maximize
+    // / close over the right end of the tab bar, and the menu opens from the ☰ button.
     ...(IS_MAC
       ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: trafficLightPosition('medium', false) }
-      : { autoHideMenuBar: false }),
+      : { titleBarStyle: 'hidden' as const, titleBarOverlay: overlayColors() }),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff',
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
@@ -871,6 +879,10 @@ function registerIpc(): void {
   })
   // Focus moved to an ordinary control (a field, a dialog, the tree).
   ipcMain.on(IPC.keysToMenu, () => releaseKeys(null))
+  ipcMain.on(IPC.popupMenu, (_e, x: number, y: number) => {
+    if (!win || win.isDestroyed()) return
+    ;(popupMenu() ?? Menu.getApplicationMenu())?.popup({ window: win, x: Math.round(x), y: Math.round(y) })
+  })
   ipcMain.on(IPC.rdpClose, (_e, id: string) => {
     trust.cancel(id)
     declined.delete(id)
@@ -928,6 +940,10 @@ app.whenReady().then(async () => {
   rebuildMenu()
   createWindow()
 
+  // Windows: the window buttons follow the light / dark theme.
+  nativeTheme.on('updated', () => {
+    if (!IS_MAC && win && !win.isDestroyed()) win.setTitleBarOverlay(overlayColors())
+  })
   if (IS_MAC) {
     systemPreferences.subscribeNotification('AppleColorPreferencesChangedNotification', () => {
       win?.webContents.send(IPC.accentChanged, accentHex())

@@ -159,7 +159,7 @@ function NotificationSettings() {
           />
         </Row>
       </Card>
-      <Card title="macOS">
+      <Card title={IS_WIN ? 'Windows' : 'macOS'}>
         <Row label={N.downloadDone} hint={N.downloadDoneHint} end>
           <Toggle value={s.notifyDownloads} onChange={(notifyDownloads) => update({ notifyDownloads })} />
         </Row>
@@ -315,13 +315,16 @@ function ListSettings() {
             ]}
           />
         </Row>
-        <Row label={L.settings.textRendering}>
-          <Select<ListTextRendering>
-            value={s.listTextRendering}
-            onChange={(listTextRendering) => update({ listTextRendering })}
-            options={(['macos', 'thin'] as const).map((value) => ({ value, label: L.settings.renderings[value] }))}
-          />
-        </Row>
+        {/* macOS font smoothing: it changes nothing on Windows. */}
+        {!IS_WIN && (
+          <Row label={L.settings.textRendering}>
+            <Select<ListTextRendering>
+              value={s.listTextRendering}
+              onChange={(listTextRendering) => update({ listTextRendering })}
+              options={(['macos', 'thin'] as const).map((value) => ({ value, label: L.settings.renderings[value] }))}
+            />
+          </Row>
+        )}
         <Row label={L.settings.rowHeight}>
           <Select<string>
             value={String(s.listRowHeight)}
@@ -461,8 +464,8 @@ function RdpSettings() {
           />
         </Row>
       </Card>
-      <Card title="Retina" hint={L.settings.retinaHint}>
-        <Row label="High DPI (Retina)" end>
+      <Card title={IS_WIN ? 'High DPI' : 'Retina'} hint={L.settings.retinaHint}>
+        <Row label={IS_WIN ? 'High DPI' : 'High DPI (Retina)'} end>
           <Toggle value={s.rdpHighDpi} onChange={(rdpHighDpi) => update({ rdpHighDpi })} />
         </Row>
       </Card>
@@ -587,9 +590,12 @@ function TerminalSettings() {
             options={[1000, 5000, 10000, 50000, 100000].map((n) => ({ value: String(n), label: L.settings.scrollbackLines(n) }))}
           />
         </Row>
-        <Row label={L.settings.optionMeta} hint={L.settings.optionMetaHint} end>
-          <Toggle value={s.sshOptionMeta} onChange={(sshOptionMeta) => update({ sshOptionMeta })} />
-        </Row>
+        {/* The Mac Option key; on Windows Alt is Meta in the terminal anyway. */}
+        {!IS_WIN && (
+          <Row label={L.settings.optionMeta} hint={L.settings.optionMetaHint} end>
+            <Toggle value={s.sshOptionMeta} onChange={(sshOptionMeta) => update({ sshOptionMeta })} />
+          </Row>
+        )}
       </Card>
       <Card title={L.settings.sections.security}>
         <Row label={L.settings.hostKeyCheck} hint={L.settings.hostKeyCheckHint} end>

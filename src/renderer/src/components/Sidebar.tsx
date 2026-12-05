@@ -8,6 +8,7 @@ import { Tree, confirmDelete } from './Tree'
 import { ContextMenu } from './ContextMenu'
 import { RdpIcon, SshIcon, FolderIcon, TrashIcon, SortIcon, GearIcon, EditIcon, UserIcon, KeyIcon, MoreIcon, CollapseIcon, FtpIcon } from '../icons'
 import { IS_WIN } from '../platform'
+import { WinMenuButton } from './WinMenuButton'
 
 /** Toolbar icons; labels come from the dictionary (L.toolbar). */
 export const TOOLBAR_ICON: Record<ToolbarButton, (p: { size: number }) => React.ReactNode> = {
@@ -84,7 +85,8 @@ export function Sidebar() {
   const width = dragWidth ?? savedWidth
 
   // How many buttons fit next to the traffic lights; the rest go to ⋯.
-  const slots = Math.max(1, Math.floor((width - LIGHTS_W - 10) / (tb.w + 2)))
+  // Windows: the ☰ menu button takes one slot at the left.
+  const slots = Math.max(1, Math.floor((width - LIGHTS_W - 10 - (IS_WIN ? tb.w + 2 : 0)) / (tb.w + 2)))
   const overflow = toolbar.length > slots
   const visible = overflow ? toolbar.slice(0, slots - 1) : toolbar
   const hidden = overflow ? toolbar.slice(slots - 1) : []
@@ -120,6 +122,7 @@ export function Sidebar() {
         className="drag flex shrink-0 items-center justify-end gap-[2px] pr-[8px]"
         style={{ paddingLeft: LIGHTS_W, height: toolbarRowHeight(tbSize, tbLabels) }}
       >
+        {IS_WIN && <WinMenuButton size={tb.icon} width={tb.w} height={tb.h} />}
         {visible.map((btn) => {
           const on = btn === 'sort' && sort === 'manual'
           const disabled = isDisabled(btn)

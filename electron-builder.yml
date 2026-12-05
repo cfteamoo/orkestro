@@ -17,7 +17,7 @@ electronLanguages:
   - ru
 mac:
   extraResources:
-    # RDP helper (FreeRDP) with all its libraries: Contents/Resources/rdp/{ork-rdp-helper,libs/}.
+    # RDP helper (FreeRDP) with all its libraries: Contents/Resources/rdp/{orkestro-rdp-helper,libs/}.
     - from: native/rdp-helper/dist
       to: rdp
   target:

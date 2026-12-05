@@ -145,4 +145,25 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
     }
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+  if (!IS_MAC) popup = Menu.buildFromTemplate(windowsPopup(template, M))
+}
+
+let popup: Menu | null = null
+
+/** Orkestro for Windows: the menu of the ☰ button (the window has no menu row). */
+export function popupMenu(): Menu | null {
+  return popup
+}
+
+/**
+ * The ☰ menu: the File items first, then Edit / View / Tools / Help as submenus, then Settings,
+ * Check for Updates and Exit — the File menu's last items, moved to the end.
+ */
+function windowsPopup(template: MenuItemConstructorOptions[], M: ReturnType<typeof T>['menu']): MenuItemConstructorOptions[] {
+  const [file, ...rest] = template
+  const fileItems = (file?.submenu ?? []) as MenuItemConstructorOptions[]
+  const cut = fileItems.findIndex((i) => i.label === M.settings)
+  const main = cut > 0 ? fileItems.slice(0, cut - 1) : fileItems // without the separator before Settings
+  const tail = cut > 0 ? fileItems.slice(cut) : []
+  return [...main, { type: 'separator' }, ...rest, { type: 'separator' }, ...tail]
 }

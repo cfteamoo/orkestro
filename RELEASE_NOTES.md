@@ -1,3 +1,18 @@
+## Orkestro 1.27 — new defaults, connection count
+
+- **New out-of-the-box settings** (for a new installation; settings you already have stay as they
+  are):
+  - RDP: graphics without H.264, High DPI (Retina) on, of the performance options only font
+    smoothing on, sound off;
+  - SSH: the terminal is always dark;
+  - toolbar: Settings, Collapse all folders, Edit, Copy user name, Copy password;
+  - Home tab off;
+  - the file tabs’ Transfers panel: don’t show.
+- **With Home off and no tabs open**, the window shows how many connections there are, by type, in
+  one line: “Connections: 48 · RDP 30 · SSH 10 · SFTP 5 · FTP 3” (no folders; SFTP and FTP
+  separately).
+- The RDP helper is called `orkestro-rdp-helper` (it shows in Activity Monitor).
+
 ## Orkestro 1.26 — sessions end with their VPN, company on tabs
 
 - **When a VPN goes down, the sessions that go through it end at once** (RDP, SSH and file tabs)

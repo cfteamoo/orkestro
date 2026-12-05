@@ -48,16 +48,17 @@ describe('graphics mode inheritance', () => {
   it('connection → folder → global', () => {
     expect(resolveGfx(nodes, 'b', DEFAULT_SETTINGS).value).toBe('noh264')
     expect(resolveGfx(nodes, 'a', DEFAULT_SETTINGS)).toEqual({ value: 'classic', source: 'folder' })
-    expect(resolveGfx([rdp('x', null)], 'x', DEFAULT_SETTINGS)).toEqual({ value: 'auto', source: 'global' })
+    expect(resolveGfx([rdp('x', null)], 'x', DEFAULT_SETTINGS)).toEqual({ value: 'noh264', source: 'global' })
   })
 })
 
 describe('performance flags and modifiers', () => {
   it('override or global', () => {
-    const perf = resolvePerf(rdp('a', null, { perf: { wallpaper: 'off' } }), DEFAULT_SETTINGS)
-    expect(perf.wallpaper).toBe(false)
+    // Out of the box only font smoothing is on (owner's choice); a connection turns one back on.
+    const perf = resolvePerf(rdp('a', null, { perf: { wallpaper: 'on' } }), DEFAULT_SETTINGS)
+    expect(perf.wallpaper).toBe(true)
     expect(perf.font).toBe(true)
-    expect(helperOptions('auto', perf)).toBe('gfx=auto;font=1;comp=1;themes=1;wallpaper=0;menuanim=1;fulldrag=1')
+    expect(helperOptions('auto', perf)).toBe('gfx=auto;font=1;comp=0;themes=0;wallpaper=1;menuanim=0;fulldrag=0')
   })
   it('Cmd sends Ctrl by default, per-connection override wins', () => {
     expect(resolveMods(undefined, DEFAULT_SETTINGS).cmd).toBe('ctrl')
@@ -100,15 +101,15 @@ describe('display: High DPI and picture scale', () => {
   const geo = (cssW: number, cssH: number, hidpi: boolean, zoom = 100) =>
     remoteGeometry(cssW, cssH, 2, { hidpi, zoom, resolution: 'window' })
 
-  it('defaults: 1:1 CSS pixels, scale 100, the original options', () => {
+  it('defaults: High DPI, scale 100, no sound (owner choice); 1:1 CSS pixels without High DPI', () => {
     const d = resolveRdp(undefined, DEFAULT_SETTINGS)
     expect(d).toEqual({
-      hidpi: false,
+      hidpi: true,
       zoom: 100,
       resolution: 'window',
       colorDepth: 32,
       clipboard: true,
-      sound: 'local',
+      sound: 'off',
       nla: true,
       console: false,
       certCheck: false

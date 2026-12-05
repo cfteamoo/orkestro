@@ -161,6 +161,8 @@ export interface OrkestroApi {
     pickFolder(): Promise<string | null>
     /** Focus is on an ordinary control: ⌘ shortcuts go to the app's menu (not to a session). */
     keysToMenu(): void
+    /** Windows: open the app menu (the ☰ button) at this point of the window. */
+    popupMenu(x: number, y: number): void
   }
   vault: {
     open(): Promise<VaultInfo>
@@ -395,6 +397,7 @@ export const IPC = {
   showVault: 'app:show-vault',
   copyText: 'app:copy-text',
   keysToMenu: 'app:keys-to-menu',
+  popupMenu: 'app:popup-menu',
   vaultCopyPassword: 'vault:copy-password',
   vaultReveal: 'vault:reveal',
   menu: 'app:menu',

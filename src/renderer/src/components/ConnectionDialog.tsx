@@ -393,8 +393,8 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                   />
                 </Row>
               </Card>
-              <Card title="Retina">
-                <Row label="High DPI (Retina)">
+              <Card title={IS_WIN ? 'High DPI' : 'Retina'}>
+                <Row label={IS_WIN ? 'High DPI' : 'High DPI (Retina)'}>
                   <InheritedSelect<'on' | 'off'>
                     value={draft.highDpi ?? 'default'}
                     inheritedLabel={settings.rdpHighDpi ? L.common.on : L.common.off}

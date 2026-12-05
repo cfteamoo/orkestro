@@ -1,3 +1,17 @@
+## Orkestro for Windows 0.6 — compact window, tabs with ×, new defaults
+
+- **A compact window, like Chrome**: no title bar and no menu row. One row at the top holds the menu
+  button ☰, the toolbar, the tabs, the VPNs and Windows’ own minimize / maximize / close. The menu
+  opens from ☰ (or Alt): the File items, then Edit, View, Tools and Help, then Settings and Exit.
+  Drag the window by the empty part of the tab row; double-click there maximizes it.
+- **Tabs of one width (180 px) with the × always at the right**; when they don’t fit, they all
+  shrink alike.
+- **Windows wording everywhere in Settings**: the Notifications card is “Windows”, “Progress on the
+  taskbar button”, “High DPI” instead of Retina; the Mac-only “Text rendering” and “Option as Meta”
+  are gone.
+- **New out-of-the-box settings** (as in Orkestro for Mac 1.27), the **connection count** when no tab
+  is open — see the macOS notes.
+
 ## Orkestro for Windows 0.5 — fast VPN, larger icon
 
 - **Connecting through a VPN is much faster.** The VPN list and state and the route to the server

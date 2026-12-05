@@ -34,6 +34,7 @@ export const ru: Strings = {
   bytes: { b: 'Б', units: ['КБ', 'МБ', 'ГБ', 'ТБ'], decimal: ',' },
 
   menu: {
+    title: 'Меню',
     about: 'Об Orkestro',
     checkUpdates: 'Проверить обновления…',
     settings: 'Настройки…',
@@ -175,7 +176,6 @@ export const ru: Strings = {
     noConnections: 'Подключений пока нет. ⌘N — создать.',
     total: (n) => `Подключений: ${n}`,
     folders: (n) => `Папок: ${n}`,
-    noTabs: 'Нет открытых подключений',
     backupAt: (when) => `Бэкап: ${when}`,
     backupNone: 'Бэкап: ещё не было',
     backupOff: 'Бэкап: выключен',

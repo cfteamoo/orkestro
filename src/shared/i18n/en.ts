@@ -25,6 +25,7 @@ export const en = {
   bytes: { b: 'B', units: ['KB', 'MB', 'GB', 'TB'], decimal: '.' },
 
   menu: {
+    title: 'Menu',
     about: 'About Orkestro',
     checkUpdates: 'Check for Updates…',
     settings: 'Settings…',
@@ -166,7 +167,6 @@ export const en = {
     noConnections: 'No connections yet. ⌘N — create one.',
     total: (n: number) => `${n} ${n === 1 ? 'connection' : 'connections'}`,
     folders: (n: number) => `${n} ${n === 1 ? 'folder' : 'folders'}`,
-    noTabs: 'No open connections',
     backupAt: (when: string) => `Backup: ${when}`,
     backupNone: 'Backup: none yet',
     backupOff: 'Backup: off',

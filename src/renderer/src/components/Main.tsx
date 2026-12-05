@@ -15,6 +15,7 @@ import { useT } from '../i18n'
 import { dropTarget, dropBefore, type DropAt } from '../tabDrop'
 import { tabCompanies, TAB_COMPANY_WIDTH } from '@shared/tabCompany'
 import { IS_WIN } from '../platform'
+import { WinMenuButton } from './WinMenuButton'
 
 /** Room for the window's traffic lights when the sidebar (which normally leaves it) is hidden. */
 // Room for the macOS window buttons when the sidebar is hidden (none on Windows: its frame is above).
@@ -24,6 +25,31 @@ const LIGHTS_W = IS_WIN ? 0 : 78
  * Workspace: tab bar + content. Home comes first unless hidden (View → Toggle Home Screen);
  * SSH and RDP sessions get their own tabs.
  */
+/** "Connections: 48 · RDP 30 · SSH 10 · SFTP 5 · FTP 3" (no folders; types without any left out). */
+function connectionStats(nodes: TreeNode[], L: ReturnType<typeof useT>): string {
+  let rdp = 0
+  let ssh = 0
+  let sftp = 0
+  let ftp = 0
+  for (const n of nodes) {
+    if (n.kind === 'rdp') rdp++
+    else if (n.kind === 'ssh') ssh++
+    else if (n.kind === 'ftp') {
+      if (n.encryption === 'sftp') sftp++
+      else ftp++
+    }
+  }
+  const total = rdp + ssh + sftp + ftp
+  if (total === 0) return L.home.noConnections
+  const parts: [string, number][] = [
+    ['RDP', rdp],
+    ['SSH', ssh],
+    ['SFTP', sftp],
+    ['FTP', ftp]
+  ]
+  return [L.home.total(total), ...parts.filter(([, n]) => n > 0).map(([t, n]) => `${t} ${n}`)].join('  ·  ')
+}
+
 export function Main() {
   const allTabs = useStore((s) => s.tabs)
   const activeTab = useStore((s) => s.activeTab)
@@ -138,9 +164,16 @@ export function Main() {
         className="drag flex h-[38px] shrink-0 items-stretch"
         style={{
           borderBottom: '1px solid var(--separator)',
-          paddingLeft: !sidebarVisible && !fullScreen ? LIGHTS_W : undefined
+          paddingLeft: !sidebarVisible && !fullScreen ? LIGHTS_W : undefined,
+          // Windows: room for its minimize / maximize / close drawn over the right end of the bar.
+          paddingRight: IS_WIN ? 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))' : undefined
         }}
       >
+        {IS_WIN && !sidebarVisible && (
+          <div className="flex shrink-0 items-center px-[6px]">
+            <WinMenuButton size={18} width={32} height={30} />
+          </div>
+        )}
         {tabs.map((t) => {
           const act = t.id === activeTab
           const err = t.status === 'error' ? t.statusMessage || L.tabs.connectionError : undefined
@@ -194,11 +227,13 @@ export function Main() {
               // one is accent-tinted and underlined (see .tab-flat in styles.css). When they don't
               // fit, they shrink and the titles end with "…".
               // With a company the title moves down a little to leave the top for it.
-              className={`tab-flat no-drag group relative flex min-w-[46px] max-w-[220px] shrink items-center gap-[6px] px-[12px] text-[12px]${company ? ' pt-[6px]' : ''}${act ? ' active' : ''}${dragId === t.id ? ' z-10' : ''}`}
+              // Windows: tabs of one width (180 px, all shrinking alike when they don't fit) with the
+              // × always shown at the right, as Windows apps have them.
+              className={`tab-flat no-drag group relative flex shrink items-center gap-[6px] text-[12px] ${IS_WIN ? 'w-[180px] min-w-[60px] pl-[10px] pr-[6px]' : 'min-w-[46px] max-w-[220px] px-[12px]'}${company ? ' pt-[6px]' : ''}${act ? ' active' : ''}${dragId === t.id ? ' z-10' : ''}`}
               style={{ opacity: t.status === 'closed' ? 0.5 : dragId === t.id ? 0.8 : 1 }}
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
-                <span className={t.kind === 'home' ? '' : 'group-hover:invisible'}>
+                <span className={t.kind === 'home' || IS_WIN ? '' : 'group-hover:invisible'}>
                   {t.kind === 'home' ? (
                     <HomeIcon size={15} />
                   ) : t.kind === 'rdp' ? (
@@ -209,7 +244,7 @@ export function Main() {
                     <SshIcon size={15} />
                   )}
                 </span>
-                {t.kind !== 'home' && (
+                {t.kind !== 'home' && !IS_WIN && (
                   <button
                     onMouseDown={(e) => {
                       e.stopPropagation()
@@ -223,7 +258,7 @@ export function Main() {
               </span>
               {company ? (
                 <>
-                  <span className="flex min-w-0 flex-col">
+                  <span className={`flex min-w-0 flex-col${IS_WIN ? ' flex-1' : ''}`}>
                     <span className="truncate">{t.title}</span>
                     {/* An unseen copy of the company widens a short tab so the company fits. */}
                     <span aria-hidden className="invisible h-0 truncate text-[9.5px]" style={{ maxWidth: companyWidth ?? undefined }}>
@@ -231,14 +266,26 @@ export function Main() {
                     </span>
                   </span>
                   <span
-                    className="pointer-events-none absolute right-[7px] top-[1.5px] truncate text-[9.5px] font-normal leading-[12px]"
+                    className={`pointer-events-none absolute top-[1.5px] truncate text-[9.5px] font-normal leading-[12px] ${IS_WIN ? 'right-[30px]' : 'right-[7px]'}`}
                     style={{ maxWidth: companyMax, color: 'var(--text-2)' }}
                   >
                     {company}
                   </span>
                 </>
               ) : (
-                <span className="truncate">{t.kind === 'home' ? L.tabs.home : t.title}</span>
+                <span className={`truncate${IS_WIN ? ' flex-1' : ''}`}>{t.kind === 'home' ? L.tabs.home : t.title}</span>
+              )}
+              {IS_WIN && t.kind !== 'home' && (
+                <button
+                  onMouseDown={(e) => {
+                    e.stopPropagation()
+                    closeTab(t.id)
+                  }}
+                  title={L.tabs.close}
+                  className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] hover:bg-[var(--hover)]"
+                >
+                  <CloseIcon size={12} weight="bold" />
+                </button>
               )}
               {dropAt && (dropAt.id === t.id || (dropAt.id === null && t.id === endTabId)) && (
                 <span
@@ -305,8 +352,9 @@ export function Main() {
         ) : (
           homeHidden &&
           tabs.length === 0 && (
+            // Home is off and nothing is open: how many connections there are, by type.
             <div className="drag flex h-full items-center justify-center text-[13px]" style={{ color: 'var(--text-3)' }}>
-              {L.home.noTabs}
+              {connectionStats(allNodes, L)}
             </div>
           )
         )}

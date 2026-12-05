@@ -96,10 +96,6 @@ select {
 .no-drag {
   -webkit-app-region: no-drag;
 }
-/* Windows: the window has its own frame and title bar; nothing inside drags it. */
-.win .drag {
-  -webkit-app-region: no-drag;
-}
 
 /* macOS-style text field */
 .mac-field {

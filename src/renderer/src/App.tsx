@@ -16,9 +16,12 @@ import { FIND_EVENT } from './components/Terminal'
 import { DEFAULT_SETTINGS } from '@shared/model'
 import type { ConnectionNode, FolderNode } from '@shared/model'
 import { tr, useT } from './i18n'
+import { useAltOpensMenu } from './components/WinMenuButton'
+import { IS_WIN } from './platform'
 
 export function App() {
   useThemeEffect()
+  useAltOpensMenu(IS_WIN)
   const phase = useStore((s) => s.phase)
   const vault = useStore((s) => s.vault)
   const sidebarVisible = useStore((s) => s.sidebarVisible)
