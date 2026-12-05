@@ -93,7 +93,8 @@ const LOG_LINES = 30
 function helperPath(): string {
   // Packaged: Contents/Resources/rdp (macOS) or resources\rdp (Windows, with its DLLs);
   // development: native/rdp-helper/build.
-  const name = process.platform === 'win32' ? 'ork-rdp-helper.exe' : 'ork-rdp-helper'
+  // Windows: the full name, as the owner wants in Task Manager (macOS: renamed later, if at all).
+  const name = process.platform === 'win32' ? 'orkestro-rdp-helper.exe' : 'ork-rdp-helper'
   if (app.isPackaged) return join(process.resourcesPath, 'rdp', name)
   return join(app.getAppPath(), 'native/rdp-helper/build', name)
 }

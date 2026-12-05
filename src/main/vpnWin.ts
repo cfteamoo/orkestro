@@ -3,15 +3,17 @@
 //
 // - The list and states come from PowerShell's Get-VpnConnection (the user's connections and the
 //   ones for all users), asked of the one PowerShell that stays open (powershell.ts).
-// - A VPN is started with `rasdial "<name>"` (the sign-in saved in Windows). Without a saved
-//   sign-in rasdial fails, and Windows' own window asks for it (`rasphone -d`); Orkestro then
-//   waits for the VPN to come up as usual.
+// - A VPN is started by orkestro-vpn.exe (native/windows-vpn): it dials with the sign-in saved in
+//   Windows, as Windows' own dialog does (`rasdial "<name>"` can't use it: error 691). Without a
+//   saved sign-in Windows' own window asks for it (`rasphone -d`); Orkestro then waits for the VPN
+//   to come up as usual.
 // - Stopped with `rasdial "<name>" /disconnect`.
 // - The route to a server (to know the VPN carries it) from Find-NetRoute.
 
 import { execFile, spawn } from 'node:child_process'
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
+import { join } from 'node:path'
 import type { VpnService, VpnState } from '@shared/vpn'
 import { log } from './log'
 import { powershell as ps } from './powershell'
@@ -76,10 +78,30 @@ function rasdial(args: string[]): Promise<boolean> {
   })
 }
 
+/** orkestro-vpn.exe: in resources\\vpn when installed, native/windows-vpn/dist in development. */
+async function connectorPath(): Promise<string> {
+  const { app } = await import('electron') // loaded here: tests run without Electron
+  return app.isPackaged
+    ? join(process.resourcesPath, 'vpn', 'orkestro-vpn.exe')
+    : join(app.getAppPath(), 'native', 'windows-vpn', 'dist', 'orkestro-vpn.exe')
+}
+
+/** Dial with the saved sign-in; its answer: "ok", "no-password" or "error <code>". */
+async function connect(name: string): Promise<string> {
+  const exe = await connectorPath()
+  return new Promise((resolve) => {
+    execFile(exe, ['dial', name], { windowsHide: true, timeout: 90_000 }, (err, stdout) => {
+      const answer = String(stdout ?? '').trim() || (err ? `error ${err.message}` : 'ok')
+      resolve(answer)
+    })
+  })
+}
+
 export async function winStart(v: VpnService): Promise<void> {
-  if (await rasdial([v.name])) return
-  // No saved sign-in (or another problem rasdial can't solve by itself): Windows' own window.
-  log.info(`vpn "${v.name}": rasdial failed, opening the Windows sign-in window`)
+  const answer = await connect(v.name)
+  if (answer === 'ok') return
+  // No saved sign-in, or Windows refused it: Windows' own window asks.
+  log.info(`vpn "${v.name}": orkestro-vpn answered "${answer}", opening the Windows sign-in window`)
   try {
     spawn('rasphone.exe', ['-d', v.name], { detached: true, stdio: 'ignore', windowsHide: false }).unref()
   } catch (e) {

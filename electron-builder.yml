@@ -43,11 +43,16 @@ win:
   target:
     - target: nsis
       arch: x64
-  icon: build/icon.png
+  # Every size from 16 to 256 px, each scaled down from the 1024 px picture: Windows' own shrinking
+  # of a single 256 px picture made the taskbar and title bar icons jagged.
+  icon: build/icon.ico
   extraResources:
-    # RDP helper (FreeRDP from MSYS2) with its DLLs: resources\rdp\{ork-rdp-helper.exe, *.dll, libs\}.
+    # RDP helper (FreeRDP from MSYS2) with its DLLs: resources\rdp\{orkestro-rdp-helper.exe, *.dll, libs\}.
     - from: native/rdp-helper/dist
       to: rdp
+    # VPN connector: resources\vpn\orkestro-vpn.exe (native/windows-vpn).
+    - from: native/windows-vpn/dist
+      to: vpn
 nsis:
   oneClick: false
   perMachine: false

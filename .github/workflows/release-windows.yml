@@ -61,13 +61,16 @@ jobs:
       # The app's version on Windows is the Windows one (0.N.0): the About window and the update
       # check use it. Only in this build, never committed.
       - name: Version
-        run: npm pkg set version="${{ needs.check.outputs.version }}.0"
+        # The description is what Task Manager shows: just "Orkestro" on Windows.
+        run: |
+          npm pkg set version="${{ needs.check.outputs.version }}.0"
+          npm pkg set description="Orkestro"
 
       - name: Build
         run: npm run build
 
       # RDP: FreeRDP from MSYS2 (UCRT64), the helper built with MinGW gcc and bundled with its DLLs
-      # (native/rdp-helper/dist → resources\rdp in the app).
+      # (native/rdp-helper/dist → resources\rdp in the app); orkestro-vpn.exe → resources\vpn.
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -83,8 +86,12 @@ jobs:
         run: |
           pacman -Q mingw-w64-ucrt-x86_64-freerdp
           cd native/rdp-helper
-          CC=gcc ./build.sh build/ork-rdp-helper.exe
-          ./bundle_win.sh build/ork-rdp-helper.exe dist
+          CC=gcc ./build.sh build/orkestro-rdp-helper.exe
+          ./bundle_win.sh build/orkestro-rdp-helper.exe dist
+
+      - name: Build VPN connector
+        shell: msys2 {0}
+        run: native/windows-vpn/build.sh
 
       - name: Package installer
         run: npx electron-builder --win nsis --x64 --publish never

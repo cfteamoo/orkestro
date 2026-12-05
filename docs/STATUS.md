@@ -308,6 +308,14 @@ Kept up to date for the owner and for future sessions.
     images as on the Mac.
   - Unverified on Windows: VPN with the owner's L2TP connections, clipboard files.
 
+- **Orkestro for Windows 0.4.** `native/windows-vpn/vpn.c` → `orkestro-vpn.exe dial <name>`:
+  RasGetEntryDialParamsW (default, user and all-users phonebooks; the password comes back as a
+  handle) + synchronous RasDialW; prints ok / no-password / error <code>; static MinGW build,
+  shipped in resources\vpn. `rasdial name` failed with 691 for VPNs made in Settings. Fallback
+  stays `rasphone -d`. Icon: `build/icon.ico` with 10 sizes (PIL Lanczos). Task Manager name: the
+  Windows build sets the package description to "Orkestro". Helper renamed on Windows to
+  `orkestro-rdp-helper.exe` (owner: no abbreviations; macOS rename asked, not answered yet).
+
 ## Waiting for the owner
 
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —

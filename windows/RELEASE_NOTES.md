@@ -1,3 +1,15 @@
+## Orkestro for Windows 0.4 — VPN without a window, sharp icon
+
+- **The VPN connects by itself, without Windows’ sign-in window**, with the user name and
+  password saved in Windows — like on the Mac. (In 0.3 Windows refused the saved sign-in to the
+  command Orkestro used, error 691, and its window came up.) The window still appears when no
+  sign-in is saved at all.
+- **A sharp icon** in the taskbar, the title bar, Task Manager and the Start menu: the icon now has
+  every size from 16 to 256 px, each scaled down from the large picture.
+- **Task Manager shows “Orkestro”** instead of the old description.
+- The helper programs have full names: `orkestro-rdp-helper.exe` (one per RDP tab) and
+  `orkestro-vpn.exe` (for a few seconds while a VPN connects).
+
 ## Orkestro for Windows 0.3 — RDP fixed, VPN, files through the clipboard
 
 - **RDP connects**: in 0.2 every connection stopped with “The DNS host name was not found”, even
