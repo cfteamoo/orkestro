@@ -1,3 +1,18 @@
+## Orkestro for Windows 0.10 — settings
+
+- **Settings and other dialogs no longer go under Windows’ minimize / maximize / close** when the
+  window is low (the Updates section used to be hidden there); a dialog gets shorter and scrolls.
+- **Appearance → Tabs**: Tab size and Close button come first.
+- **Toolbar → Buttons** lists only the buttons that are on, each with its icon, order arrows and a
+  switch. A button switched off leaves the list; **+ Add button** below brings it back at the end.
+- **General → Language** no longer mentions AutoFill, Dictation and Emoji (items of the Mac’s Edit
+  menu).
+- **New defaults** for a fresh install (settings you already saved stay as they are):
+  - FTP/SFTP → Uploads, if the name is taken: **Ask** (was Replace);
+  - FTP/SFTP → **Show hidden files: on** (was off);
+  - FTP/SFTP → **Transfers at a time: 4** (was 1);
+  - VPN → **Ask before switching: off** (was on).
+
 ## Orkestro for Windows 0.9 — grey tab bar
 
 - **The tab bar is grey** (it was white), a shade darker than the sidebar; Windows’ minimize /

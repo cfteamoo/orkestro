@@ -355,6 +355,11 @@ Kept up to date for the owner and for future sessions.
   the bar's bottom line (inside its 38 px) runs under them. `Modal` tells the main process when the
   first dialog opens and the last one closes (`app:dialog-shown`); the buttons are then darkened by
   the same 25% black as the backdrop. macOS unchanged.
+- **1.30 / Windows 0.10.** Toolbar editor as in Orkestro X (`ToolbarEditor`: only buttons that
+  are on, icon + arrows + switch, Add button menu with the rest). Defaults (owner): `filesConflict`
+  'ask', `filesShowHidden` true, `filesParallel` 4, `vpnAskSwitch` false. Windows: `Modal` keeps
+  below `WIN_BUTTONS_HEIGHT` (paddingTop, shorter maxHeight), Tabs settings start with Tab size and
+  Close button, `languageHint` empty (Mac Edit menu items).
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
   only an explicit choice per connection (Password / Key), no automatic trying of the Mac's
   keys (rejected keys count as failed logins on some servers); the key stays a file in `~/.ssh`

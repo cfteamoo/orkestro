@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect } from 'react'
 import { ResetIcon } from '../icons'
 import { useT } from '../i18n'
 import { mod, IS_WIN } from '../platform'
-import { MODAL_DIM } from '@shared/winTitleBar'
+import { MODAL_DIM, WIN_BUTTONS_HEIGHT } from '@shared/winTitleBar'
 
 // Windows draws its own minimize / maximize / close over the window, out of reach of the dialog
 // backdrop: the main process darkens them while at least one dialog is open.
@@ -54,13 +54,19 @@ export function Modal({
   useDarkenWindowButtons()
   return (
     // no-drag: a window-drag area under a dialog would take its clicks (Electron, 1.27).
-    <div data-modal="" className="no-drag fixed inset-0 z-40 flex items-center justify-center" style={{ background: `rgba(0,0,0,${MODAL_DIM})` }}>
+    // Windows: Windows' own buttons are drawn over the window's top strip, above everything, so a
+    // dialog stays below it (WIN_BUTTONS_HEIGHT) and gets shorter when the window is low.
+    <div
+      data-modal=""
+      className="no-drag fixed inset-0 z-40 flex items-center justify-center"
+      style={{ background: `rgba(0,0,0,${MODAL_DIM})`, paddingTop: IS_WIN ? WIN_BUTTONS_HEIGHT + 1 : 0 }}
+    >
       <div
         className="flex flex-col overflow-hidden rounded-[12px] shadow-2xl"
         style={{
           width,
           height,
-          maxHeight: 'calc(100vh - 40px)',
+          maxHeight: IS_WIN ? `calc(100vh - ${WIN_BUTTONS_HEIGHT + 1 + 20}px)` : 'calc(100vh - 40px)',
           background: 'var(--group-bg)',
           border: '0.5px solid var(--card-border)'
         }}

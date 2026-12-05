@@ -472,7 +472,10 @@ export const en = {
     rdpInputHint:
       'By characters, text is typed in the Mac layout whatever layout the server has. Shortcuts with ⌘, ⌃ or ⌥ are always sent as keys.',
     rdpInputs: { keys: 'By keys', chars: 'By characters (Mac layout)' },
-    toolbarHint: 'Which buttons to show above the list, and in what order.',
+    toolbarHint: 'Enabled buttons appear on the toolbar in this order.',
+    addButton: 'Add button',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
     masterHint:
       'Passwords in the file are always encrypted. Without a master password the key is kept on this Mac; with it, the file can be opened on another Mac if you know the password.',
     enabled: 'On',

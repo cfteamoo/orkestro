@@ -9,6 +9,8 @@ export const winEn: DeepPartial<Strings> = {
   tree: { empty: ['Nothing here yet.', 'Ctrl+Shift+N — new RDP connection.'] },
   home: { noConnections: 'No connections yet. Ctrl+Shift+N — create one.' },
   settings: {
+    // AutoFill, Dictation and Emoji are items of the macOS Edit menu: nothing to say on Windows.
+    languageHint: '',
     files: { editorSystem: 'The default app for the file type' },
     notify: {
       autoDownloadHint: 'Files copied on the server up to this size come to this computer without asking; larger sets wait for Download.',
@@ -46,6 +48,7 @@ export const winRu: DeepPartial<Strings> = {
   tree: { empty: ['Пока пусто.', 'Ctrl+Shift+N — новое RDP-подключение.'] },
   home: { noConnections: 'Подключений пока нет. Ctrl+Shift+N — создать.' },
   settings: {
+    languageHint: '',
     files: { editorSystem: 'Программа по умолчанию для типа файла' },
     notify: {
       autoDownloadHint: 'Файлы, скопированные на сервере, до этого размера попадают на компьютер без вопроса; наборы побольше ждут «Скачать».',

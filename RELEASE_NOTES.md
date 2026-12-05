@@ -1,3 +1,14 @@
+## Orkestro 1.30 — toolbar settings and new defaults
+
+- **Settings → Toolbar → Buttons** lists only the buttons that are on, each with its icon, order
+  arrows and a switch. A button switched off leaves the list; **+ Add button** below brings it back
+  at the end.
+- **New defaults** for a fresh install (settings you already saved stay as they are):
+  - FTP/SFTP → Uploads, if the name is taken: **Ask** (was Replace);
+  - FTP/SFTP → **Show hidden files: on** (was off);
+  - FTP/SFTP → **Transfers at a time: 4** (was 1);
+  - VPN → **Ask before switching: off** (was on).
+
 ## Orkestro 1.29 — safe backup restore
 
 - **A backup that can’t be opened on this Mac is no longer restored.** Before, restoring a backup

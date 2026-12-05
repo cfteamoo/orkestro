@@ -396,11 +396,11 @@ export const DEFAULT_SETTINGS: Settings = {
   showHome: false, // owner's choice
   filesDownloadMode: 'downloads',
   filesDownloadDir: '',
-  filesConflict: 'replace',
+  filesConflict: 'ask', // owner's choice
   filesDoubleClick: 'auto',
   filesEditor: '',
-  filesShowHidden: false,
-  filesParallel: 1,
+  filesShowHidden: true, // owner's choice
+  filesParallel: 4, // owner's choice
   ftpDefaultProtocol: 'explicit',
   terminalTheme: 'dark', // owner's choice
   sshFontSize: 13,
@@ -425,7 +425,7 @@ export const DEFAULT_SETTINGS: Settings = {
   vpnDisconnectOnQuit: true,
   vpnShowInTabBar: true,
   vpnSwitchOthers: true,
-  vpnAskSwitch: true,
+  vpnAskSwitch: false, // owner's choice
   tabCompanyMode: 'same',
   tabCompanyWidth: 'medium',
   tabCompanyPlain: true,

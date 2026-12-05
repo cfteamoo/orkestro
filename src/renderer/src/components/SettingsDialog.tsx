@@ -37,9 +37,11 @@ import { useStore } from '../store'
 import { useT } from '../i18n'
 import type { TabCompanyMode, TabCompanyWidth } from '@shared/tabCompany'
 import { Modal, Card, Row, Toggle, Select, SliderRow } from './ui'
-import { ICON_PALETTE, GearIcon, PaletteIcon, RdpIcon, SshIcon, FtpIcon, GlobeIcon, BellIcon, LockIcon } from '../icons'
+import { ICON_PALETTE, PlusIcon, ChevronUpIcon, ChevronDownIcon, GearIcon, PaletteIcon, RdpIcon, SshIcon, FtpIcon, GlobeIcon, BellIcon, LockIcon } from '../icons'
 import { CUSTOM_COLOR } from '../colors'
 import { IS_WIN } from '../platform'
+import { TOOLBAR_ICON } from './Sidebar'
+import { ContextMenu } from './ContextMenu'
 
 type Section = 'general' | 'appearance' | 'rdp' | 'terminal' | 'files' | 'vpn' | 'notifications' | 'security'
 
@@ -724,25 +726,8 @@ function TabSettings() {
   const off = s.tabCompanyMode === 'never'
   return (
     <Card title={T.title} hint={T.hint}>
-      <Row label={T.company}>
-        <Select<TabCompanyMode>
-          value={s.tabCompanyMode}
-          onChange={(tabCompanyMode) => update({ tabCompanyMode })}
-          options={(['always', 'same', 'never'] as const).map((v) => ({ value: v, label: T.modes[v] }))}
-        />
-      </Row>
-      <Row label={T.width}>
-        <Select<TabCompanyWidth>
-          value={s.tabCompanyWidth}
-          onChange={(tabCompanyWidth) => update({ tabCompanyWidth })}
-          disabled={off}
-          options={(['short', 'medium', 'long', 'full'] as const).map((v) => ({ value: v, label: T.widths[v] }))}
-        />
-      </Row>
-      <Row label={T.plain} end>
-        <Toggle value={s.tabCompanyPlain} onChange={(tabCompanyPlain) => update({ tabCompanyPlain })} disabled={off} />
-      </Row>
-      {/* Orkestro for Windows only: on the Mac tabs follow their titles and the × is on the left. */}
+      {/* Orkestro for Windows only, and first (owner's choice): on the Mac tabs follow their titles
+          and the × is on the left. */}
       {IS_WIN && (
         <>
           <Row label={T.widthMode}>
@@ -761,24 +746,97 @@ function TabSettings() {
           </Row>
         </>
       )}
+      <Row label={T.company}>
+        <Select<TabCompanyMode>
+          value={s.tabCompanyMode}
+          onChange={(tabCompanyMode) => update({ tabCompanyMode })}
+          options={(['always', 'same', 'never'] as const).map((v) => ({ value: v, label: T.modes[v] }))}
+        />
+      </Row>
+      <Row label={T.width}>
+        <Select<TabCompanyWidth>
+          value={s.tabCompanyWidth}
+          onChange={(tabCompanyWidth) => update({ tabCompanyWidth })}
+          disabled={off}
+          options={(['short', 'medium', 'long', 'full'] as const).map((v) => ({ value: v, label: T.widths[v] }))}
+        />
+      </Row>
+      <Row label={T.plain} end>
+        <Toggle value={s.tabCompanyPlain} onChange={(tabCompanyPlain) => update({ tabCompanyPlain })} disabled={off} />
+      </Row>
     </Card>
   )
 }
 
-function ToolbarSettings() {
+/**
+ * Toolbar → Buttons, as in Orkestro X: only the buttons that are on, each with its icon, order
+ * arrows and a switch; a button switched off goes to the Add button menu in the last row.
+ */
+function ToolbarEditor() {
   const L = useT()
   const toolbar = useStore((st) => st.settings.toolbar)
   const update = useStore.getState().updateSettings
   const hidden = ALL_TOOLBAR_BUTTONS.filter((b) => !toolbar.includes(b))
-  const moveBtn = (b: ToolbarButton, dir: -1 | 1) => {
-    const i = toolbar.indexOf(b)
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const move = (i: number, dir: -1 | 1) => {
     const j = i + dir
     if (j < 0 || j >= toolbar.length) return
     const next = [...toolbar]
     ;[next[i], next[j]] = [next[j]!, next[i]!]
     update({ toolbar: next })
   }
-  const all = [...toolbar, ...hidden]
+  const arrow = 'flex h-6 w-6 items-center justify-center rounded-[5px] hover:bg-[var(--hover)] disabled:opacity-30 disabled:hover:bg-transparent'
+  return (
+    <>
+      {toolbar.map((b, i) => (
+        <div key={b} className="flex min-h-[38px] items-center gap-3 px-3 [&+&]:border-t" style={{ borderColor: 'var(--separator)' }}>
+          <span className="flex w-[22px] justify-center">{TOOLBAR_ICON[b]({ size: 16 })}</span>
+          <span className="min-w-0 flex-1">{L.toolbar[b]}</span>
+          <button className={arrow} style={{ color: 'var(--text-2)' }} disabled={i === 0} title={L.settings.moveUp} onClick={() => move(i, -1)}>
+            <ChevronUpIcon size={15} />
+          </button>
+          <button
+            className={arrow}
+            style={{ color: 'var(--text-2)' }}
+            disabled={i === toolbar.length - 1}
+            title={L.settings.moveDown}
+            onClick={() => move(i, 1)}
+          >
+            <ChevronDownIcon size={15} />
+          </button>
+          <Toggle value onChange={() => update({ toolbar: toolbar.filter((x) => x !== b) })} />
+        </div>
+      ))}
+      {hidden.length > 0 && (
+        <div className="border-t px-3 py-[6px]" style={{ borderColor: toolbar.length ? 'var(--separator)' : 'transparent' }}>
+          <button
+            className="flex items-center gap-[6px] rounded-[5px] px-1 py-[3px] hover:bg-[var(--hover)]"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect()
+              setMenu((m) => (m ? null : { x: r.left, y: r.bottom + 4 }))
+            }}
+          >
+            <PlusIcon size={15} />
+            {L.settings.addButton}
+            <ChevronDownIcon size={13} />
+          </button>
+        </div>
+      )}
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={hidden.map((b) => ({ label: L.toolbar[b], onClick: () => update({ toolbar: [...toolbar, b] }) }))}
+        />
+      )}
+    </>
+  )
+}
+
+function ToolbarSettings() {
+  const L = useT()
+  const update = useStore.getState().updateSettings
   const size = useStore((st) => st.settings.toolbarSize)
   const labels = useStore((st) => st.settings.toolbarLabels)
   return (
@@ -796,25 +854,7 @@ function ToolbarSettings() {
         </Row>
       </Card>
       <Card title={L.settings.toolbarButtons} hint={L.settings.toolbarHint}>
-        {all.map((b) => {
-          const shown = toolbar.includes(b)
-          const i = toolbar.indexOf(b)
-          return (
-            <Row key={b} label={L.toolbar[b]} end>
-              {shown && (
-                <>
-                  <button className="mac-button !px-2" disabled={i === 0} onClick={() => moveBtn(b, -1)}>
-                    ↑
-                  </button>
-                  <button className="mac-button !px-2" disabled={i === toolbar.length - 1} onClick={() => moveBtn(b, 1)}>
-                    ↓
-                  </button>
-                </>
-              )}
-              <Toggle value={shown} onChange={(v) => update({ toolbar: v ? [...toolbar, b] : toolbar.filter((x) => x !== b) })} />
-            </Row>
-          )
-        })}
+        <ToolbarEditor />
       </Card>
     </>
   )

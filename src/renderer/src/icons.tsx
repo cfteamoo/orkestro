@@ -22,6 +22,8 @@ import {
   ArrowUp,
   ArrowUpFromLine,
   Bell,
+  ChevronDown,
+  ChevronUp,
   Globe,
   LockKeyhole,
   Palette,
@@ -80,6 +82,8 @@ export const RefreshIcon = make(RefreshCw)
 export const NewFolderIcon = make(FolderPlus)
 export const UploadIcon = make(ArrowUpFromLine)
 export const PlusIcon = make(Plus)
+export const ChevronUpIcon = make(ChevronUp)
+export const ChevronDownIcon = make(ChevronDown)
 export const TrashIcon = make(Trash2)
 export const GearIcon = make(Settings)
 export const MenuIcon = make(MenuLines)
