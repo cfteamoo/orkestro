@@ -379,6 +379,13 @@ Kept up to date for the owner and for future sessions.
   purple, pink, red, orange, yellow, green + own (`migrateThemeColors` turns mint/lavender/sand and
   teal/graphite into own colours; 'accent' still resolves). Standard tab bar `#e1e2e6` on the Mac
   too. The Order card is titled “Connection list”.
+- **1.34 / Windows 0.14.** Keys rule (owner): a key is never deleted, a replaced one goes to
+  `vault.key.old`; the one exception is turning the master password on. `enableMasterPassword`
+  re-encrypts every backup that the current or old keys open (`prepareBackups`: temp file, read
+  back, every secret checked; `commitBackups`: rename), then the file, then deletes `vault.key` and
+  `vault.key.old`. `disableMasterPassword`: one new key, backups the password opens move to it.
+  New `changeMasterPassword(current, new)` (WrongPasswordError on a wrong current one), Settings →
+  Security → Change Password. Windows: the update bar is rendered under the tab bar (`Main below`).
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
   only an explicit choice per connection (Password / Key), no automatic trying of the Mac's
   keys (rejected keys count as failed logins on some servers); the key stays a file in `~/.ssh`

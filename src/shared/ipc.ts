@@ -192,6 +192,8 @@ export interface OrkestroApi {
     reveal(secret: import('./model').Secret): Promise<string | null>
     enableMasterPassword(password: string): Promise<void>
     disableMasterPassword(): Promise<void>
+    /** The current password is checked first (WrongPasswordError). */
+    changeMasterPassword(current: string, password: string): Promise<void>
   }
   updates: {
     check(): Promise<UpdateInfo>
@@ -425,6 +427,7 @@ export const IPC = {
   vaultEncrypt: 'vault:encrypt',
   vaultEnableMaster: 'vault:enable-master',
   vaultDisableMaster: 'vault:disable-master',
+  vaultChangeMaster: 'vault:change-master',
   updatesCheck: 'updates:check',
   rdmPick: 'rdm:pick',
   rdmUnlockShare: 'rdm:unlock-share',

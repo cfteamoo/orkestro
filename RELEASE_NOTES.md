@@ -1,3 +1,16 @@
+## Orkestro 1.34 — master password and backups
+
+- **Turning the master password on now protects the backups too.** Every backup in the backup
+  folder is re-encrypted with the password, each one checked, and only then are this computer’s
+  keys deleted — with the master password on, no key is left on the disk. Before, backups made
+  earlier stayed readable with the key that remained on the disk.
+- **Turning it off** makes one new key and re-encrypts the backups with it.
+- **New: Settings → Security → Change Password.** It asks for the current password and the new one
+  twice; the file and the backups are re-encrypted with the new password.
+- If a backup fails the check, nothing changes and the keys stay. Copies kept outside the backup
+  folder, backups marked “another encryption key” and backups with an older, changed password stay
+  as they are.
+
 ## Orkestro 1.33 — color rows and backups
 
 - **A backup made with an earlier key is restored exactly as it is**, and that key becomes the current

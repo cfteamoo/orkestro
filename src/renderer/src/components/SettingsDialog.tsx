@@ -977,58 +977,93 @@ function Security() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
 
+  const [cur, setCur] = useState('')
+  const [changing, setChanging] = useState(false)
+  // Errors from the main process arrive as "Error invoking remote method …: Error: <text>".
+  const errorText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^.*Error: /, '')
+
+  async function run(work: () => Promise<void>, done: string) {
+    setBusy(true)
+    try {
+      await work()
+      setPw('')
+      setPw2('')
+      setCur('')
+      setChanging(false)
+      setMsg(done)
+    } catch (e) {
+      setMsg(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function enable() {
     if (pw.length < 4) return setMsg(L.settings.tooShort)
     if (pw !== pw2) return setMsg(L.settings.mismatch)
-    setBusy(true)
-    await window.orkestro.vault.enableMasterPassword(pw)
-    useStore.setState((s) => ({ settings: { ...s.settings, masterPassword: true } }))
-    setPw('')
-    setPw2('')
-    setMsg(L.settings.masterOn)
-    setBusy(false)
+    await run(async () => {
+      await window.orkestro.vault.enableMasterPassword(pw)
+      useStore.setState((s) => ({ settings: { ...s.settings, masterPassword: true } }))
+    }, L.settings.masterOn)
   }
 
   async function disable() {
     if (!window.confirm(L.settings.masterOffConfirm)) return
-    setBusy(true)
-    await window.orkestro.vault.disableMasterPassword()
-    useStore.setState((s) => ({ settings: { ...s.settings, masterPassword: false } }))
-    setMsg(L.settings.masterOff)
-    setBusy(false)
+    await run(async () => {
+      await window.orkestro.vault.disableMasterPassword()
+      useStore.setState((s) => ({ settings: { ...s.settings, masterPassword: false } }))
+    }, L.settings.masterOff)
   }
+
+  async function change() {
+    if (pw.length < 4) return setMsg(L.settings.tooShort)
+    if (pw !== pw2) return setMsg(L.settings.mismatch)
+    await run(() => window.orkestro.vault.changeMasterPassword(cur, pw), L.settings.masterChanged)
+  }
+
+  const field = (value: string, set: (v: string) => void, submit: () => void) => (
+    <input
+      type="password"
+      data-own-enter
+      className="mac-field w-full"
+      value={value}
+      onChange={(e) => set(e.target.value)}
+      onKeyDown={(e) => e.key === 'Enter' && !busy && pw && void submit()}
+    />
+  )
 
   return (
     <>
       <Card title={L.app.masterPassword} hint={L.settings.masterHint}>
         {enabled ? (
-          <Row label={L.settings.enabled} end>
-            <button className="mac-button" disabled={busy} onClick={disable}>
-              {L.settings.turnOff}
-            </button>
-          </Row>
+          <>
+            <Row label={L.settings.enabled} end>
+              <span className="flex gap-2">
+                <button className="mac-button" disabled={busy} onClick={() => setChanging((c) => !c)}>
+                  {L.settings.changePassword}
+                </button>
+                <button className="mac-button" disabled={busy} onClick={disable}>
+                  {L.settings.turnOff}
+                </button>
+              </span>
+            </Row>
+            {changing && (
+              <>
+                <Row label={L.settings.currentPassword}>{field(cur, setCur, change)}</Row>
+                <Row label={L.settings.newPassword}>{field(pw, setPw, change)}</Row>
+                <Row label={L.settings.again}>{field(pw2, setPw2, change)}</Row>
+                <Row label="" end>
+                  <button className="mac-button primary" disabled={busy || !cur || !pw} onClick={change}>
+                    {L.settings.changePassword}
+                  </button>
+                </Row>
+              </>
+            )}
+          </>
         ) : (
           <>
-            <Row label={L.settings.password}>
-              <input
-                type="password"
-                data-own-enter
-                className="mac-field w-full"
-                value={pw}
-                onChange={(e) => setPw(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && !busy && pw && void enable()}
-              />
-            </Row>
-            <Row label={L.settings.again}>
-              <input
-                type="password"
-                data-own-enter
-                className="mac-field w-full"
-                value={pw2}
-                onChange={(e) => setPw2(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && !busy && pw && void enable()}
-              />
-            </Row>
+            <Row label={L.settings.password}>{field(pw, setPw, enable)}</Row>
+            <Row label={L.settings.again}>{field(pw2, setPw2, enable)}</Row>
             <Row label="" end>
               <button className="mac-button primary" disabled={busy || !pw} onClick={enable}>
                 {L.settings.turnOn}

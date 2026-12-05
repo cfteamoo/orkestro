@@ -138,11 +138,8 @@ export function App() {
       </div>
     )
 
-  return (
-    <div className="flex h-full">
-      {sidebarVisible && <Sidebar />}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {updateNote && (
+  const updateBanner = updateNote ? (
+
           <div className="flex items-center justify-between gap-3 px-4 py-2 text-[12px]" style={{ background: 'var(--sel-unfocused)' }}>
             <span>{L.app.updateAvailable(updateNote.latest)}</span>
             <span className="flex gap-2">
@@ -150,8 +147,16 @@ export function App() {
               <button className="mac-button" onClick={() => setUpdateNote(null)}>{L.common.later}</button>
             </span>
           </div>
-        )}
-        <Main />
+  ) : null
+
+  return (
+    <div className="flex h-full">
+      {sidebarVisible && <Sidebar />}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Windows: the top row is the tab bar, with Windows' own buttons over its right end; the
+            update note goes under it (Main), so its buttons are never under Windows' buttons. */}
+        {!IS_WIN && updateBanner}
+        <Main below={IS_WIN ? updateBanner : null} />
       </div>
       {editing && editing.kind !== 'folder' && <ConnectionDialog key={editing.id} node={editing as ConnectionNode} />}
       {editing && editing.kind === 'folder' && <FolderDialog key={editing.id} node={editing as FolderNode} />}

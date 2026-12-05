@@ -51,7 +51,8 @@ function connectionStats(nodes: TreeNode[], L: ReturnType<typeof useT>): string 
   return [L.home.total(total), ...parts.filter(([, n]) => n > 0).map(([t, n]) => `${t} ${n}`)].join('  ·  ')
 }
 
-export function Main() {
+/** `below`: shown under the tab bar (Windows: the update note, out from under Windows' buttons). */
+export function Main({ below = null }: { below?: React.ReactNode } = {}) {
   const allTabs = useStore((s) => s.tabs)
   const activeTab = useStore((s) => s.activeTab)
   const activeVpns = useStore((s) => s.activeVpns)
@@ -340,6 +341,7 @@ export function Main() {
           </div>
         )}
       </div>
+      {below}
 
       {tabMenu && <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.tab)} onClose={() => setTabMenu(null)} />}
       {vpnMenu && (

@@ -756,6 +756,9 @@ function registerIpc(): void {
   ipcMain.handle(IPC.vaultEncrypt, (_e, plaintext: string) => vault.encrypt(plaintext))
   ipcMain.handle(IPC.vaultEnableMaster, (_e, password: string) => vault.enableMasterPassword(password))
   ipcMain.handle(IPC.vaultDisableMaster, () => vault.disableMasterPassword())
+  ipcMain.handle(IPC.vaultChangeMaster, (_e, current: string, password: string) =>
+    vault.changeMasterPassword(current, password)
+  )
   ipcMain.handle(IPC.updatesCheck, () => checkForUpdates(app.getVersion()))
   ipcMain.handle(IPC.rdmPick, () => pickRdm(win))
   ipcMain.handle(IPC.rdmImport, (_e, token: string, target: string | null, checked: string[] | null) =>
