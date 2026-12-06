@@ -4,7 +4,7 @@ import { childrenOf, descendantIds } from '@shared/tree'
 import { useStore } from '../store'
 import { NodeIcon, ChevronIcon } from '../icons'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
-import { useIconColor } from '../theme'
+import { useIconColor, useWinStyle } from '../theme'
 import { tr, useT } from '../i18n'
 import { mod, keyLabel } from '../platform'
 
@@ -36,6 +36,7 @@ export function confirmDelete(node: TreeNode, nodes: TreeNode[]): boolean {
 }
 
 export function Tree() {
+  const winStyle = useWinStyle()
   const nodes = useStore((s) => s.nodes)
   const settings = useStore((s) => s.settings)
   const selectedId = useStore((s) => s.selectedId)
@@ -309,12 +310,29 @@ export function Tree() {
             style={{
               height: 'var(--row-h)',
               paddingLeft: 4 + depth * 16,
-              background: active ? 'var(--accent)' : selected ? 'var(--sel-unfocused)' : undefined,
-              color: active ? '#fff' : 'var(--list-text)',
+              // Windows 11 look: a soft grey with the accent bar (drawn below), the text stays as it is.
+              background: winStyle
+                ? active
+                  ? 'var(--win-fill)'
+                  : selected
+                    ? 'var(--win-fill-soft)'
+                    : undefined
+                : active
+                  ? 'var(--accent)'
+                  : selected
+                    ? 'var(--sel-unfocused)'
+                    : undefined,
+              color: active && !winStyle ? '#fff' : 'var(--list-text)',
               outline: isDropInto ? '2px solid var(--accent)' : undefined,
               outlineOffset: -2
             }}
           >
+            {winStyle && active && (
+              <span
+                className="pointer-events-none absolute left-[1px] w-[3px] rounded-full"
+                style={{ top: '25%', bottom: '25%', background: 'var(--accent)' }}
+              />
+            )}
             {drop?.id === node.id && drop.pos !== 'into' && (
               <div
                 className="pointer-events-none absolute right-1 h-[2px] rounded"
@@ -328,7 +346,7 @@ export function Tree() {
             <span
               data-chevron
               className="flex w-[14px] shrink-0 justify-center"
-              style={{ color: active ? '#fff' : 'var(--text-2)' }}
+              style={{ color: active && !winStyle ? '#fff' : 'var(--text-2)' }}
               onMouseDown={(e) => {
                 if (node.kind !== 'folder') return
                 e.stopPropagation()
@@ -344,7 +362,7 @@ export function Tree() {
               size={settings.listIconSize}
               weight={settings.iconWeight}
               live={liveIds.has(node.id)}
-              color={active ? '#fff' : iconColor(node.kind)}
+              color={active && !winStyle ? '#fff' : iconColor(node.kind)}
             />
             {renamingId === node.id ? (
               <RenameField

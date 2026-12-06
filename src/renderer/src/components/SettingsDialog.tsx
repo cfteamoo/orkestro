@@ -339,6 +339,19 @@ function ThemeSettings() {
   const barKeys = Object.keys(TAB_BAR_COLORS) as (keyof typeof TAB_BAR_COLORS)[]
   return (
     <Card title={T.title} hint={T.hint}>
+      {/* Orkestro Classic for Windows only, first (owner's choice, 0.16): Windows 11 or Mac controls. */}
+      {IS_WIN && (
+        <Row label={T.style} hint={T.styleHint}>
+          <Select
+            value={s.uiStyle}
+            options={[
+              { value: 'windows' as const, label: T.styleWindows },
+              { value: 'macos' as const, label: T.styleMac }
+            ]}
+            onChange={(uiStyle) => update({ uiStyle })}
+          />
+        </Row>
+      )}
       {/* Both rows as the icon colours: 10 circles, the same hues in the same columns. */}
       <Row label={T.sidebar} end>
         <NamedSwatches<keyof typeof SIDEBAR_COLORS>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useWinStyle } from '../theme'
 
 export interface MenuItem {
   label: string
@@ -55,6 +56,8 @@ export function ContextMenu({
   // The submenu has the keys (opened with → or Enter), until ← gives them back.
   const [subKeys, setSubKeys] = useState(false)
   const rows = useRef<(HTMLDivElement | null)[]>([])
+  // Windows 11 look (Appearance → Theme → Style): taller rows, a soft grey highlight, 8 px corners.
+  const win = useWinStyle()
 
   const openSub = (i: number, withKeys: boolean) => {
     const el = rows.current[i]
@@ -124,14 +127,14 @@ export function ContextMenu({
       data-context-menu
       // A click in the menu leaves the focus where it was: Copy / Paste act on that field.
       onMouseDown={(e) => e.preventDefault()}
-      className="no-drag fixed z-50 min-w-[200px] rounded-[7px] p-[5px] shadow-xl"
+      className={`no-drag fixed z-50 min-w-[200px] shadow-xl ${win ? 'rounded-[8px] p-[4px]' : 'rounded-[7px] p-[5px]'}`}
       style={{
         left: pos.x,
         top: pos.y,
         width,
-        background: 'color-mix(in srgb, var(--card) 92%, transparent)',
-        backdropFilter: 'blur(20px)',
-        border: '0.5px solid var(--card-border)'
+        background: win ? 'var(--card)' : 'color-mix(in srgb, var(--card) 92%, transparent)',
+        backdropFilter: win ? undefined : 'blur(20px)',
+        border: win ? '1px solid var(--card-border)' : '0.5px solid var(--card-border)'
       }}
     >
       {items.map((it, i) =>
@@ -155,10 +158,19 @@ export function ContextMenu({
               it.onClick?.()
             }}
             title={it.title}
-            className={`flex items-center justify-between gap-6 rounded-[4px] px-2 ${it.wrap ? 'min-h-[22px] py-[3px] leading-[16px]' : 'h-[22px]'}`}
+            className={`flex items-center justify-between gap-6 rounded-[4px] ${win ? 'px-[10px]' : 'px-2'} ${
+              it.wrap ? `${win ? 'min-h-[28px]' : 'min-h-[22px]'} py-[3px] leading-[16px]` : win ? 'h-[28px]' : 'h-[22px]'
+            }`}
             style={{
-              background: hover === i && !it.disabled ? 'var(--accent)' : undefined,
-              color: hover === i && !it.disabled ? '#fff' : it.disabled ? 'var(--text-3)' : it.danger ? '#ff3b30' : 'var(--text)'
+              background: hover === i && !it.disabled ? (win ? 'var(--win-fill)' : 'var(--accent)') : undefined,
+              color:
+                hover === i && !it.disabled && !win
+                  ? '#fff'
+                  : it.disabled
+                    ? 'var(--text-3)'
+                    : it.danger
+                      ? '#ff3b30'
+                      : 'var(--text)'
             }}
           >
             <span

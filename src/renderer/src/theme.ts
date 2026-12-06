@@ -102,8 +102,19 @@ export function tabBarVars(look: TabBarLook): React.CSSProperties {
   }
 }
 
+/** Orkestro Classic for Windows with Appearance → Theme → Style = Windows (the default there). */
+export function useWinStyle(): boolean {
+  const style = useStore((s) => s.settings.uiStyle)
+  return IS_WIN && style !== 'macos'
+}
+
 /** Puts the sidebar's colour on <html> and tells Windows the tab bar's, for its own buttons. */
 export function useChromeEffect(): void {
+  // The Windows 11 look (styles.css, .win-style) for what plain CSS can change.
+  const winStyle = useWinStyle()
+  useEffect(() => {
+    document.documentElement.classList.toggle('win-style', winStyle)
+  }, [winStyle])
   const c = useChromeColors()
   useEffect(() => {
     const root = document.documentElement

@@ -347,6 +347,8 @@ export interface Settings {
   tabCompanyPlain: boolean
   /** Windows: tabs as wide as their titles, or all of one width (180 px). */
   tabWidthMode: 'dynamic' | 'fixed'
+  /** Orkestro Classic for Windows: how controls look — Windows 11 or the Mac's (Appearance → Theme → Style). */
+  uiStyle: 'windows' | 'macos'
   /** Windows: the tab's ×, always shown at the right, or at the left over the icon on hover (as on the Mac). */
   tabCloseSide: 'right' | 'left'
   /** Appearance → Theme: the sidebar's colour (light theme). */
@@ -441,6 +443,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tabCompanyWidth: 'medium',
   tabCompanyPlain: true,
   tabWidthMode: 'dynamic', // owner's choice
+  uiStyle: 'windows', // owner's choice (Windows only; the Mac keeps its own look)
   tabCloseSide: 'right', // owner's choice
   sidebarColor: 'white', // owner's choice (like the left side of Explorer)
   sidebarCustomColor: '',

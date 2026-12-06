@@ -1,3 +1,14 @@
+## Orkestro Classic for Windows 0.16 — Windows 11 style
+
+- **New: Settings → Appearance → Theme → Style** (first in the card): **Windows** (the default) or
+  **macOS** (the look until now).
+- **Windows style:** menus with taller rows, a soft grey highlight and 8 px corners; switches in the
+  accent color with “On / Off”; buttons and fields with 4 px corners, fields with a line underneath
+  that turns into the accent when focused; dialogs with 8 px corners; the selected connection with a
+  soft grey and an accent bar instead of solid blue; thin scroll bars that show under the pointer and
+  widen over the bar itself.
+- Mac unchanged.
+
 ## Orkestro Classic for Windows 0.15 — the new name and a compact ☰ menu
 
 - **Orkestro is now Orkestro Classic** (the new Orkestro for Windows is the WinUI app). It installs to

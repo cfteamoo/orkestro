@@ -203,3 +203,66 @@ select.mac-field {
 [style*='--field-actions'] .mac-field {
   padding-right: var(--field-actions);
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Orkestro Classic for Windows, Appearance → Theme → Style = Windows (the default there): controls
+   as in Windows 11. <html> gets .win-style (theme.ts). Menus, switches and the tree's selection
+   are drawn in their components (useWinStyle); the rest is here.
+   --------------------------------------------------------------------------------------------- */
+:root.win-style {
+  --win-fill: rgba(0, 0, 0, 0.055);
+  --win-fill-soft: rgba(0, 0, 0, 0.035);
+  --win-underline: rgba(0, 0, 0, 0.45);
+}
+:root.win-style.dark {
+  --win-fill: rgba(255, 255, 255, 0.08);
+  --win-fill-soft: rgba(255, 255, 255, 0.05);
+  --win-underline: rgba(255, 255, 255, 0.55);
+}
+/* Fields: 4 px corners, a line underneath that turns into the accent when focused. */
+.win-style .mac-field {
+  border-radius: 4px;
+  height: 28px;
+  padding: 4px 9px;
+  border-bottom-color: var(--win-underline);
+}
+.win-style .mac-field:focus {
+  border-color: var(--field-border);
+  border-bottom: 2px solid var(--accent);
+  box-shadow: none;
+  padding-bottom: 3px;
+}
+/* Buttons: 4 px corners, a slightly darker bottom edge, no Mac shadow. */
+.win-style .mac-button {
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 4px;
+  box-shadow: none;
+  border-bottom-color: color-mix(in srgb, var(--field-border) 60%, #000 25%);
+}
+.win-style .mac-button:hover:not(:disabled) {
+  filter: brightness(0.97);
+}
+/* Dialogs: 8 px corners. */
+.win-style [data-modal] > div {
+  border-radius: 8px;
+}
+/* Scroll bars: a thin line over the area under the pointer (and while scrolling), wider under the
+   pointer itself. */
+.win-style ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.win-style ::-webkit-scrollbar-thumb {
+  background-color: rgba(128, 128, 128, calc(0.6 * var(--sb-alpha, 0)));
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 4px;
+}
+.win-style *:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(128, 128, 128, 0.55);
+}
+.win-style ::-webkit-scrollbar-thumb:hover {
+  border-width: 1px;
+  background-color: rgba(128, 128, 128, 0.75);
+}

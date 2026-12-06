@@ -394,6 +394,10 @@ Kept up to date for the owner and for future sessions.
   (except the shared file format words). No data migration (owner re-imports). Windows ☰ menu is
   drawn by the window (`ContextMenu` with keys; items from `popupMenuEntries`, run by
   `clickPopupItem`, roles included).
+- **Windows 0.16 — Style.** `uiStyle` 'windows' (default) | 'macos', Windows only (Appearance → Theme,
+  first row). `useWinStyle()`; `<html>.win-style` (useChromeEffect) drives CSS for fields, buttons,
+  dialogs and scroll bars (styles.css end); `Toggle`, `ContextMenu` and the tree's selection draw the
+  Windows 11 look themselves. The Mac never gets .win-style.
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
   only an explicit choice per connection (Password / Key), no automatic trying of the Mac's
   keys (rejected keys count as failed logins on some servers); the key stays a file in `~/.ssh`

@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect } from 'react'
 import { ResetIcon } from '../icons'
 import { useT } from '../i18n'
 import { mod, IS_WIN } from '../platform'
+import { useWinStyle } from '../theme'
 import { MODAL_DIM, WIN_BUTTONS_HEIGHT } from '@shared/winTitleBar'
 
 // Windows draws its own minimize / maximize / close over the window, out of reach of the dialog
@@ -221,6 +222,36 @@ export function SliderRow({
 }
 
 export function Toggle({ value, onChange, disabled }: { value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  const winStyle = useWinStyle()
+  const L = useT()
+  if (winStyle) {
+    // Windows 11: "On / Off" at the left; on — the accent with a white knob at the right; off — an
+    // outline with a grey knob at the left.
+    return (
+      <button
+        role="switch"
+        aria-checked={value}
+        disabled={disabled}
+        onClick={() => onChange(!value)}
+        className="flex shrink-0 items-center gap-[10px]"
+        style={{ opacity: disabled ? 0.4 : 1, color: 'var(--text)' }}
+      >
+        <span className="min-w-[38px] text-right">{value ? L.settings.switchOn : L.settings.switchOff}</span>
+        <span
+          className="relative h-[20px] w-[40px] rounded-full transition-colors"
+          style={{
+            background: value ? 'var(--accent)' : 'transparent',
+            border: value ? '1px solid var(--accent)' : '1px solid var(--win-underline)'
+          }}
+        >
+          <span
+            className="absolute top-[3px] h-[12px] w-[12px] rounded-full transition-[left]"
+            style={{ left: value ? 23 : 3, background: value ? '#fff' : 'var(--text-2)' }}
+          />
+        </span>
+      </button>
+    )
+  }
   return (
     <button
       role="switch"
