@@ -11,9 +11,9 @@ import { parseVaultFile, serializeVaultFile, type VaultFile } from './format'
 import { T } from '../i18n'
 
 export interface VaultPaths {
-  /** ~/Documents/Orkestro/Connections.orkestro */
+  /** ~/Documents/Orkestro Classic/Connections.orkestro */
   vault: string
-  /** ~/Library/Application Support/Orkestro/vault.key — the key when no master password is set. */
+  /** ~/Library/Application Support/Orkestro Classic/vault.key — the key when no master password is set. */
   keyFile: string
   /** Backup folder next to the file. */
   backupDir: string

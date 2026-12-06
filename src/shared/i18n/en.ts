@@ -26,7 +26,7 @@ export const en = {
 
   menu: {
     title: 'Menu',
-    about: 'About Orkestro',
+    about: 'About Orkestro Classic',
     checkUpdates: 'Check for Updates…',
     settings: 'Settings…',
     file: 'File',
@@ -50,12 +50,12 @@ export const en = {
     fontSmaller: 'Smaller Terminal Text',
     fontReset: 'Actual Size Terminal Text',
     showLog: 'Show Log',
-    github: 'Orkestro on GitHub',
+    github: 'Orkestro Classic on GitHub',
     services: 'Services',
-    hide: 'Hide Orkestro',
+    hide: 'Hide Orkestro Classic',
     hideOthers: 'Hide Others',
     showAll: 'Show All',
-    quit: 'Quit Orkestro',
+    quit: 'Quit Orkestro Classic',
     exit: 'Exit',
     closeWindow: 'Close Window',
     undo: 'Undo',
@@ -174,8 +174,8 @@ export const en = {
     backupWhy: { 'no-space': 'no space on the disk', 'no-access': 'no access to the folder', other: 'write error' },
     today: (time: string) => `today, ${time}`,
     yesterday: (time: string) => `yesterday, ${time}`,
-    version: (v: string) => `Orkestro ${v}`,
-    latest: (v: string) => `Orkestro ${v}, latest version`,
+    version: (v: string) => `Orkestro Classic ${v}`,
+    latest: (v: string) => `Orkestro Classic ${v}, latest version`,
     updateAvailable: (v: string) => `Version ${v} is available`,
     vpnOn: (names: string) => `connected (${names})`,
     vpnOff: 'VPN: not connected'
@@ -274,7 +274,7 @@ export const en = {
     exportDone: 'Export complete',
     saved: (n: number) => `File saved. Passwords written: ${n}.`,
     protectedFile:
-      'This .rdm file was exported from Remote Desktop Manager with a password, and Orkestro cannot open such files. In RDM, export again without a password: passwords are still transferred.'
+      'This .rdm file was exported from Remote Desktop Manager with a password, and Orkestro Classic cannot open such files. In RDM, export again without a password: passwords are still transferred.'
   },
 
   backup: {
@@ -419,10 +419,10 @@ export const en = {
     vpnHint:
       'VPN is set on a folder (folder Properties). Here: what to do with a VPN that sessions go through, even one connected by hand.',
     vpnAfterLast: 'Disconnect after the last session',
-    vpnOnQuit: 'Disconnect when Orkestro quits',
+    vpnOnQuit: 'Disconnect when Orkestro Classic quits',
     vpnShowInTabBar: 'Show in the tab bar',
     vpnSwitchOthers: 'Disconnect another company’s VPN',
-    vpnSwitchOthersHint: 'Before a company’s VPN comes up. Off: Orkestro only connects the VPN it needs; macOS may still drop the other one itself.',
+    vpnSwitchOthersHint: 'Before a company’s VPN comes up. Off: Orkestro Classic only connects the VPN it needs; macOS may still drop the other one itself.',
     vpnAskSwitch: 'Ask before switching',
     connectionList: 'Connection list',
     themeColors: {
@@ -481,9 +481,9 @@ export const en = {
       filesPanel: 'Transfers panel',
       filesPanelHint: 'The list of transfers under the files in FTP and SFTP tabs. Errors always show.',
       downloadDone: 'Notify when a download finishes',
-      downloadDoneHint: 'A macOS notification while Orkestro is in the background.',
+      downloadDoneHint: 'A macOS notification while Orkestro Classic is in the background.',
       dock: 'Progress on the Dock icon',
-      dockHint: 'A bar on the Orkestro icon while files are copied.'
+      dockHint: 'A bar on the Orkestro Classic icon while files are copied.'
     },
     terminalHint: 'SSH terminal colors. A connection can choose its own in its properties.',
     termThemes: { app: 'Same as the app', dark: 'Always dark', light: 'Always light' },
@@ -527,7 +527,7 @@ export const en = {
     location: 'Location',
     showInFinder: 'Show in Finder',
     updatesHint:
-      'New versions are published on GitHub Releases. To install: download the .dmg and drag Orkestro to Applications.',
+      'New versions are published on GitHub Releases. To install: download the .dmg and drag Orkestro Classic to Applications.',
     checkOnLaunch: 'Check at launch',
     checkNow: 'Check now',
     check: 'Check',
@@ -563,7 +563,7 @@ export const en = {
     addressWhat: 'Address',
     port: 'Port',
     termTheme: 'Terminal theme',
-    loginHint: 'If the username or password is not set, Orkestro asks for it when connecting.',
+    loginHint: 'If the username or password is not set, Orkestro Classic asks for it when connecting.',
     user: 'Username',
     userPlaceholderRdp: 'DOMAIN\\user or user',
     copyUser: 'Copy Username',
@@ -580,7 +580,7 @@ export const en = {
     pwWhat: 'Password',
     keyboardHint: 'What is sent to the server when Mac modifier keys are pressed.',
     vpnHint:
-      'Before connecting, Orkestro brings up this VPN and waits for it. VPN is set on the folder; here you can go without it or choose another.',
+      'Before connecting, Orkestro Classic brings up this VPN and waits for it. VPN is set on the folder; here you can go without it or choose another.',
     vpnFolder: (name: string | null) => `Same as folder (${name ?? 'none'})`,
     vpnNone: 'No VPN',
     vpnCustom: 'Another VPN',
@@ -769,7 +769,7 @@ export const en = {
     mismatch: 'The name in the certificate doesn’t match the connection address.',
     certRenewed:
       'Certificates are renewed every few months (Windows about every six) — then all is well. If you didn’t expect it, check with the administrator.',
-    firstKey: 'Orkestro doesn’t know this server’s key yet. If in doubt, compare the fingerprint with the administrator.',
+    firstKey: 'Orkestro Classic doesn’t know this server’s key yet. If in doubt, compare the fingerprint with the administrator.',
     keyChanged: 'This happens after a server is reinstalled. If you didn’t expect it, don’t connect and check with the administrator.',
     issuedTo: 'Issued to',
     issuedBy: 'Issued by',

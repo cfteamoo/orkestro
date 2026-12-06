@@ -1,4 +1,5 @@
-import { Menu, shell, type MenuItemConstructorOptions } from 'electron'
+import { Menu, shell, type BrowserWindow, type MenuItem, type MenuItemConstructorOptions } from 'electron'
+import { formatAccelerator, type AppMenuEntry } from '@shared/menuText'
 import type { MenuCommand } from '@shared/ipc'
 import { REPO_URL } from '@shared/ipc'
 import { T } from './i18n'
@@ -26,7 +27,7 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
   const editKey = IS_MAC ? {} : { registerAccelerator: false }
   const template: MenuItemConstructorOptions[] = [
     ...((IS_MAC ? [{
-      label: 'Orkestro',
+      label: 'Orkestro Classic',
       // About is in the Help menu.
       submenu: [
         { label: M.settings, accelerator: 'Cmd+,', click: () => send('settings') },
@@ -150,9 +151,49 @@ export function buildMenu(send: (cmd: MenuCommand) => void): void {
 
 let popup: Menu | null = null
 
-/** Orkestro for Windows: the menu of the ☰ button (the window has no menu row). */
+/** Orkestro Classic for Windows: the menu of the ☰ button (the window has no menu row). */
 export function popupMenu(): Menu | null {
   return popup
+}
+
+/**
+ * The ☰ menu as the window draws it (like the context menus, not Electron's own menu, which on
+ * Windows looks like Chrome's). Hidden items are left out; ids are paths in the menu.
+ */
+export function popupMenuEntries(menu: Menu | null = popup): AppMenuEntry[] {
+  const walk = (items: MenuItem[], prefix: string): AppMenuEntry[] => {
+    const out: AppMenuEntry[] = []
+    items.forEach((it, i) => {
+      if (!it.visible) return
+      if (it.type === 'separator') {
+        if (out.length && out[out.length - 1] !== 'separator') out.push('separator')
+        return
+      }
+      const id = prefix ? `${prefix}.${i}` : String(i)
+      out.push({
+        id,
+        label: it.label,
+        shortcut: formatAccelerator(it.accelerator),
+        enabled: it.enabled,
+        submenu: it.submenu ? walk(it.submenu.items, id) : undefined
+      })
+    })
+    while (out[out.length - 1] === 'separator') out.pop()
+    return out
+  }
+  return menu ? walk(menu.items, '') : []
+}
+
+/** Run the ☰ menu item at this path, as a click on it would (roles included: copy, paste, quit…). */
+export function clickPopupItem(id: string, win: BrowserWindow, menu: Menu | null = popup): void {
+  let items = menu?.items
+  let item: MenuItem | undefined
+  for (const part of id.split('.')) {
+    item = items?.[Number(part)]
+    items = item?.submenu?.items
+  }
+  if (!item || !item.enabled || item.submenu) return
+  item.click(undefined, win, win.webContents)
 }
 
 /**

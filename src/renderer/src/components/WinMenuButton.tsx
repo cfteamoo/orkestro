@@ -1,28 +1,77 @@
-// Orkestro for Windows: the ☰ button that opens the app menu (the window has no menu row, like
-// Chrome). Alt pressed and released alone opens it too, as Alt opens a menu row in Windows apps.
+// Orkestro Classic for Windows: the ☰ button that opens the app menu (the window has no menu row).
+// Alt pressed and released alone opens it too, as Alt opens a menu row in Windows apps. The menu is
+// drawn by the window like the context menus (owner's choice, 0.15); its items come from the app
+// menu the main process builds, so names, shortcuts and what they do stay the same.
 
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MenuIcon } from '../icons'
 import { useT } from '../i18n'
+import { ContextMenu, type MenuEntry } from './ContextMenu'
+import type { AppMenuEntry } from '@shared/menuText'
 
-/** Open the menu under the visible ☰ button. */
-function openMenu(button: HTMLElement): void {
-  const r = button.getBoundingClientRect()
-  window.orkestro.app.popupMenu(r.left, r.bottom + 2)
+const OPEN = 'orkestro-open-menu'
+
+/** Open the menu under this ☰ button; `keyboard` (Alt): the first item starts highlighted. */
+function openMenu(button: HTMLElement, keyboard: boolean): void {
+  button.dispatchEvent(new CustomEvent(OPEN, { detail: { keyboard } }))
+}
+
+function toEntries(items: AppMenuEntry[]): MenuEntry[] {
+  return items.map((it) =>
+    it === 'separator'
+      ? 'separator'
+      : {
+          label: it.label,
+          shortcut: it.shortcut,
+          disabled: !it.enabled,
+          submenu: it.submenu ? toEntries(it.submenu) : undefined,
+          onClick: it.submenu ? undefined : () => window.orkestro.app.menuClick(it.id)
+        }
+  )
 }
 
 export function WinMenuButton({ size, width, height }: { size: number; width: number; height: number }) {
   const L = useT()
+  const ref = useRef<HTMLButtonElement>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuEntry[]; keyboard: boolean } | null>(null)
+
+  useEffect(() => {
+    const button = ref.current
+    if (!button) return
+    const onOpen = (e: Event) => {
+      const keyboard = !!(e as CustomEvent<{ keyboard: boolean }>).detail?.keyboard
+      const r = button.getBoundingClientRect()
+      void window.orkestro.app.menuEntries().then((items) => setMenu({ x: r.left, y: r.bottom + 2, items: toEntries(items), keyboard }))
+    }
+    button.addEventListener(OPEN, onOpen)
+    return () => button.removeEventListener(OPEN, onOpen)
+  }, [])
+
   return (
-    <button
-      data-win-menu=""
-      title={L.menu.title}
-      onClick={(e) => openMenu(e.currentTarget)}
-      className="no-drag mr-auto flex shrink-0 items-center justify-center rounded-[6px] hover:bg-[var(--hover)]"
-      style={{ width, height, color: 'var(--text)' }}
-    >
-      <MenuIcon size={size} />
-    </button>
+    <>
+      <button
+        ref={ref}
+        data-win-menu=""
+        data-menu-anchor=""
+        title={L.menu.title}
+        // A second click on ☰ closes the open menu.
+        onClick={(e) => (menu ? setMenu(null) : openMenu(e.currentTarget, false))}
+        className="no-drag mr-auto flex shrink-0 items-center justify-center rounded-[6px] hover:bg-[var(--hover)]"
+        style={{ width, height, color: 'var(--text)' }}
+      >
+        <MenuIcon size={size} />
+      </button>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={menu.items}
+          keys
+          keyboard={menu.keyboard}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </>
   )
 }
 
@@ -42,10 +91,11 @@ export function useAltOpensMenu(enabled: boolean): void {
       alone = false
       const active = document.activeElement
       if (active?.closest('canvas, .xterm')) return
+      if (document.querySelector('[data-context-menu]')) return // a menu is open already
       const button = [...document.querySelectorAll<HTMLElement>('[data-win-menu]')].find((b) => b.offsetParent !== null)
       if (button) {
         e.preventDefault()
-        openMenu(button)
+        openMenu(button, true)
       }
     }
     window.addEventListener('keydown', down, true)

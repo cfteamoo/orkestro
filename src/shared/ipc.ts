@@ -1,5 +1,6 @@
 // Contract between main and renderer. The renderer only sees this API (via preload), no Node.
 
+import type { AppMenuEntry } from './menuText'
 import type { FilesProto, RemoteEntry } from './files'
 import type { TreeNode, Settings } from './model'
 
@@ -171,6 +172,10 @@ export interface OrkestroApi {
     keysToMenu(): void
     /** Windows: open the app menu (the ☰ button) at this point of the window. */
     popupMenu(x: number, y: number): void
+    /** Windows: the ☰ menu's items, drawn by the window. */
+    menuEntries(): Promise<AppMenuEntry[]>
+    /** Windows: run the ☰ menu item with this id. */
+    menuClick(id: string): void
     /** Windows: a dialog opened (true) or the last one closed (false). */
     dialogShown(open: boolean): void
     /** Windows: the tab bar's colour (#rrggbb), or null for the standard one. */
@@ -412,6 +417,8 @@ export const IPC = {
   copyText: 'app:copy-text',
   keysToMenu: 'app:keys-to-menu',
   popupMenu: 'app:popup-menu',
+  menuEntries: 'app:menu-entries',
+  menuClick: 'app:menu-click',
   dialogShown: 'app:dialog-shown',
   tabBarColor: 'app:tab-bar-color',
   vaultCopyPassword: 'vault:copy-password',

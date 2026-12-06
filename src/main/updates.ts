@@ -70,7 +70,7 @@ export async function checkForUpdates(current: string, windows = process.platfor
   const api = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`
   try {
     const res = await fetch(api, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Orkestro' }
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Orkestro Classic' }
     })
     if (res.status === 404) {
       return {
@@ -99,7 +99,7 @@ export async function checkForUpdates(current: string, windows = process.platfor
 async function checkWindows(current: string): Promise<UpdateInfo> {
   const api = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases?per_page=50`
   try {
-    const res = await fetch(api, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Orkestro' } })
+    const res = await fetch(api, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Orkestro Classic' } })
     if (!res.ok) return { ok: false, current, error: T().updates.githubStatus(res.status) }
     const r = pickWindowsRelease((await res.json()) as Release[])
     if (!r) return { ok: false, current, error: T().updates.noReleases, url: `${REPO_URL}/releases` }

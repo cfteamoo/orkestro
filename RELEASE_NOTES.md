@@ -1,3 +1,16 @@
+## Orkestro Classic 1.35 — the new name
+
+- **Orkestro is now Orkestro Classic** (the native apps are Orkestro X on the Mac and the new
+  Orkestro for Windows). The app installs as **Orkestro Classic.app**; the old Orkestro.app stays —
+  delete it yourself.
+- **Its own folders:** `~/Documents/Orkestro Classic` (connections and backups),
+  `~/Library/Application Support/Orkestro Classic`, `~/Library/Logs/Orkestro Classic`. **Your
+  connections are not moved:** Orkestro Classic starts empty — import them (Import, or a
+  `.orkestro-share` file). The old `~/Documents/Orkestro` folder and its backups stay where they are.
+- The app’s id is now `com.cfteamoo.orkestro-classic`: macOS asks for the notifications permission
+  again.
+- `.orkestro` and `.orkestro-share` files are unchanged and open in every Orkestro app.
+
 ## Orkestro 1.34 — master password and backups
 
 - **Turning the master password on now protects the backups too.** Every backup in the backup

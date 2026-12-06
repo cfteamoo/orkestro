@@ -14,9 +14,9 @@ export const winEn: DeepPartial<Strings> = {
     files: { editorSystem: 'The default app for the file type' },
     notify: {
       autoDownloadHint: 'Files copied on the server up to this size come to this computer without asking; larger sets wait for Download.',
-      downloadDoneHint: 'A Windows notification while Orkestro is in the background.',
+      downloadDoneHint: 'A Windows notification while Orkestro Classic is in the background.',
       dock: 'Progress on the taskbar button',
-      dockHint: 'A bar on Orkestro’s taskbar button while files are copied.'
+      dockHint: 'A bar on Orkestro Classic’s taskbar button while files are copied.'
     },
     fontSizeHint: 'Also Ctrl+= and Ctrl+− in a terminal tab.',
     rdpInputHint: 'By characters, text is typed in this computer’s layout whatever layout the server has. Shortcuts with Ctrl, Alt or Win are always sent as keys.',
@@ -28,8 +28,8 @@ export const winEn: DeepPartial<Strings> = {
     showInFinder: 'Show in Explorer',
     retinaHint:
       'High DPI: the server gets the full resolution of a high-resolution screen — thin, sharp text. More network traffic (4× the pixels). The size of things follows Picture scale.',
-    vpnSwitchOthersHint: 'Before a company’s VPN comes up. Off: Orkestro only connects the VPN it needs; Windows may still keep the other one.',
-    updatesHint: 'New versions are published on GitHub Releases (Orkestro for Windows). To install: download the installer and run it.'
+    vpnSwitchOthersHint: 'Before a company’s VPN comes up. Off: Orkestro Classic only connects the VPN it needs; Windows may still keep the other one.',
+    updatesHint: 'New versions are published on GitHub Releases (Orkestro Classic for Windows). To install: download the installer and run it.'
   },
   vault: {
     noKey:
@@ -52,9 +52,9 @@ export const winRu: DeepPartial<Strings> = {
     files: { editorSystem: 'Программа по умолчанию для типа файла' },
     notify: {
       autoDownloadHint: 'Файлы, скопированные на сервере, до этого размера попадают на компьютер без вопроса; наборы побольше ждут «Скачать».',
-      downloadDoneHint: 'Уведомление Windows, когда Orkestro в фоне.',
+      downloadDoneHint: 'Уведомление Windows, когда Orkestro Classic в фоне.',
       dock: 'Прогресс на кнопке в панели задач',
-      dockHint: 'Полоска на кнопке Orkestro в панели задач, пока копируются файлы.'
+      dockHint: 'Полоска на кнопке Orkestro Classic в панели задач, пока копируются файлы.'
     },
     fontSizeHint: 'Ещё Ctrl+= и Ctrl+− во вкладке терминала.',
     rdpInputHint: 'По символам текст печатается в раскладке этого компьютера, какая бы раскладка ни была на сервере. Сочетания с Ctrl, Alt или Win всегда передаются клавишами.',
@@ -66,8 +66,8 @@ export const winRu: DeepPartial<Strings> = {
     showInFinder: 'Показать в Проводнике',
     retinaHint:
       'High DPI: сервер получает полное разрешение экрана высокой чёткости — текст тонкий и резкий. Нагрузка на сеть выше (пикселей в 4 раза больше). Размер элементов задаёт «Масштаб картинки».',
-    vpnSwitchOthersHint: 'Перед подключением VPN компании. Выключено: Orkestro только подключает нужный VPN, а старый Windows может оставить подключённым.',
-    updatesHint: 'Новые версии публикуются в GitHub Releases (Orkestro for Windows). Установка — скачать установщик и запустить.'
+    vpnSwitchOthersHint: 'Перед подключением VPN компании. Выключено: Orkestro Classic только подключает нужный VPN, а старый Windows может оставить подключённым.',
+    updatesHint: 'Новые версии публикуются в GitHub Releases (Orkestro Classic for Windows). Установка — скачать установщик и запустить.'
   },
   vault: {
     noKey:

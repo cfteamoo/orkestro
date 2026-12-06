@@ -1,6 +1,10 @@
-# Orkestro
+# Orkestro Classic
 
-Connection manager (RDP, SSH) for macOS on Apple Silicon.
+Connection manager (RDP, SSH, SFTP/FTP) for macOS on Apple Silicon and for Windows, built with
+Electron. It was called Orkestro until 1.35 / Windows 0.15. The native apps are Orkestro X (macOS,
+[cfteamoo/orkestro-x](https://github.com/cfteamoo/orkestro-x)) and Orkestro for Windows (WinUI,
+[cfteamoo/orkestro-w](https://github.com/cfteamoo/orkestro-w)); all of them open `.orkestro` and
+`.orkestro-share` files.
 
 ## Development
 
@@ -35,6 +39,6 @@ don't need Homebrew.
 - `src/shared` — shared types and pure logic (tree, inheritance, RDP options, VPN parsing, .rdm).
 - `native/rdp-helper` — RDP helper process on FreeRDP 3 (one per session), its build and bundling.
 
-Connections file: `~/Documents/Orkestro/Connections.orkestro` (JSON). Passwords are encrypted with
-AES-256-GCM; the key is in `~/Library/Application Support/Orkestro/vault.key` or, with a master
+Connections file: `~/Documents/Orkestro Classic/Connections.orkestro` (JSON). Passwords are encrypted with
+AES-256-GCM; the key is in `~/Library/Application Support/Orkestro Classic/vault.key` or, with a master
 password, derived from it (Argon2id).

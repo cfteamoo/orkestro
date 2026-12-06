@@ -1,6 +1,6 @@
-# Orkestro for Windows: build the installer and publish it as a pre-release.
+# Orkestro Classic for Windows: build the installer and publish it as a pre-release.
 # Trigger: a push to main with a new version in windows/VERSION (0.N → release win-v0.N,
-# "Orkestro for Windows 0.N"). If that release exists, nothing is built.
+# "Orkestro Classic for Windows 0.N"). If that release exists, nothing is built.
 # The macOS release (release.yml) is separate: its own version, its own queue.
 name: Release Windows
 
@@ -61,16 +61,16 @@ jobs:
       # The app's version on Windows is the Windows one (0.N.0): the About window and the update
       # check use it. Only in this build, never committed.
       - name: Version
-        # The description is what Task Manager shows: just "Orkestro" on Windows.
+        # The description is what Task Manager shows: just "Orkestro Classic" on Windows.
         run: |
           npm pkg set version="${{ needs.check.outputs.version }}.0"
-          npm pkg set description="Orkestro"
+          npm pkg set description="Orkestro Classic"
 
       - name: Build
         run: npm run build
 
       # RDP: FreeRDP from MSYS2 (UCRT64), the helper built with MinGW gcc and bundled with its DLLs
-      # (native/rdp-helper/dist → resources\rdp in the app); orkestro-vpn.exe → resources\vpn.
+      # (native/rdp-helper/dist → resources\rdp in the app); orkestro-classic-vpn.exe → resources\vpn.
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -86,8 +86,8 @@ jobs:
         run: |
           pacman -Q mingw-w64-ucrt-x86_64-freerdp
           cd native/rdp-helper
-          CC=gcc ./build.sh build/orkestro-rdp-helper.exe
-          ./bundle_win.sh build/orkestro-rdp-helper.exe dist
+          CC=gcc ./build.sh build/orkestro-classic-rdp-helper.exe
+          ./bundle_win.sh build/orkestro-classic-rdp-helper.exe dist
 
       - name: Build VPN connector
         shell: msys2 {0}
@@ -126,6 +126,6 @@ jobs:
           test -s notes.md || cp windows/RELEASE_NOTES.md notes.md
           gh release create "$TAG" release/*.exe \
             --target "$GITHUB_SHA" \
-            --title "Orkestro for Windows $VERSION" \
+            --title "Orkestro Classic for Windows $VERSION" \
             --prerelease \
             --notes-file notes.md

@@ -25,14 +25,69 @@ interface Props {
   alignRight?: boolean
   /** Fixed width in px (for items that wrap). */
   width?: number
+  /**
+   * Arrow keys, Enter, → and ← move through the menu and its submenus (the ☰ menu on Windows).
+   * With `keyboard`, the first item starts highlighted (opened with Alt).
+   */
+  keys?: boolean
+  keyboard?: boolean
 }
 
+const selectable = (it: MenuEntry | undefined): it is MenuItem => !!it && it !== 'separator' && !it.disabled
+
 /** macOS-style context menu: the highlighted item is solid accent with white text. */
-export function ContextMenu({ x, y, items, onClose, nested, alignRight, width }: Props & { nested?: boolean }) {
+export function ContextMenu({
+  x,
+  y,
+  items,
+  onClose,
+  nested,
+  alignRight,
+  width,
+  keys,
+  keyboard,
+  onBack
+}: Props & { nested?: boolean; onBack?: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x, y })
-  const [hover, setHover] = useState<number | null>(null)
+  const [hover, setHover] = useState<number | null>(() => (keyboard ? items.findIndex(selectable) : null))
   const [sub, setSub] = useState<{ index: number; x: number; y: number } | null>(null)
+  // The submenu has the keys (opened with → or Enter), until ← gives them back.
+  const [subKeys, setSubKeys] = useState(false)
+  const rows = useRef<(HTMLDivElement | null)[]>([])
+
+  const openSub = (i: number, withKeys: boolean) => {
+    const el = rows.current[i]
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    setSub({ index: i, x: r.right + 2, y: r.top - 5 })
+    setSubKeys(withKeys)
+  }
+
+  useEffect(() => {
+    if (!keys || subKeys) return
+    const onKey = (e: KeyboardEvent) => {
+      const step = (dir: 1 | -1) => {
+        for (let n = 1, i = hover ?? (dir > 0 ? -1 : items.length); n <= items.length; n++) {
+          const j = (i + dir * n + items.length * 2) % items.length
+          if (selectable(items[j])) return setHover(j)
+        }
+      }
+      const it = hover === null ? undefined : items[hover]
+      if (e.key === 'ArrowDown') step(1)
+      else if (e.key === 'ArrowUp') step(-1)
+      else if ((e.key === 'ArrowRight' || e.key === 'Enter') && selectable(it) && it.submenu) openSub(hover!, true)
+      else if (e.key === 'Enter' && selectable(it)) {
+        onClose()
+        it.onClick?.()
+      } else if (e.key === 'ArrowLeft' && onBack) onBack()
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [keys, subKeys, hover, items, onClose, onBack])
 
   useEffect(() => {
     const el = ref.current
@@ -48,8 +103,9 @@ export function ContextMenu({ x, y, items, onClose, nested, alignRight, width }:
       onClose()
     }
     const down = (e: MouseEvent) => {
-      // Clicks inside any menu (this one or its submenu) don't close it.
-      if (!(e.target as HTMLElement).closest?.('[data-context-menu]')) onClose()
+      // Clicks inside any menu (this one or its submenu) don't close it, nor on the button that
+      // opened it (data-menu-anchor: it closes the menu itself, instead of opening it again).
+      if (!(e.target as HTMLElement).closest?.('[data-context-menu], [data-menu-anchor]')) onClose()
     }
     if (nested) return // the top menu handles closing
     window.addEventListener('mousedown', down)
@@ -66,6 +122,8 @@ export function ContextMenu({ x, y, items, onClose, nested, alignRight, width }:
     <div
       ref={ref}
       data-context-menu
+      // A click in the menu leaves the focus where it was: Copy / Paste act on that field.
+      onMouseDown={(e) => e.preventDefault()}
       className="no-drag fixed z-50 min-w-[200px] rounded-[7px] p-[5px] shadow-xl"
       style={{
         left: pos.x,
@@ -82,12 +140,13 @@ export function ContextMenu({ x, y, items, onClose, nested, alignRight, width }:
         ) : (
           <div
             key={i}
-            onMouseEnter={(e) => {
+            ref={(el) => {
+              rows.current[i] = el
+            }}
+            onMouseEnter={() => {
               setHover(i)
-              if (it.submenu && !it.disabled) {
-                const r = e.currentTarget.getBoundingClientRect()
-                setSub({ index: i, x: r.right + 2, y: r.top - 5 })
-              } else setSub(null)
+              if (it.submenu && !it.disabled) openSub(i, false)
+              else setSub(null)
             }}
             onMouseLeave={() => !it.submenu && setHover(null)}
             onMouseUp={() => {
@@ -120,7 +179,22 @@ export function ContextMenu({ x, y, items, onClose, nested, alignRight, width }:
         const it = items[sub.index]
         return it && it !== 'separator' && it.submenu ? (
           // Portal: the menu's backdrop-filter would otherwise position the submenu relative to it.
-          createPortal(<ContextMenu nested x={sub.x} y={sub.y} items={it.submenu} onClose={onClose} />, document.body)
+          createPortal(
+            <ContextMenu
+              nested
+              x={sub.x}
+              y={sub.y}
+              items={it.submenu}
+              onClose={onClose}
+              keys={keys && subKeys}
+              keyboard={subKeys}
+              onBack={() => {
+                setSub(null)
+                setSubKeys(false)
+              }}
+            />,
+            document.body
+          )
         ) : null
       })()}
     </div>

@@ -1,17 +1,17 @@
-// orkestro-vpn.exe — the Windows VPN for Orkestro for Windows, straight from Windows' own
+// orkestro-classic-vpn.exe — the Windows VPN for Orkestro for Windows, straight from Windows' own
 // functions (milliseconds; PowerShell took seconds and made connecting slow).
 //
-//   orkestro-vpn.exe list
+//   orkestro-classic-vpn.exe list
 //     The VPN connections (both the user's and the all-users ones) as JSON lines:
 //     {"name":"…","state":"connected|connecting|disconnected"}
-//   orkestro-vpn.exe dial "<VPN name>"
+//   orkestro-classic-vpn.exe dial "<VPN name>"
 //     Connects without a window. Windows keeps the sign-in of a VPN made in Settings so that only
 //     its own dialog (rasphone) uses it; `rasdial "<name>"` gets error 691. This does what that
 //     dialog does: asks Windows for the entry's saved dial parameters (the password comes back as
 //     a handle, never as text) and dials with them.
 //     Output "ok", "error <code>" (a RAS error code) or "no-password" (no sign-in saved: Orkestro
 //     opens the Windows dialog). Exit code 0 connected, 1 failed, 2 no saved sign-in.
-//   orkestro-vpn.exe route <IP address>
+//   orkestro-classic-vpn.exe route <IP address>
 //     The name of the network interface the route to that address goes through (a VPN's
 //     interface has the VPN's name), or nothing.
 // Exit code 3: wrong arguments. Text is UTF-8.
@@ -153,7 +153,7 @@ int wmain(int argc, wchar_t** argv) {
   if (argc == 2 && wcscmp(argv[1], L"list") == 0) return list();
   if (argc == 3 && wcscmp(argv[1], L"route") == 0) return route(argv[2]);
   if (argc != 3 || wcscmp(argv[1], L"dial") != 0 || !argv[2][0]) {
-    printf("usage: orkestro-vpn.exe list | dial <name> | route <address>\n");
+    printf("usage: orkestro-classic-vpn.exe list | dial <name> | route <address>\n");
     return 3;
   }
   wchar_t paths[3][MAX_PATH];

@@ -1,13 +1,14 @@
 import { app, BrowserWindow, ipcMain, shell, systemPreferences, nativeTheme, clipboard, dialog, Notification, Menu, type WebContents } from 'electron'
 import { execFile, spawn } from 'node:child_process'
 import { join, basename } from 'node:path'
+import { APP_NAME } from '@shared/app'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { IPC, REPO_URL, type VaultInfo, type BackupError, type BackupStatus, type SaveResult } from '@shared/ipc'
 import type { Settings, TreeNode, Secret, FtpNode, FtpEncryption } from '@shared/model'
 import { VaultStore, WrongPasswordError } from './vault/store'
 import { checkForUpdates, displayVersion } from './updates'
-import { buildMenu, popupMenu } from './menu'
+import { buildMenu, popupMenu, popupMenuEntries, clickPopupItem } from './menu'
 import { loadWindowState, initialSize, trackWindowState } from './windowState'
 import { pickRdm, importPicked, exportRdmFile, unlockShare, exportShareFile } from './rdm/service'
 import { SshManager } from './ssh/manager'
@@ -39,7 +40,14 @@ app.commandLine.appendSwitch('use-mock-keychain')
 // No local network device discovery — otherwise macOS asks for local network access on launch.
 app.commandLine.appendSwitch('disable-features', 'MediaRouter,DialMediaRouteProvider,GlobalMediaControls')
 
-app.setName('Orkestro')
+// Its own folders everywhere (shared/app.ts).
+app.setName(APP_NAME)
+app.setPath('userData', join(app.getPath('appData'), APP_NAME))
+app.setAppLogsPath(
+  process.platform === 'darwin'
+    ? join(app.getPath('home'), 'Library', 'Logs', APP_NAME)
+    : join(app.getPath('userData'), 'logs')
+)
 
 let win: BrowserWindow | null = null
 /**
@@ -75,7 +83,7 @@ let rdp: RdpManager | null = null
 let clipSync: ClipboardSync | null = null
 /** macOS build; the Windows build (Orkestro for Windows) differs in the window, menu and what it has yet. */
 const IS_MAC = process.platform === 'darwin'
-if (process.platform === 'win32') app.setAppUserModelId('com.cfteamoo.orkestro') // notifications and taskbar
+if (process.platform === 'win32') app.setAppUserModelId('com.cfteamoo.orkestro-classic') // notifications and taskbar
 let vpnCtl: VpnController | null = null
 let files: FilesManager | null = null
 /** Dock progress and "download finished" notifications (Settings → Notifications). */
@@ -136,8 +144,8 @@ function sendToWindow(channel: string, payload: unknown): void {
 }
 
 function vaultPaths() {
-  const docs = join(app.getPath('documents'), 'Orkestro')
-  const support = app.getPath('userData') // ~/Library/Application Support/Orkestro
+  const docs = join(app.getPath('documents'), APP_NAME)
+  const support = app.getPath('userData') // ~/Library/Application Support/Orkestro Classic
   return {
     vault: join(docs, 'Connections.orkestro'),
     backupDir: join(docs, 'Backups'),
@@ -349,13 +357,13 @@ function createWindow(): void {
       openLocal,
       parallel: () => vault.getSettings().filesParallel
     },
-    join(app.getPath('temp'), 'Orkestro-files')
+    join(app.getPath('temp'), `${APP_NAME}-files`)
   )
   clipSync = new ClipboardSync(
     rdp,
     IS_MAC ? macClipboard : winClipboard,
     (e) => emit(IPC.rdpFiles, e),
-    join(app.getPath('temp'), 'Orkestro-clipboard'),
+    join(app.getPath('temp'), `${APP_NAME}-clipboard`),
     process.platform === 'darwin' ? (onChange, onFail) => new PasteboardWatch(onChange, onFail) : null,
     () => {
       const s = vault.getSettings()
@@ -656,7 +664,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.appInfo, () => ({
     version: displayVersion(app.getVersion()),
-    name: IS_MAC ? 'Orkestro' : 'Orkestro for Windows',
+    name: IS_MAC ? APP_NAME : `${APP_NAME} for Windows`,
     repoUrl: REPO_URL
   }))
   ipcMain.handle(IPC.accent, () => accentHex())
@@ -904,6 +912,10 @@ function registerIpc(): void {
   ipcMain.on(IPC.popupMenu, (_e, x: number, y: number) => {
     if (!win || win.isDestroyed()) return
     ;(popupMenu() ?? Menu.getApplicationMenu())?.popup({ window: win, x: Math.round(x), y: Math.round(y) })
+  })
+  ipcMain.handle(IPC.menuEntries, () => popupMenuEntries())
+  ipcMain.on(IPC.menuClick, (_e, id: unknown) => {
+    if (win && !win.isDestroyed() && typeof id === 'string') clickPopupItem(id, win)
   })
   ipcMain.on(IPC.rdpClose, (_e, id: string) => {
     trust.cancel(id)

@@ -1,7 +1,7 @@
 // VPN on Windows (Orkestro for Windows): the VPN connections made in Windows Settings (L2TP and
 // others), found and switched by name, like the macOS services.
 //
-// Everything goes through orkestro-vpn.exe (native/windows-vpn), which calls Windows' own VPN and
+// Everything goes through orkestro-classic-vpn.exe (native/windows-vpn), which calls Windows' own VPN and
 // network functions and answers in milliseconds (0.3–0.4 asked PowerShell and waited seconds):
 // - `list`: the VPN connections and their states;
 // - `dial <name>`: connects with the sign-in saved in Windows, as Windows' own dialog does
@@ -18,7 +18,7 @@ import type { VpnService, VpnState } from '@shared/vpn'
 import { log } from './log'
 
 
-/** `orkestro-vpn.exe list` output (a JSON object per line) as services, sorted by name. */
+/** `orkestro-classic-vpn.exe list` output (a JSON object per line) as services, sorted by name. */
 export function parseWinVpns(out: string): VpnService[] {
   const seen = new Set<string>()
   const res: VpnService[] = []
@@ -38,12 +38,12 @@ export function parseWinVpns(out: string): VpnService[] {
   return res.sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/** orkestro-vpn.exe: in resources\\vpn when installed, native/windows-vpn/dist in development. */
+/** orkestro-classic-vpn.exe: in resources\\vpn when installed, native/windows-vpn/dist in development. */
 async function connectorPath(): Promise<string> {
   const { app } = await import('electron') // loaded here: tests run without Electron
   return app.isPackaged
-    ? join(process.resourcesPath, 'vpn', 'orkestro-vpn.exe')
-    : join(app.getAppPath(), 'native', 'windows-vpn', 'dist', 'orkestro-vpn.exe')
+    ? join(process.resourcesPath, 'vpn', 'orkestro-classic-vpn.exe')
+    : join(app.getAppPath(), 'native', 'windows-vpn', 'dist', 'orkestro-classic-vpn.exe')
 }
 
 /** Run the connector; its output (UTF-8), empty on failure. */
@@ -51,7 +51,7 @@ async function connector(args: string[], timeout: number): Promise<{ out: string
   const exe = await connectorPath()
   return new Promise((resolve) => {
     execFile(exe, args, { windowsHide: true, timeout, encoding: 'utf8' }, (err, stdout) => {
-      if (err && args[0] !== 'dial') log.warn(`orkestro-vpn ${args[0]}: ${err.message}`)
+      if (err && args[0] !== 'dial') log.warn(`orkestro-classic-vpn ${args[0]}: ${err.message}`)
       resolve({ out: String(stdout ?? ''), ok: !err })
     })
   })
@@ -85,7 +85,7 @@ export async function winStart(v: VpnService): Promise<void> {
   const answer = await connect(v.name)
   if (answer === 'ok') return
   // No saved sign-in, or Windows refused it: Windows' own window asks.
-  log.info(`vpn "${v.name}": orkestro-vpn answered "${answer}", opening the Windows sign-in window`)
+  log.info(`vpn "${v.name}": orkestro-classic-vpn answered "${answer}", opening the Windows sign-in window`)
   try {
     spawn('rasphone.exe', ['-d', v.name], { detached: true, stdio: 'ignore', windowsHide: false }).unref()
   } catch (e) {

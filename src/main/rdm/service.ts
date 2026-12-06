@@ -77,7 +77,7 @@ export async function exportShareFile(
   win: BrowserWindow | null,
   folderIds: string[] | null,
   password: string,
-  defaultName = 'Orkestro'
+  defaultName = 'Orkestro Classic'
 ): Promise<ExportSummary> {
   const save = await dialog.showSaveDialog(win!, {
     title: T().main.exportShareTitle,
@@ -140,7 +140,7 @@ export async function exportRdmFile(
   vault: VaultStore,
   win: BrowserWindow | null,
   folderIds: string[] | null,
-  defaultName = 'Orkestro'
+  defaultName = 'Orkestro Classic'
 ): Promise<ExportSummary> {
   const save = await dialog.showSaveDialog(win!, {
     title: T().main.exportTitle,

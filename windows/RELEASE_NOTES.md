@@ -1,3 +1,17 @@
+## Orkestro Classic for Windows 0.15 — the new name and a compact ☰ menu
+
+- **Orkestro is now Orkestro Classic** (the new Orkestro for Windows is the WinUI app). It installs to
+  `%LOCALAPPDATA%\Programs\Orkestro Classic`, with **Orkestro Classic** shortcuts and its own line
+  in Settings → Apps. The old **Orkestro** stays installed — remove it in Settings → Apps.
+- **Its own folders:** `Documents\Orkestro Classic` (connections and backups) and
+  `%APPDATA%\Orkestro Classic` (key, settings, log). **Your connections are not moved:** Orkestro
+  Classic starts empty — import them (Import, or a `.orkestro-share` file). The old
+  `Documents\Orkestro` folder and its backups stay where they are.
+- **The ☰ menu is compact**, like the context menus (it looked like Chrome’s): the same items,
+  submenus at the side, shortcuts at the right; arrow keys, Enter, → and ← move through it, and Alt
+  opens it.
+- `.orkestro` and `.orkestro-share` files are unchanged and open in every Orkestro app.
+
 ## Orkestro for Windows 0.14 — master password and backups
 
 - **Turning the master password on now protects the backups too.** Every backup in the backup

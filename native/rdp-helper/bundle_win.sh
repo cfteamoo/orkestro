@@ -14,7 +14,7 @@ EXE="$1"
 DIST="$2"
 rm -rf "$DIST"
 mkdir -p "$DIST/libs/ossl-modules"
-cp "$EXE" "$DIST/orkestro-rdp-helper.exe"
+cp "$EXE" "$DIST/orkestro-classic-rdp-helper.exe"
 
 PREFIX="$(cygpath -w /ucrt64/bin | tr '\\' '/')"
 copy_deps() {
@@ -22,7 +22,7 @@ copy_deps() {
     cp -n "$(cygpath -u "$dll")" "$DIST/" || true
   done
 }
-copy_deps "$DIST/orkestro-rdp-helper.exe"
+copy_deps "$DIST/orkestro-classic-rdp-helper.exe"
 cp /ucrt64/lib/ossl-modules/legacy.dll "$DIST/libs/ossl-modules/"
 copy_deps "$DIST/libs/ossl-modules/legacy.dll"
 
@@ -32,18 +32,18 @@ echo "bundled $(ls "$DIST" | wc -l) files, $(du -sh "$DIST" | cut -f1)"
 cd "$DIST"
 CLEAN="/c/Windows/System32:/c/Windows"
 set +e
-/usr/bin/env PATH="$CLEAN" ./orkestro-rdp-helper.exe >/dev/null 2>&1
+/usr/bin/env PATH="$CLEAN" ./orkestro-classic-rdp-helper.exe >/dev/null 2>&1
 code=$?
 set -e
 if [ "$code" != 2 ]; then
   echo "the helper did not start (exit code $code)" >&2
   exit 1
 fi
-/usr/bin/env PATH="$CLEAN" ./orkestro-rdp-helper.exe --selftest
+/usr/bin/env PATH="$CLEAN" ./orkestro-classic-rdp-helper.exe --selftest
 # The network works: nothing listens on 127.0.0.1:1, so FreeRDP must say the server did not answer
 # — not that the name was not found (Windows sockets not switched on, Orkestro for Windows 0.2).
 set +e
-out="$(ORK_RDP_PW=x ORK_RDP_OPTS='cert=0' /usr/bin/timeout 60 /usr/bin/env PATH="$CLEAN" ./orkestro-rdp-helper.exe 127.0.0.1 1 user '' 800 600 2>&1 | tr -d '\000')"
+out="$(ORK_RDP_PW=x ORK_RDP_OPTS='cert=0' /usr/bin/timeout 60 /usr/bin/env PATH="$CLEAN" ./orkestro-classic-rdp-helper.exe 127.0.0.1 1 user '' 800 600 2>&1 | tr -d '\000')"
 set -e
 if printf '%s' "$out" | grep -a -q 'DNS_NAME_NOT_FOUND'; then
   printf '%s\n' "$out" | tail -20 >&2

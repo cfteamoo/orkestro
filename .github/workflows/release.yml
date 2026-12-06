@@ -96,7 +96,7 @@ jobs:
           export PKG_CONFIG_PATH="$(brew --prefix freerdp)/lib/pkgconfig:$(brew --prefix)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           bash native/rdp-helper/build.sh
           bash native/rdp-helper/test.sh
-          python3 native/rdp-helper/bundle.py native/rdp-helper/build/orkestro-rdp-helper native/rdp-helper/dist
+          python3 native/rdp-helper/bundle.py native/rdp-helper/build/orkestro-classic-rdp-helper native/rdp-helper/dist
           du -sh native/rdp-helper/dist
 
       - name: Package .dmg
@@ -146,5 +146,5 @@ jobs:
           # change workflows — that stopped 1.26, built before the workflows changed.
           gh release create "$TAG" release/*.dmg \
             --target "$GITHUB_SHA" \
-            --title "Orkestro ${TAG#v}" \
+            --title "Orkestro Classic ${TAG#v}" \
             --notes-file notes.md

@@ -386,6 +386,14 @@ Kept up to date for the owner and for future sessions.
   `vault.key.old`. `disableMasterPassword`: one new key, backups the password opens move to it.
   New `changeMasterPassword(current, new)` (WrongPasswordError on a wrong current one), Settings →
   Security → Change Password. Windows: the update bar is rendered under the tab bar (`Main below`).
+- **1.35 / Windows 0.15 — Orkestro Classic.** The owner renamed the Electron app (the new Orkestro
+  for Windows is WinUI, cfteamoo/orkestro-w): `shared/app.ts` APP_NAME, `app.setName`, explicit
+  userData / logs paths, Documents folder, temp folders, appId and AppUserModelId
+  `com.cfteamoo.orkestro-classic`, helpers `orkestro-classic-rdp-helper` / `orkestro-classic-vpn.exe`,
+  log `orkestro-classic.log`, installer shortcuts and artifact names, release titles, UI strings
+  (except the shared file format words). No data migration (owner re-imports). Windows ☰ menu is
+  drawn by the window (`ContextMenu` with keys; items from `popupMenuEntries`, run by
+  `clickPopupItem`, roles included).
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
   only an explicit choice per connection (Password / Key), no automatic trying of the Mac's
   keys (rejected keys count as failed logins on some servers); the key stays a file in `~/.ssh`

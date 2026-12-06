@@ -21,6 +21,8 @@ const api: OrkestroApi = {
     pickFolder: () => ipcRenderer.invoke(IPC.appPickFolder),
     keysToMenu: () => ipcRenderer.send(IPC.keysToMenu),
     popupMenu: (x, y) => ipcRenderer.send(IPC.popupMenu, x, y),
+    menuEntries: () => ipcRenderer.invoke(IPC.menuEntries),
+    menuClick: (id) => ipcRenderer.send(IPC.menuClick, id),
     dialogShown: (open) => ipcRenderer.send(IPC.dialogShown, open),
     tabBarColor: (color) => ipcRenderer.send(IPC.tabBarColor, color)
   },

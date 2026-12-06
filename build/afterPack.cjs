@@ -35,7 +35,7 @@ exports.default = async function afterPack(context) {
     }
   }
   if (fs.existsSync(libsDir)) walk(libsDir)
-  const helper = path.join(rdpDir, 'orkestro-rdp-helper')
+  const helper = path.join(rdpDir, 'orkestro-classic-rdp-helper')
   if (fs.existsSync(helper)) sign(helper)
 
   execFileSync('codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'inherit' })

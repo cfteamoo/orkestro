@@ -35,7 +35,7 @@ export const ru: Strings = {
 
   menu: {
     title: 'Меню',
-    about: 'Об Orkestro',
+    about: 'Об Orkestro Classic',
     checkUpdates: 'Проверить обновления…',
     settings: 'Настройки…',
     file: 'Файл',
@@ -59,12 +59,12 @@ export const ru: Strings = {
     fontSmaller: 'Уменьшить текст терминала',
     fontReset: 'Обычный размер текста терминала',
     showLog: 'Показать журнал',
-    github: 'Orkestro на GitHub',
+    github: 'Orkestro Classic на GitHub',
     services: 'Службы',
-    hide: 'Скрыть Orkestro',
+    hide: 'Скрыть Orkestro Classic',
     hideOthers: 'Скрыть остальные',
     showAll: 'Показать все',
-    quit: 'Завершить Orkestro',
+    quit: 'Завершить Orkestro Classic',
     exit: 'Выход',
     closeWindow: 'Закрыть окно',
     undo: 'Отменить',
@@ -183,8 +183,8 @@ export const ru: Strings = {
     backupWhy: { 'no-space': 'нет места на диске', 'no-access': 'нет доступа к папке', other: 'ошибка записи' },
     today: (time) => `сегодня, ${time}`,
     yesterday: (time) => `вчера, ${time}`,
-    version: (v) => `Orkestro ${v}`,
-    latest: (v) => `Orkestro ${v}, последняя версия`,
+    version: (v) => `Orkestro Classic ${v}`,
+    latest: (v) => `Orkestro Classic ${v}, последняя версия`,
     updateAvailable: (v) => `Доступна версия ${v}`,
     vpnOn: (names) => `подключён (${names})`,
     vpnOff: 'VPN: не подключён'
@@ -283,7 +283,7 @@ export const ru: Strings = {
     exportDone: 'Экспорт завершён',
     saved: (n) => `Файл сохранён. Паролей записано: ${n}.`,
     protectedFile:
-      'Этот файл .rdm экспортирован из Remote Desktop Manager с паролем, а такие файлы Orkestro открыть не может. Экспортируйте в RDM ещё раз без пароля: пароли всё равно перенесутся.'
+      'Этот файл .rdm экспортирован из Remote Desktop Manager с паролем, а такие файлы Orkestro Classic открыть не может. Экспортируйте в RDM ещё раз без пароля: пароли всё равно перенесутся.'
   },
 
   backup: {
@@ -430,10 +430,10 @@ export const ru: Strings = {
     vpnHint:
       'VPN задаётся у папки (Свойства папки). Здесь — что делать с VPN, через который работают сессии, даже если он подключён вручную.',
     vpnAfterLast: 'Отключать после последней сессии',
-    vpnOnQuit: 'Отключать при выходе из Orkestro',
+    vpnOnQuit: 'Отключать при выходе из Orkestro Classic',
     vpnShowInTabBar: 'Показывать на панели вкладок',
     vpnSwitchOthers: 'Отключать VPN другой компании',
-    vpnSwitchOthersHint: 'Перед подключением VPN компании. Выключено: Orkestro только подключает нужный VPN, а старый macOS может отключить сама.',
+    vpnSwitchOthersHint: 'Перед подключением VPN компании. Выключено: Orkestro Classic только подключает нужный VPN, а старый macOS может отключить сама.',
     vpnAskSwitch: 'Спрашивать перед переключением',
     connectionList: 'Список подключений',
     themeColors: {
@@ -492,9 +492,9 @@ export const ru: Strings = {
       filesPanel: 'Панель «Передачи»',
       filesPanelHint: 'Список передач под файлами во вкладках FTP и SFTP. Ошибки показываются всегда.',
       downloadDone: 'Уведомлять о завершении скачивания',
-      downloadDoneHint: 'Уведомление macOS, когда Orkestro в фоне.',
+      downloadDoneHint: 'Уведомление macOS, когда Orkestro Classic в фоне.',
       dock: 'Прогресс на значке в Dock',
-      dockHint: 'Полоска на значке Orkestro, пока копируются файлы.'
+      dockHint: 'Полоска на значке Orkestro Classic, пока копируются файлы.'
     },
     terminalHint: 'Цвета терминала SSH. На отдельном подключении можно задать свой вариант в его свойствах.',
     termThemes: { app: 'Как тема программы', dark: 'Всегда тёмная', light: 'Всегда светлая' },
@@ -573,7 +573,7 @@ export const ru: Strings = {
     addressWhat: 'Адрес',
     port: 'Порт',
     termTheme: 'Тема терминала',
-    loginHint: 'Если логин или пароль не заданы, Orkestro спросит их при подключении.',
+    loginHint: 'Если логин или пароль не заданы, Orkestro Classic спросит их при подключении.',
     user: 'Пользователь',
     userPlaceholderRdp: 'DOMAIN\\user или user',
     copyUser: 'Скопировать пользователя',
@@ -590,7 +590,7 @@ export const ru: Strings = {
     pwWhat: 'Пароль',
     keyboardHint: 'Что отправляется на сервер при нажатии клавиш-модификаторов Mac.',
     vpnHint:
-      'Перед подключением Orkestro поднимет этот VPN и дождётся соединения. VPN задаётся у папки; здесь можно отказаться от него или выбрать другой.',
+      'Перед подключением Orkestro Classic поднимет этот VPN и дождётся соединения. VPN задаётся у папки; здесь можно отказаться от него или выбрать другой.',
     vpnFolder: (name) => `Как у папки (${name ?? 'нет'})`,
     vpnNone: 'Без VPN',
     vpnCustom: 'Другой VPN',
@@ -778,7 +778,7 @@ export const ru: Strings = {
     mismatch: 'Имя в сертификате не совпадает с адресом подключения.',
     certRenewed:
       'Сертификаты обновляются раз в несколько месяцев (Windows — примерно раз в полгода), тогда всё в порядке. Если вы этого не ждали, уточните у администратора.',
-    firstKey: 'Ключ этого сервера Orkestro ещё не знает. Если сомневаетесь, сверьте отпечаток с администратором.',
+    firstKey: 'Ключ этого сервера Orkestro Classic ещё не знает. Если сомневаетесь, сверьте отпечаток с администратором.',
     keyChanged: 'Так бывает после переустановки сервера. Если вы этого не ждали, не подключайтесь и уточните у администратора.',
     issuedTo: 'Кому выдан',
     issuedBy: 'Кем выдан',

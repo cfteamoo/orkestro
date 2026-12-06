@@ -1,4 +1,4 @@
-﻿; Orkestro for Windows installer: extra pages for the electron-builder wizard.
+﻿; Orkestro Classic for Windows installer: extra pages for the electron-builder wizard.
 ; A welcome page, and after the folder page a page with the shortcuts to create (both on).
 ; The shortcuts are made here (electron-builder's own are off) and removed on uninstall.
 
@@ -10,8 +10,8 @@
 
 LangString OrkShortcutsTitle 1033 "Shortcuts"
 LangString OrkShortcutsTitle 1049 "Ярлыки"
-LangString OrkShortcutsSub 1033 "Where should Orkestro get a shortcut?"
-LangString OrkShortcutsSub 1049 "Где создать ярлыки Orkestro?"
+LangString OrkShortcutsSub 1033 "Where should Orkestro Classic get a shortcut?"
+LangString OrkShortcutsSub 1049 "Где создать ярлыки Orkestro Classic?"
 LangString OrkDesktop 1033 "Desktop shortcut"
 LangString OrkDesktop 1049 "Ярлык на рабочем столе"
 LangString OrkStartMenu 1033 "Start menu shortcut"
@@ -57,15 +57,15 @@ LangString OrkStartMenu 1049 "Ярлык в меню «Пуск»"
 
   !macro customInstall
     ${If} $OrkWantDesktop == ${BST_CHECKED}
-      CreateShortCut "$DESKTOP\Orkestro.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      CreateShortCut "$DESKTOP\Orkestro Classic.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
     ${EndIf}
     ${If} $OrkWantStart == ${BST_CHECKED}
-      CreateShortCut "$SMPROGRAMS\Orkestro.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      CreateShortCut "$SMPROGRAMS\Orkestro Classic.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
     ${EndIf}
   !macroend
 !endif
 
 !macro customUnInstall
-  Delete "$DESKTOP\Orkestro.lnk"
-  Delete "$SMPROGRAMS\Orkestro.lnk"
+  Delete "$DESKTOP\Orkestro Classic.lnk"
+  Delete "$SMPROGRAMS\Orkestro Classic.lnk"
 !macroend

@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-OUT="${1:-build/orkestro-rdp-helper}"
+OUT="${1:-build/orkestro-classic-rdp-helper}"
 mkdir -p "$(dirname "$OUT")"
 
 PKGS="freerdp-client3 freerdp3 winpr3"

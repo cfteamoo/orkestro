@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseWinVpns } from './vpnWin'
 
 describe('VPN on Windows', () => {
-  it('reads orkestro-vpn.exe list: a line per VPN, Cyrillic names, states', () => {
+  it('reads orkestro-classic-vpn.exe list: a line per VPN, Cyrillic names, states', () => {
     const out = [
       '{"name":"AB-03 Сигма","state":"connected"}',
       '{"name":"Office","state":"disconnected"}',

@@ -1,8 +1,8 @@
-// Program log: ~/Library/Logs/Orkestro/orkestro.log (Help → Show Log).
+// Program log: ~/Library/Logs/Orkestro Classic/orkestro-classic.log (Help → Show Log).
 //
 // Sessions, errors and other events, so a problem on the user's Mac can be looked at later.
 // Never passwords or clipboard contents. The file rotates at 5 MB; three files are kept
-// (orkestro.log, orkestro.1.log, orkestro.2.log). Writes are queued, one after another.
+// (orkestro-classic.log, .1.log, .2.log). Writes are queued, one after another.
 
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
@@ -36,7 +36,7 @@ export class Log {
   private early: string[] = []
 
   get path(): string | null {
-    return this.dir ? join(this.dir, 'orkestro.log') : null
+    return this.dir ? join(this.dir, 'orkestro-classic.log') : null
   }
 
   /** Start writing into dir (entries made before are written first). */
@@ -92,7 +92,7 @@ export class Log {
   }
 
   private async rotate(): Promise<void> {
-    const name = (i: number) => join(this.dir!, i === 0 ? 'orkestro.log' : `orkestro.${i}.log`)
+    const name = (i: number) => join(this.dir!, i === 0 ? 'orkestro-classic.log' : `orkestro-classic.${i}.log`)
     await fs.rm(name(FILES - 1), { force: true })
     for (let i = FILES - 2; i >= 0; i--) await fs.rename(name(i), name(i + 1)).catch(() => undefined)
     this.size = 0

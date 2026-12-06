@@ -18,6 +18,7 @@ import type { ConnectionNode, FolderNode } from '@shared/model'
 import { tr, useT } from './i18n'
 import { useAltOpensMenu } from './components/WinMenuButton'
 import { IS_WIN } from './platform'
+import { APP_NAME } from '@shared/app'
 
 export function App() {
   useThemeEffect()
@@ -287,7 +288,7 @@ function UnlockScreen() {
         }}
       >
         <img src="./icon.png" alt="" className="h-[72px] w-[72px]" onError={(e) => (e.currentTarget.style.display = 'none')} />
-        <div className="text-[15px] font-semibold">Orkestro</div>
+        <div className="text-[15px] font-semibold">{APP_NAME}</div>
         <input
           autoFocus
           type="password"
@@ -316,7 +317,7 @@ function AboutDialog() {
     <Modal width={320} onClose={close}>
       <div className="flex flex-col items-center gap-1 px-6 pb-5 pt-6 text-center">
         <img src="./icon.png" alt="" className="mb-2 h-[80px] w-[80px]" onError={(e) => (e.currentTarget.style.display = 'none')} />
-        <div className="text-[15px] font-semibold">Orkestro</div>
+        <div className="text-[15px] font-semibold">{APP_NAME}</div>
         <div style={{ color: 'var(--text-2)' }}>{L.app.version(info?.version ?? '')}</div>
         <button
           className="mt-2 text-[12px] underline"

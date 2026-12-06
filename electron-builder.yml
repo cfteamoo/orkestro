@@ -1,5 +1,5 @@
-appId: com.cfteamoo.orkestro
-productName: Orkestro
+appId: com.cfteamoo.orkestro-classic
+productName: Orkestro Classic
 copyright: © cfteamoo
 directories:
   output: release
@@ -17,7 +17,7 @@ electronLanguages:
   - ru
 mac:
   extraResources:
-    # RDP helper (FreeRDP) with all its libraries: Contents/Resources/rdp/{orkestro-rdp-helper,libs/}.
+    # RDP helper (FreeRDP) with all its libraries: Contents/Resources/rdp/{orkestro-classic-rdp-helper,libs/}.
     - from: native/rdp-helper/dist
       to: rdp
   target:
@@ -33,11 +33,11 @@ mac:
   extendInfo:
     NSHumanReadableCopyright: © cfteamoo
 dmg:
-  artifactName: Orkestro-${version}-arm64.${ext}
-  title: Orkestro ${version}
-# Orkestro for Windows (release-windows.yml): an installation wizard for the current user, so no
-# administrator rights are needed — welcome, folder (AppData\Local\Programs\Orkestro by default),
-# shortcuts (build/installer.nsh), progress, finish with "Run Orkestro". In the language of Windows
+  artifactName: Orkestro-Classic-${version}-arm64.${ext}
+  title: Orkestro Classic ${version}
+# Orkestro Classic for Windows (release-windows.yml): an installation wizard for the current user, so no
+# administrator rights are needed — welcome, folder (AppData\Local\Programs\Orkestro Classic by default),
+# shortcuts (build/installer.nsh), progress, finish with "Run Orkestro Classic". In the language of Windows
 # (English or Russian). Not signed: SmartScreen asks on first launch ("More info → Run anyway").
 win:
   target:
@@ -48,10 +48,10 @@ win:
   # uses at 100–200 % scale (16–256 px), each scaled down from the large picture (Lanczos).
   icon: build/icon.ico
   extraResources:
-    # RDP helper (FreeRDP from MSYS2) with its DLLs: resources\rdp\{orkestro-rdp-helper.exe, *.dll, libs\}.
+    # RDP helper (FreeRDP from MSYS2) with its DLLs: resources\rdp\{orkestro-classic-rdp-helper.exe, *.dll, libs\}.
     - from: native/rdp-helper/dist
       to: rdp
-    # VPN connector: resources\vpn\orkestro-vpn.exe (native/windows-vpn).
+    # VPN connector: resources\vpn\orkestro-classic-vpn.exe (native/windows-vpn).
     - from: native/windows-vpn/dist
       to: vpn
 nsis:
@@ -70,6 +70,6 @@ nsis:
   include: build/installer.nsh
   warningsAsErrors: false
   deleteAppDataOnUninstall: false
-  artifactName: Orkestro-for-Windows-Setup-${version}-x64.${ext}
+  artifactName: Orkestro-Classic-Setup-${version}-x64.${ext}
 npmRebuild: false
 publish: null
