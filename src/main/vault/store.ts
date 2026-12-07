@@ -220,11 +220,15 @@ export class VaultStore {
   }
 
   /**
-   * Disable the master password: one new key for this computer; the file and every backup the
+   * Disable the master password (the current one is checked first): one new key for this computer; the file and every backup the
    * password opens are re-encrypted with it. A key file that is there anyway is kept with the old.
    */
-  async disableMasterPassword(): Promise<void> {
+  async disableMasterPassword(current: string): Promise<void> {
     this.requireUnlocked()
+    // The current password is asked first (owner, 1.36): an unlocked app left open is not enough to
+    // take the protection off.
+    if (!this.file?.kdf) throw new Error(T().vault.masterNotOn)
+    if (!checkKey(this.file.sentinel, await deriveKey(current, this.file.kdf))) throw new WrongPasswordError()
     const newK = newKey()
     const backups = await this.prepareBackups([this.key!], newK, null)
     const prev = await this.readKeyFile()

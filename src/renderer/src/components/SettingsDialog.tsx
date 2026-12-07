@@ -108,6 +108,7 @@ export function SettingsDialog() {
 
   // Windows style (Appearance → Theme → Style): sections in a column at the left, as in Windows
   // Settings (owner's choice, 0.17); the chosen one is a soft grey, without a bar (as in the tree).
+  // Names 14 px, as Windows Settings (0.19).
   if (winStyle)
     return (
       <Modal width={780} height={650} onClose={close} onEnter={close}>
@@ -124,7 +125,7 @@ export function SettingsDialog() {
                   style={{ background: on ? 'var(--win-fill)' : undefined, color: 'var(--text)' }}
                 >
                   <Icon size={17} color="var(--text-2)" />
-                  <span className="truncate text-[13px]">{L.settings.sections[id]}</span>
+                  <span className="truncate text-[14px]">{L.settings.sections[id]}</span>
                 </button>
               )
             })}
@@ -1030,6 +1031,8 @@ function Security() {
 
   const [cur, setCur] = useState('')
   const [changing, setChanging] = useState(false)
+  // Turning the password off asks for the current one first (owner, 1.36).
+  const [turningOff, setTurningOff] = useState(false)
   // Errors from the main process arrive as "Error invoking remote method …: Error: <text>".
   const errorText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^.*Error: /, '')
 
@@ -1041,6 +1044,7 @@ function Security() {
       setPw2('')
       setCur('')
       setChanging(false)
+      setTurningOff(false)
       setMsg(done)
     } catch (e) {
       setMsg(errorText(e))
@@ -1059,9 +1063,9 @@ function Security() {
   }
 
   async function disable() {
-    if (!window.confirm(L.settings.masterOffConfirm)) return
+    if (!cur) return
     await run(async () => {
-      await window.orkestro.vault.disableMasterPassword()
+      await window.orkestro.vault.disableMasterPassword(cur)
       useStore.setState((s) => ({ settings: { ...s.settings, masterPassword: false } }))
     }, L.settings.masterOff)
   }
@@ -1079,7 +1083,7 @@ function Security() {
       className="mac-field w-full"
       value={value}
       onChange={(e) => set(e.target.value)}
-      onKeyDown={(e) => e.key === 'Enter' && !busy && pw && void submit()}
+      onKeyDown={(e) => e.key === 'Enter' && !busy && value && void submit()}
     />
   )
 
@@ -1090,14 +1094,45 @@ function Security() {
           <>
             <Row label={L.settings.enabled} end>
               <span className="flex gap-2">
-                <button className="mac-button" disabled={busy} onClick={() => setChanging((c) => !c)}>
+                <button
+                  className="mac-button"
+                  disabled={busy}
+                  onClick={() => {
+                    setChanging((c) => !c)
+                    setTurningOff(false)
+                  }}
+                >
                   {L.settings.changePassword}
                 </button>
-                <button className="mac-button" disabled={busy} onClick={disable}>
+                <button
+                  className="mac-button"
+                  disabled={busy}
+                  onClick={() => {
+                    setTurningOff((t) => !t)
+                    setChanging(false)
+                  }}
+                >
                   {L.settings.turnOff}
                 </button>
               </span>
             </Row>
+            {turningOff && (
+              <>
+                <Row label={L.settings.currentPassword} hint={L.settings.masterOffConfirm}>
+                  {field(cur, setCur, disable)}
+                </Row>
+                <Row label="" end>
+                  <span className="flex gap-2">
+                    <button className="mac-button" disabled={busy} onClick={() => (setTurningOff(false), setCur(''))}>
+                      {L.common.cancel}
+                    </button>
+                    <button className="mac-button primary" disabled={busy || !cur} onClick={disable}>
+                      {L.settings.turnOff}
+                    </button>
+                  </span>
+                </Row>
+              </>
+            )}
             {changing && (
               <>
                 <Row label={L.settings.currentPassword}>{field(cur, setCur, change)}</Row>

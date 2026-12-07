@@ -315,7 +315,7 @@ export function Main({ below = null }: { below?: React.ReactNode } = {}) {
         })}
         {/* The free space after the tabs (at least 36 px) drags the window; a tab released over it
             goes to the end. */}
-        <div className="min-w-[36px] flex-1" style={{ borderLeft: tabs.length ? '1px solid var(--separator)' : undefined }} />
+        <div className="tabs-rest min-w-[36px] flex-1" style={{ borderLeft: tabs.length ? '1px solid var(--separator)' : undefined }} />
         {/* The connected VPNs at the right, without a line before them (they are not a tab). */}
         {showVpns && activeVpns.length > 0 && (
           <div className="flex shrink-0 items-center gap-1 px-2">

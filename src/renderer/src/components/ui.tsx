@@ -134,7 +134,9 @@ export function Row({
     // it is never cut.
     <div className="px-3 py-[6px] [&+&]:border-t" style={{ borderColor: 'var(--separator)' }}>
       <div className="flex min-h-[26px] items-center gap-4">
-        <div className="min-w-0 flex-1">{label}</div>
+        <div data-row-label="" className="min-w-0 flex-1">
+          {label}
+        </div>
         <div
           className={`relative flex shrink-0 items-center gap-2 ${end ? 'justify-end' : 'justify-start'}`}
           style={{ width: layout.control }}

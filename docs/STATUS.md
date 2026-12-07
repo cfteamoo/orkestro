@@ -407,6 +407,10 @@ Kept up to date for the owner and for future sessions.
 - **Windows 0.18.** Windows-style tabs without the 6 px top margin (full row height); Windows-style
   menus compact: rows 22 px, 12 px text, left column 22 px (the owner wanted them denser, not like
   WinUI's taller ones). The owner declined 12 px text everywhere.
+- **1.36 / Windows 0.19.** `disableMasterPassword(current)` checks the current password
+  (WrongPasswordError), Security shows a Current password field instead of a confirm. Windows style:
+  `[data-card] [data-row-label]` and the section column 14 px; `.tabs-rest` without its left line.
+  Later (owner postponed): Windows-style menu text back to 13 px (0.18 made it 12).
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
   only an explicit choice per connection (Password / Key), no automatic trying of the Mac's
   keys (rejected keys count as failed logins on some servers); the key stays a file in `~/.ssh`
@@ -446,6 +450,8 @@ Kept up to date for the owner and for future sessions.
   Daily counts per connection stored inside the encrypted vault (kept 7 days, part of backups, never
   exported). Counted: successful connects, including Open Another Session; not auto-reconnects or
   failed attempts. Sort order still to be decided.
+- **Windows-style menu text 13 px (later; the owner postponed it, 7 Dec)**: 0.18 made the compact menus
+  12 px; the owner wanted the text left as it was. Rows stay 22 px.
 - **RDP memory (later; the owner will come back to it)**: on Windows at 3200×2000 with High DPI
   one RDP tab's `orkestro-rdp-helper.exe` takes ~330 MB (Orkestro in all ~440 MB). Likely the
   progressive codec's per-tile state (no H.264) plus the GFX cache. Ideas: `FreeRDP_GfxSmallCache`

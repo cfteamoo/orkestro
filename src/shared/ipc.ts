@@ -196,7 +196,8 @@ export interface OrkestroApi {
     /** Decrypt a stored password to show it in the properties dialog (eye icon). */
     reveal(secret: import('./model').Secret): Promise<string | null>
     enableMasterPassword(password: string): Promise<void>
-    disableMasterPassword(): Promise<void>
+    /** The current password is checked first (WrongPasswordError). */
+    disableMasterPassword(current: string): Promise<void>
     /** The current password is checked first (WrongPasswordError). */
     changeMasterPassword(current: string, password: string): Promise<void>
   }

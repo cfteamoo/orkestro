@@ -115,7 +115,7 @@ describe('VaultStore', () => {
     await s.open()
     await s.save([rdp('a', s.encrypt('p1'))])
     await s.enableMasterPassword('мастер')
-    await s.disableMasterPassword()
+    await s.disableMasterPassword('мастер')
 
     const s2 = new VaultStore(paths)
     expect(await s2.open()).toBe('unlocked')
@@ -302,12 +302,25 @@ describe('VaultStore', () => {
       await s.enableMasterPassword('m')
       await s.save([rdp('a', s.encrypt('p1'))])
       const copy = await s.backup('manual')
-      await s.disableMasterPassword()
+      await s.disableMasterPassword('m')
       expect(existsSync(paths.keyFile)).toBe(true)
       expect(existsSync(paths.keyFile + '.old')).toBe(false)
       expect((await s.listBackups()).find((b) => b.name === name(copy!))!.access).toBe('key')
       expect(await s.restoreBackup(name(copy!))).toBe('unlocked')
       expect(s.decrypt((s.getNodes()[0] as RdpNode).password!)).toBe('p1')
+    })
+
+    it('turning it off asks for the current one: a wrong one changes nothing', async () => {
+      const s = new VaultStore(paths)
+      await s.open()
+      await s.enableMasterPassword('m')
+      const before = readFileSync(paths.vault, 'utf8')
+      await expect(s.disableMasterPassword('wrong')).rejects.toBeInstanceOf(WrongPasswordError)
+      expect(readFileSync(paths.vault, 'utf8')).toBe(before)
+      expect(existsSync(paths.keyFile)).toBe(false)
+      expect(s.hasMasterPassword).toBe(true)
+      await s.disableMasterPassword('m')
+      expect(s.hasMasterPassword).toBe(false)
     })
 
     it('changing it asks for the current one and moves the backups to the new one', async () => {

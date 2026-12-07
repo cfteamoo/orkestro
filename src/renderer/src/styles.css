@@ -328,3 +328,11 @@ select.mac-field {
   --hover: var(--tab-hover);
   color: var(--text);
 }
+/* 0.19: names of settings in cards 14 px, as Windows Settings; no line after the last tab (the
+   Windows tabs need none). */
+.win-style [data-card] [data-row-label] {
+  font-size: 14px;
+}
+.win-style .tabs-rest {
+  border-left: 0 !important;
+}

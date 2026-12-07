@@ -1,3 +1,11 @@
+## Orkestro Classic for Windows 0.19 — master password, settings text
+
+- **Turning the master password off asks for the current password.** Before, “Turn Off” only asked
+  “Are you sure?”, so anyone at an unlocked computer with the app open could take the protection off.
+  A wrong password changes nothing.
+- In the Windows style: **section names and setting names in the cards are 14 px**, as in Windows
+  Settings, and **the line after the last tab is gone**.
+
 ## Orkestro Classic for Windows 0.18 — fuller tabs, compact menus
 
 In the Windows style (Settings → Appearance → Theme → Style):

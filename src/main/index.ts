@@ -763,7 +763,7 @@ function registerIpc(): void {
   )
   ipcMain.handle(IPC.vaultEncrypt, (_e, plaintext: string) => vault.encrypt(plaintext))
   ipcMain.handle(IPC.vaultEnableMaster, (_e, password: string) => vault.enableMasterPassword(password))
-  ipcMain.handle(IPC.vaultDisableMaster, () => vault.disableMasterPassword())
+  ipcMain.handle(IPC.vaultDisableMaster, (_e, current: string) => vault.disableMasterPassword(current))
   ipcMain.handle(IPC.vaultChangeMaster, (_e, current: string, password: string) =>
     vault.changeMasterPassword(current, password)
   )

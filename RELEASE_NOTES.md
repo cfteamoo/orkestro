@@ -1,3 +1,9 @@
+## Orkestro Classic 1.36 — master password
+
+- **Turning the master password off asks for the current password.** Before, “Turn Off” only asked
+  “Are you sure?”, so anyone at an unlocked computer with the app open could take the protection off.
+  A wrong password changes nothing.
+
 ## Orkestro Classic 1.35 — the new name
 
 - **Orkestro is now Orkestro Classic** (the native apps are Orkestro X on the Mac and the new
