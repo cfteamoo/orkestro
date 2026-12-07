@@ -127,7 +127,7 @@ export function ContextMenu({
       data-context-menu
       // A click in the menu leaves the focus where it was: Copy / Paste act on that field.
       onMouseDown={(e) => e.preventDefault()}
-      className={`no-drag fixed z-50 shadow-xl ${win ? 'min-w-[260px] rounded-[8px] p-[4px] text-[13px]' : 'min-w-[200px] rounded-[7px] p-[5px]'}`}
+      className={`no-drag fixed z-50 shadow-xl ${win ? 'min-w-[200px] rounded-[8px] p-[4px] text-[12px]' : 'min-w-[200px] rounded-[7px] p-[5px]'}`}
       style={{
         left: pos.x,
         top: pos.y,
@@ -139,7 +139,7 @@ export function ContextMenu({
     >
       {items.map((it, i) =>
         it === 'separator' ? (
-          <div key={i} className={win ? 'mx-[4px] my-[4px] h-px' : 'mx-2 my-[5px] h-px'} style={{ background: 'var(--separator)' }} />
+          <div key={i} className={win ? 'mx-[4px] my-[3px] h-px' : 'mx-2 my-[5px] h-px'} style={{ background: 'var(--separator)' }} />
         ) : (
           <div
             key={i}
@@ -158,10 +158,10 @@ export function ContextMenu({
               it.onClick?.()
             }}
             title={it.title}
-            // Windows style (0.17, as the WinUI Orkestro's menus): an empty column at the left, as Windows
-            // keeps for an icon or a check, taller rows, the shortcut well apart.
-            className={`flex items-center justify-between rounded-[4px] ${win ? 'gap-10 pl-[36px] pr-[12px]' : 'gap-6 px-2'} ${
-              it.wrap ? `${win ? 'min-h-[30px]' : 'min-h-[22px]'} py-[3px] leading-[16px]` : win ? 'h-[30px]' : 'h-[22px]'
+            // Windows style: compact rows of 22 px, as dense as the Mac's (owner's choice, 0.18), with a
+            // small column at the left, as Windows keeps for an icon or a check.
+            className={`flex items-center justify-between rounded-[4px] ${win ? 'gap-6 pl-[22px] pr-[10px]' : 'gap-6 px-2'} ${
+              it.wrap ? 'min-h-[22px] py-[3px] leading-[16px]' : 'h-[22px]'
             }`}
             style={{
               background: hover === i && !it.disabled ? (win ? 'var(--win-fill)' : 'var(--accent)') : undefined,

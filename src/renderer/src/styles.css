@@ -277,7 +277,7 @@ select.mac-field {
   border-width: 1px;
   background-color: rgba(128, 128, 128, 0.75);
 }
-/* Tabs as in Windows 11 (0.17): the chosen tab is a light tab with rounded top corners, in the
+/* Tabs as in Windows 11 (0.17, full height 0.18): the chosen tab is a light tab with rounded top corners, in the
    content's colour and over the bar's bottom line; the others have no background, thin lines
    between them and a light hover. The bar keeps the colour chosen in Theme; on a dark bar the
    others are white (tabBarVars) and the chosen tab gets the normal colours back. */
@@ -294,7 +294,7 @@ select.mac-field {
   --tab-hover: rgba(255, 255, 255, 0.06);
 }
 .win-style .tab-flat {
-  margin-top: 6px;
+  /* The whole height of the row, from the window's top edge (owner's choice, 0.18). */
   border-radius: 8px 8px 0 0;
   color: var(--text);
 }

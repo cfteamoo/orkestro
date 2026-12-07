@@ -1,3 +1,11 @@
+## Orkestro Classic for Windows 0.18 — fuller tabs, compact menus
+
+In the Windows style (Settings → Appearance → Theme → Style):
+
+- **Tabs take the whole height of the top row**, from the window’s top edge.
+- **Menus are compact:** rows of 22 px (as in the macOS style), 12 px text and a small column at the
+  left; the grey highlight, the thin › and the 8 px corners stay.
+
 ## Orkestro Classic for Windows 0.17 — more of the Windows 11 style
 
 All of this is in the Windows style (Settings → Appearance → Theme → Style); the macOS style and the
