@@ -398,6 +398,12 @@ Kept up to date for the owner and for future sessions.
   first row). `useWinStyle()`; `<html>.win-style` (useChromeEffect) drives CSS for fields, buttons,
   dialogs and scroll bars (styles.css end); `Toggle`, `ContextMenu` and the tree's selection draw the
   Windows 11 look themselves. The Mac never gets .win-style.
+- **Windows 0.17 — Windows style, part 2** (all under `.win-style` / `useWinStyle`): settings with a
+  left section column (780 px wide, no bar on the chosen section); dialogs `--group-bg #f3f3f3`,
+  cards `#fbfbfb` + 1 px frame (`[data-card]`); tabs as Windows tabs (`.tab-flat` CSS: chosen tab in
+  `--content` over the bar's line, `--tab-text*` restores colours on dark bars); menus like the WinUI
+  app (left column 36 px, rows 30 px, ›); notification cards (`noticeCardStyle`), buttons across;
+  tree selection without the bar.
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
   only an explicit choice per connection (Password / Key), no automatic trying of the Mac's
   keys (rejected keys count as failed logins on some servers); the key stays a file in `~/.ssh`

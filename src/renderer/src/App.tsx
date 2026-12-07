@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from './store'
-import { useThemeEffect, useChromeEffect } from './theme'
+import { useThemeEffect, useChromeEffect, noticeCardStyle, useWinStyle } from './theme'
 import { Sidebar } from './components/Sidebar'
 import { Main } from './components/Main'
 import { ConnectionDialog } from './components/ConnectionDialog'
@@ -340,6 +340,7 @@ function AboutDialog() {
  */
 function Notifications() {
   const toast = useStore((s) => s.toast)
+  const noticeCard = noticeCardStyle(useWinStyle())
   const rdpTab = useStore((s) => {
     const t = s.tabs.find((x) => x.id === s.activeTab)
     return t?.kind === 'rdp' ? t.id : null
@@ -347,15 +348,7 @@ function Notifications() {
   return (
     <div className="pointer-events-none fixed bottom-[60px] right-3 z-50 flex w-[320px] flex-col gap-2">
       {toast && (
-        <div
-          className="rounded-[10px] px-3.5 py-[11px] text-[12px] shadow-lg"
-          style={{
-            background: 'color-mix(in srgb, var(--card) 96%, transparent)',
-            border: '0.5px solid var(--card-border)',
-            color: 'var(--text)',
-            backdropFilter: 'blur(12px)'
-          }}
-        >
+        <div className={noticeCard.className} style={noticeCard.style}>
           {toast}
         </div>
       )}

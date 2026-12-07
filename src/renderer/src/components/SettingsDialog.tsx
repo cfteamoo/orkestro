@@ -41,6 +41,7 @@ import { ICON_PALETTE, PlusIcon, ChevronUpIcon, ChevronDownIcon, GearIcon, Palet
 import { CUSTOM_COLOR } from '../colors'
 import { IS_WIN } from '../platform'
 import { TOOLBAR_ICON } from './Sidebar'
+import { useWinStyle } from '../theme'
 import { ContextMenu } from './ContextMenu'
 import { SIDEBAR_COLORS, TAB_BAR_COLORS, STANDARD_TAB_BAR } from '@shared/theme'
 
@@ -70,6 +71,69 @@ export function SettingsDialog() {
     return id && SECTIONS.includes(id as Section) ? (id as Section) : 'general'
   })
   const close = () => useStore.getState().setSettingsOpen(false)
+  const winStyle = useWinStyle()
+
+  const content = (
+    <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-4">
+      <h2 className={`mb-4 font-semibold ${winStyle ? 'text-[20px]' : 'text-[17px]'}`}>{L.settings.sections[section]}</h2>
+      {section === 'general' && (
+        <>
+          <General />
+          <Updates />
+        </>
+      )}
+      {section === 'appearance' && (
+        <>
+          <ThemeSettings />
+          <ListSettings />
+          <TabSettings />
+          <ToolbarSettings />
+        </>
+      )}
+      {section === 'rdp' && <RdpSettings />}
+      {section === 'terminal' && <TerminalSettings />}
+      {section === 'files' && <FilesSettings />}
+      {section === 'vpn' && <VpnSettings />}
+      {section === 'notifications' && <NotificationSettings />}
+      {section === 'security' && <Security />}
+    </div>
+  )
+  const footerRow = (
+      <div className="flex justify-end px-5 py-3" style={{ borderTop: '1px solid var(--separator)' }}>
+      <button className="mac-button primary" onClick={close}>
+        {L.common.done}
+      </button>
+    </div>
+  )
+
+  // Windows style (Appearance → Theme → Style): sections in a column at the left, as in Windows
+  // Settings (owner's choice, 0.17); the chosen one is a soft grey, without a bar (as in the tree).
+  if (winStyle)
+    return (
+      <Modal width={780} height={650} onClose={close} onEnter={close}>
+        <div className="flex min-h-0 flex-1">
+          <nav className="flex w-[190px] shrink-0 flex-col gap-[2px] px-[6px] pt-[14px]">
+            {SECTIONS.map((id) => {
+              const on = section === id
+              const Icon = SECTION_ICON[id]
+              return (
+                <button
+                  key={id}
+                  onClick={() => setSection(id)}
+                  className="flex h-[34px] items-center gap-[10px] rounded-[4px] px-[10px] text-left outline-none hover:bg-[var(--win-fill-soft)]"
+                  style={{ background: on ? 'var(--win-fill)' : undefined, color: 'var(--text)' }}
+                >
+                  <Icon size={17} color="var(--text-2)" />
+                  <span className="truncate text-[13px]">{L.settings.sections[id]}</span>
+                </button>
+              )
+            })}
+          </nav>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">{content}</div>
+        </div>
+        {footerRow}
+      </Modal>
+    )
 
   // The size of Orkestro X's settings window, which the owner finds easier to read.
   return (
@@ -97,34 +161,8 @@ export function SettingsDialog() {
           )
         })}
       </nav>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-4">
-        <h2 className="mb-4 text-[17px] font-semibold">{L.settings.sections[section]}</h2>
-        {section === 'general' && (
-          <>
-            <General />
-            <Updates />
-          </>
-        )}
-        {section === 'appearance' && (
-          <>
-            <ThemeSettings />
-            <ListSettings />
-            <TabSettings />
-            <ToolbarSettings />
-          </>
-        )}
-        {section === 'rdp' && <RdpSettings />}
-        {section === 'terminal' && <TerminalSettings />}
-        {section === 'files' && <FilesSettings />}
-        {section === 'vpn' && <VpnSettings />}
-        {section === 'notifications' && <NotificationSettings />}
-        {section === 'security' && <Security />}
-      </div>
-      <div className="flex justify-end px-5 py-3" style={{ borderTop: '1px solid var(--separator)' }}>
-        <button className="mac-button primary" onClick={close}>
-          {L.common.done}
-        </button>
-      </div>
+      {content}
+      {footerRow}
     </Modal>
   )
 }

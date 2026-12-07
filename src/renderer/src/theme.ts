@@ -108,6 +108,32 @@ export function useWinStyle(): boolean {
   return IS_WIN && style !== 'macos'
 }
 
+/**
+ * The cards in the notification corner (transfers, short notes). Windows style (0.17): 8 px corners,
+ * an even background and a clearer shadow, as Windows 11 notifications; otherwise the Mac's glass.
+ */
+export function noticeCardStyle(win: boolean): { className: string; style: React.CSSProperties } {
+  return win
+    ? {
+        className: 'rounded-[8px] px-[14px] py-3 text-[12px]',
+        style: {
+          background: 'var(--card)',
+          border: '1px solid var(--card-border)',
+          color: 'var(--text)',
+          boxShadow: '0 8px 20px rgba(0,0,0,0.16)'
+        }
+      }
+    : {
+        className: 'rounded-[10px] px-3.5 py-[11px] text-[12px] shadow-lg',
+        style: {
+          background: 'color-mix(in srgb, var(--card) 96%, transparent)',
+          border: '0.5px solid var(--card-border)',
+          color: 'var(--text)',
+          backdropFilter: 'blur(12px)'
+        }
+      }
+}
+
 /** Puts the sidebar's colour on <html> and tells Windows the tab bar's, for its own buttons. */
 export function useChromeEffect(): void {
   // The Windows 11 look (styles.css, .win-style) for what plain CSS can change.

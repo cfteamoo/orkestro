@@ -88,6 +88,7 @@ export function Card({ title, hint, children }: { title?: string; hint?: string;
         </p>
       )}
       <div
+        data-card=""
         className="overflow-hidden rounded-[9px]"
         style={{ background: 'var(--card)', border: '0.5px solid var(--card-border)' }}
       >

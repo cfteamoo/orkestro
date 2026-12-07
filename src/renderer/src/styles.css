@@ -213,11 +213,22 @@ select.mac-field {
   --win-fill: rgba(0, 0, 0, 0.055);
   --win-fill-soft: rgba(0, 0, 0, 0.035);
   --win-underline: rgba(0, 0, 0, 0.45);
+  /* Dialogs and their cards as Windows Settings (0.17): a grey page, lighter cards with a frame. */
+  --group-bg: #f3f3f3;
+  --card: #fbfbfb;
+  --card-border: #e5e5e5;
 }
 :root.win-style.dark {
   --win-fill: rgba(255, 255, 255, 0.08);
   --win-fill-soft: rgba(255, 255, 255, 0.05);
   --win-underline: rgba(255, 255, 255, 0.55);
+  --group-bg: #202020;
+  --card: #2b2b2b;
+  --card-border: rgba(255, 255, 255, 0.08);
+}
+.win-style [data-card] {
+  border-radius: 6px;
+  border-width: 1px !important;
 }
 /* Fields: 4 px corners, a line underneath that turns into the accent when focused. */
 .win-style .mac-field {
@@ -265,4 +276,55 @@ select.mac-field {
 .win-style ::-webkit-scrollbar-thumb:hover {
   border-width: 1px;
   background-color: rgba(128, 128, 128, 0.75);
+}
+/* Tabs as in Windows 11 (0.17): the chosen tab is a light tab with rounded top corners, in the
+   content's colour and over the bar's bottom line; the others have no background, thin lines
+   between them and a light hover. The bar keeps the colour chosen in Theme; on a dark bar the
+   others are white (tabBarVars) and the chosen tab gets the normal colours back. */
+:root.win-style {
+  --tab-text: #000000;
+  --tab-text-2: #6e6e73;
+  --tab-text-3: #a1a1a6;
+  --tab-hover: rgba(0, 0, 0, 0.05);
+}
+:root.win-style.dark {
+  --tab-text: #ffffff;
+  --tab-text-2: #98989d;
+  --tab-text-3: #6e6e73;
+  --tab-hover: rgba(255, 255, 255, 0.06);
+}
+.win-style .tab-flat {
+  margin-top: 6px;
+  border-radius: 8px 8px 0 0;
+  color: var(--text);
+}
+.win-style .tab-flat + .tab-flat {
+  border-left: 0;
+}
+.win-style .tab-flat:not(.active) + .tab-flat:not(.active)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 1px;
+  background: var(--separator);
+}
+.win-style .tab-flat:not(.active):hover {
+  background: var(--hover);
+}
+.win-style .tab-flat.active {
+  z-index: 1;
+  margin-bottom: -1px;
+  background: var(--content);
+  box-shadow:
+    inset 1px 0 0 var(--card-border),
+    inset -1px 0 0 var(--card-border),
+    inset 0 1px 0 var(--card-border);
+  font-weight: 400;
+  --text: var(--tab-text);
+  --text-2: var(--tab-text-2);
+  --text-3: var(--tab-text-3);
+  --hover: var(--tab-hover);
+  color: var(--text);
 }

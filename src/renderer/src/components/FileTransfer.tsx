@@ -4,12 +4,15 @@ import { formatBytes } from '@shared/i18n'
 import { useStore } from '../store'
 import { useT } from '../i18n'
 import { CloseIcon } from '../icons'
+import { useWinStyle, noticeCardStyle } from '../theme'
 
 const DONE_HIDE_MS = 6000
 const ERROR_HIDE_MS = 10000
 
 /** Clipboard file transfer card of an RDP session (shown in the notification corner, see App). */
 export function FileTransfer({ sessionId }: { sessionId: string }) {
+  const win = useWinStyle()
+  const card = noticeCardStyle(win)
   const t = useStore((s) => s.fileTransfers[sessionId])
   const autoMb = useStore((s) => s.settings.rdpAutoDownloadMb)
   const L = useT()
@@ -93,13 +96,8 @@ export function FileTransfer({ sessionId }: { sessionId: string }) {
 
   return (
     <div
-      className="pointer-events-auto rounded-[10px] px-3.5 py-3 text-[12px] shadow-lg"
-      style={{
-        background: 'color-mix(in srgb, var(--card) 96%, transparent)',
-        border: '0.5px solid var(--card-border)',
-        color: 'var(--text)',
-        backdropFilter: 'blur(12px)'
-      }}
+      className={`pointer-events-auto ${card.className}`}
+      style={card.style}
       onMouseDown={(e) => e.stopPropagation()}
     >
       <div className="flex items-start gap-2">
@@ -127,16 +125,22 @@ export function FileTransfer({ sessionId }: { sessionId: string }) {
           />
         </div>
       )}
-      {actions && <div className="mt-2.5 flex justify-end gap-2">{actions}</div>}
+      {actions && (
+        // Windows style: buttons across the card, the main one first (left), as Windows notifications.
+        <div className={win ? 'mt-3 flex flex-row-reverse gap-2 [&>button]:flex-1' : 'mt-2.5 flex justify-end gap-2'}>
+          {actions}
+        </div>
+      )}
     </div>
   )
 }
 
 function Btn({ primary, onClick, children }: { primary?: boolean; onClick: () => void; children: React.ReactNode }) {
+  const win = useWinStyle()
   return (
     <button
       onClick={onClick}
-      className="rounded-[6px] px-3 py-1 text-[12px]"
+      className={win ? 'h-[30px] rounded-[4px] px-3 text-[12px]' : 'rounded-[6px] px-3 py-1 text-[12px]'}
       style={
         primary
           ? { background: 'var(--accent)', color: '#fff' }

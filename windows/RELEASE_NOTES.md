@@ -1,3 +1,20 @@
+## Orkestro Classic for Windows 0.17 — more of the Windows 11 style
+
+All of this is in the Windows style (Settings → Appearance → Theme → Style); the macOS style and the
+Mac are unchanged.
+
+- **Settings have their sections in a column at the left**, as Windows Settings; the window is wider.
+- **Dialogs are grey like Windows Settings** (`#f3f3f3`; `#202020` in the dark theme), with lighter
+  cards in a thin frame.
+- **Tabs as in Windows 11:** the chosen tab is a light tab with rounded top corners that joins the
+  content; the others have no background, with thin lines between them. The tab bar keeps the color
+  chosen in Theme.
+- **Menus as in the new Orkestro for Windows:** an empty column at the left, taller rows, a thin ›
+  for submenus, shortcuts in dark grey, a wider menu.
+- **Notification cards** (file transfers, short notes) with 8 px corners, an even background and a
+  clearer shadow; their buttons go across the card, the main one first.
+- **The selected connection** in the tree is a soft grey without the blue bar.
+
 ## Orkestro Classic for Windows 0.16 — Windows 11 style
 
 - **New: Settings → Appearance → Theme → Style** (first in the card): **Windows** (the default) or
