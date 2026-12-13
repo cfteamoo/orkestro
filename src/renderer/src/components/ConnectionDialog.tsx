@@ -14,7 +14,7 @@ import type {
   TrustEntry
 } from '@shared/model'
 import { PERF_KEYS, MOD_KEYS, RDP_ZOOMS, FTP_ENCRYPTIONS, ftpPort } from '@shared/model'
-import type { VpnService } from '@shared/vpn'
+import { folderVpn, type VpnService } from '@shared/vpn'
 import { resolveGfx } from '@shared/rdp'
 import { useStore } from '../store'
 import { Modal, Card, Row, SegTabs, InheritedSelect, Select, RowLayoutProvider, Toggle } from './ui'
@@ -98,16 +98,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
 
   // Inherited values for "Default (…)".
   const inheritedGfx = draft.parentId ? resolveGfx(nodes, draft.parentId, settings).value : settings.rdpGfx
-  const folderVpn = (() => {
-    let pid = draft.parentId
-    while (pid) {
-      const f = nodes.find((n) => n.id === pid)
-      if (!f) break
-      if (f.kind === 'folder' && f.vpn) return f.vpn
-      pid = f.parentId
-    }
-    return null
-  })()
+  const folderVpnName = folderVpn(nodes, draft.parentId)
 
   const tabs: { value: TabId; label: string }[] = [
     { value: 'general', label: L.conn.tabs.general },
@@ -480,7 +471,7 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
                   value={draft.vpnMode ?? 'folder'}
                   onChange={(v) => set('vpnMode', v)}
                   options={[
-                    { value: 'folder', label: L.conn.vpnFolder(folderVpn) },
+                    { value: 'folder', label: L.conn.vpnFolder(folderVpnName) },
                     { value: 'none', label: L.conn.vpnNone },
                     { value: 'custom', label: L.conn.vpnCustom }
                   ]}
@@ -508,25 +499,32 @@ export function ConnectionDialog({ node }: { node: ConnectionNode }) {
   )
 }
 
+/** VpnSelect's value for "No VPN" when the empty choice means something else (a subfolder). */
+export const VPN_OFF = '\u0000off'
+
 export function VpnSelect({
   services,
   value,
   onChange,
-  emptyLabel
+  emptyLabel,
+  offLabel
 }: {
   services: VpnService[] | null
   value: string
   onChange: (v: string) => void
   emptyLabel?: string
+  /** Adds a "No VPN" choice (value VPN_OFF) right after the empty one. */
+  offLabel?: string
 }) {
   const L = useT()
   const names = services?.map((s) => s.name) ?? []
   // Until the list comes (the first time only), the saved VPN is shown as it is.
   const loading = services === null
-  const missing = value && !names.includes(value)
+  const missing = value && value !== VPN_OFF && !names.includes(value)
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)} className="mac-field w-full">
       <option value="">{loading && !value ? L.common.loading : (emptyLabel ?? L.conn.choose)}</option>
+      {offLabel && <option value={VPN_OFF}>{offLabel}</option>}
       {missing && <option value={value}>{loading ? value : L.conn.notFound(value)}</option>}
       {names.map((n) => (
         <option key={n} value={n}>

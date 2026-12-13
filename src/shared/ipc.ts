@@ -225,6 +225,13 @@ export interface OrkestroApi {
     /** Export for another Orkestro, encrypted with a password. */
     exportShare(folderIds: string[] | null, password: string, defaultName?: string): Promise<ExportSummary>
   }
+  net: {
+    /**
+     * Before asking for a missing username/password (1.37): bring up the connection's VPN for
+     * this session id and check that the server's port answers. On failure the VPN is let go.
+     */
+    probe(sessionId: string, nodeId: string): Promise<{ ok: boolean; error?: string }>
+  }
   ssh: {
     /** Open a session. username/password are one-time values if the connection has none. */
     open(req: SshOpenRequest): Promise<{ ok: boolean; error?: string }>
@@ -442,6 +449,7 @@ export const IPC = {
   rdmExportShare: 'rdm:export-share',
   rdmImport: 'rdm:import',
   rdmExport: 'rdm:export',
+  netProbe: 'net:probe',
   sshOpen: 'ssh:open',
   sshInput: 'ssh:input',
   sshResize: 'ssh:resize',

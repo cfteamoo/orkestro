@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createServer, type AddressInfo, type Server } from 'node:net'
-import { dial, withRetry, noAnswer, noResponseError } from './net'
+import { dial, withRetry, noAnswer, noResponseError, probeServer, serverPort } from './net'
+import { explainError } from '@shared/errors'
 
 const err = (code: string) => Object.assign(new Error(code), { code })
 
@@ -99,5 +100,33 @@ describe('dial', () => {
     expect(e).toBeInstanceOf(Error)
     expect(retries).toBe(noAnswer(e) ? 1 : 0)
     expect(Date.now() - t0).toBeLessThan(3000)
+  })
+})
+
+describe('checking the server before the login prompt (1.37)', () => {
+  it('a port that answers: null, and nothing is sent', async () => {
+    let got = ''
+    const srv = createServer((c) => c.on('data', (d) => (got += d.toString())))
+    const port = await listen(srv)
+    expect(await probeServer('127.0.0.1', port)).toBeNull()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(got).toBe('')
+    srv.close()
+  })
+
+  it('a closed port: the error names its code', async () => {
+    const srv = createServer()
+    const port = await listen(srv)
+    await new Promise<void>((r) => srv.close(() => r()))
+    const error = await probeServer('127.0.0.1', port)
+    expect(explainError(error)).toBe('refused')
+  })
+
+  it('the usual ports', () => {
+    expect(serverPort({ kind: 'rdp' })).toBe(3389)
+    expect(serverPort({ kind: 'ssh' })).toBe(22)
+    expect(serverPort({ kind: 'ftp', encryption: 'explicit' })).toBe(21)
+    expect(serverPort({ kind: 'ftp', encryption: 'sftp' })).toBe(22)
+    expect(serverPort({ kind: 'rdp', port: 3390 })).toBe(3390)
   })
 })

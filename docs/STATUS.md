@@ -411,6 +411,19 @@ Kept up to date for the owner and for future sessions.
   (WrongPasswordError), Security shows a Current password field instead of a confirm. Windows style:
   `[data-card] [data-row-label]` and the section column 14 px; `.tabs-rest` without its left line.
   Later (owner postponed): Windows-style menu text back to 13 px (0.18 made it 12).
+- **1.37 / Windows 0.20** (1.36 was never released: Homebrew had FreeRDP 3.34.2, the build's version
+  check stopped it; `FREERDP_VERSION` is now 3.34.2). `helper.c` no longer sends FreeRDP's blank
+  (white-filled, `gdi_CreateCompatibleBitmap`) screen buffer: `ork_post_connect` sends only SIZE,
+  `ork_desktop_resize` SIZE only for a new size (FreeRDP also calls it when GFX starts) — as Orkestro
+  X 0.79. `RdpView` keeps `SessionOverlay` (`holdConnecting`) until the first frame (5 s at most
+  after ready); its background is black. Missing username/password: `openWithPrompt` opens the tab
+  with `waiting: 'probe'` (Main shows only `SessionOverlay`), `net:probe` brings up the VPN for that
+  session id and makes a TCP handshake (`probeServer`, retry after a fresh VPN), then the prompt
+  (`PendingConnect.tabId`, `waiting: 'login'`); `connectWith` starts the session in that tab,
+  `cancelConnect` closes it; Reconnect on a waiting tab checks again. Folder `vpnMode: 'none'` stops
+  inheritance (`folderVpn`); `FolderDialog` offers "Same as the folder above (…)" / No VPN
+  (`VPN_OFF`) on subfolders. `treeDragLocked` (Settings → Connection list) makes tree rows not
+  draggable.
 - **SSH and SFTP login with a key (later; the owner has no key-only servers now)**: decided —
   only an explicit choice per connection (Password / Key), no automatic trying of the Mac's
   keys (rejected keys count as failed logins on some servers); the key stays a file in `~/.ssh`

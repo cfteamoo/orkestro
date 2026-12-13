@@ -7,7 +7,8 @@ import { FolderIcon } from '../icons'
 import { useIconColor } from '../theme'
 import { gfxOptions } from './SettingsDialog'
 import { useT } from '../i18n'
-import { VpnSelect } from './ConnectionDialog'
+import { VpnSelect, VPN_OFF } from './ConnectionDialog'
+import { folderVpn } from '@shared/vpn'
 
 /** Folder properties: graphics mode for RDP connections below it, and the folder's VPN. */
 export function FolderDialog({ node }: { node: FolderNode }) {
@@ -30,6 +31,11 @@ export function FolderDialog({ node }: { node: FolderNode }) {
 
   const inheritedGfx = draft.parentId ? resolveGfx(nodes, draft.parentId, settings).value : settings.rdpGfx
   const gfxLabel = L.settings.gfx[inheritedGfx]
+  // A subfolder: the empty choice is "Same as the folder above (…)", and "No VPN" is a choice of
+  // its own (vpnMode 'none'). A top folder has nothing above: empty = "No VPN", as before.
+  const sub = !!draft.parentId
+  const aboveVpn = sub ? folderVpn(nodes, draft.parentId) : null
+  const vpnValue = draft.vpn ?? (sub && draft.vpnMode === 'none' ? VPN_OFF : '')
 
   return (
     <Modal width={560} height={420} onClose={close} onEnter={save}>
@@ -53,9 +59,16 @@ export function FolderDialog({ node }: { node: FolderNode }) {
             <Row label={L.conn.vpnService} hint={vpns && vpns.length === 0 ? L.conn.noVpns : undefined}>
               <VpnSelect
                 services={vpns}
-                value={draft.vpn ?? ''}
-                emptyLabel={L.conn.vpnNone}
-                onChange={(v) => setDraft({ ...draft, vpn: v || undefined })}
+                value={vpnValue}
+                emptyLabel={sub ? L.folder.vpnAbove(aboveVpn) : L.conn.vpnNone}
+                offLabel={sub ? L.conn.vpnNone : undefined}
+                onChange={(v) =>
+                  setDraft({
+                    ...draft,
+                    vpn: v && v !== VPN_OFF ? v : undefined,
+                    vpnMode: v === VPN_OFF ? 'none' : undefined
+                  })
+                }
               />
             </Row>
           </Card>

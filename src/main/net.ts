@@ -94,3 +94,27 @@ function dialOnce(host: string, port: number, o: DialOptions, ms: number): Promi
     sock.connect(port, host, () => finish())
   })
 }
+
+/** The port a connection reaches: its own, or the protocol's usual one. */
+export function serverPort(node: { kind: string; port?: number; encryption?: string }): number {
+  if (node.port) return node.port
+  if (node.kind === 'rdp') return 3389
+  if (node.kind === 'ftp' && node.encryption !== 'sftp') return 21
+  return 22
+}
+
+/**
+ * Does the server's port answer? Only a TCP handshake, closed at once: nothing is sent, so no
+ * login is tried. null = it answers; otherwise the error text (with its code, for explainError).
+ */
+export async function probeServer(host: string, port: number, o: DialOptions = {}): Promise<string | null> {
+  try {
+    const sock = await dial(host, port, o)
+    sock.destroy()
+    return null
+  } catch (e) {
+    const err = e as NodeJS.ErrnoException
+    const msg = err.message || String(e)
+    return err.code && !msg.includes(err.code) ? `${msg} (${err.code})` : msg
+  }
+}

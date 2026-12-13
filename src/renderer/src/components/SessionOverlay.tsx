@@ -10,7 +10,9 @@ import { TrustCard } from './TrustCard'
  * and elapsed seconds, error with the log, or closed. Colors follow the app theme; the background
  * is opaque so nothing of the session view underneath shows through.
  */
-export function SessionOverlay({ tab }: { tab: Tab }) {
+export function SessionOverlay({ tab: shown, holdConnecting }: { tab: Tab; holdConnecting?: boolean }) {
+  // RDP: "Connecting…" stays after the session is ready, until the server's first picture.
+  const tab: Tab = holdConnecting && shown.status === 'ready' ? { ...shown, status: 'connecting' } : shown
   const L = useT()
   const [elapsed, setElapsed] = useState(0)
   const host = useStore((s) => {

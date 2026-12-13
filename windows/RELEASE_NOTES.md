@@ -1,3 +1,26 @@
+## Orkestro Classic for Windows 0.20 — RDP without the white screen, server check before the login
+
+- **No white screen before the remote desktop.** FreeRDP fills a new screen buffer with white, and
+  the RDP helper sent that blank buffer as a picture twice: just before “connected” and when the
+  server started its graphics. The helper now sends only what the server draws, and the tab keeps
+  “Connecting…” until the server’s first picture. Windows’ own sign-in screens still show: the
+  server draws them.
+- **The RDP tab’s background is black** in both themes: around the remote picture when it doesn’t
+  fill the tab, and while the window is resized (it was the theme’s colour, white in the light theme).
+- **The server is checked before the username or password is asked.** When a connection has no
+  saved username or password, its tab opens at once: it brings up the VPN (if the folder has one)
+  and checks that the server answers. A server that can’t be reached shows its error with
+  Reconnect, and nothing is asked; when it answers, the prompt asks for the username and password
+  and the session starts in the same tab. Cancel closes the tab. RDP, SSH, SFTP and FTP.
+- **VPN of a subfolder.** The empty choice in a folder’s VPN said “No VPN”, but a subfolder then
+  used the VPN of the folder above. A subfolder now offers **Same as the folder above (…)**, with
+  the VPN it will really use (the default, so nothing changes for existing folders), a real **No
+  VPN** (connections inside go without VPN even when a folder above has one) and the VPN list. A top
+  folder is as before. A connection’s “Same as folder (…)” follows this too.
+- **Settings → Appearance → Connection list → No dragging** (off by default): connections and
+  folders can’t be moved by dragging, so a slip of the mouse changes nothing. Tabs can still be
+  dragged.
+
 ## Orkestro Classic for Windows 0.19 — master password, settings text
 
 - **Turning the master password off asks for the current password.** Before, “Turn Off” only asked

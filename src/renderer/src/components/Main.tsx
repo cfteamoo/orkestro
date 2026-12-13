@@ -8,6 +8,7 @@ import { useIconColor, useChromeColors, tabBarVars } from '../theme'
 import { toolbarRowHeight } from '@shared/toolbar'
 import { TerminalView, FIND_EVENT } from './Terminal'
 import { RdpView } from './RdpView'
+import { SessionOverlay } from './SessionOverlay'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
 import type { Tab } from '../store'
 import type { TreeNode } from '@shared/model'
@@ -382,7 +383,12 @@ export function Main({ below = null }: { below?: React.ReactNode } = {}) {
           .filter((t) => t.kind !== 'home')
           .map((t) => (
             <div key={t.id} className="absolute inset-0" style={{ display: t.id === activeTab ? 'block' : 'none' }}>
-              {t.kind === 'ssh' ? (
+              {t.waiting ? (
+                // No session yet: checking the server, or waiting for the login prompt (1.37).
+                <div className="relative h-full w-full" style={{ background: 'var(--pane)' }}>
+                  <SessionOverlay tab={t} />
+                </div>
+              ) : t.kind === 'ssh' ? (
                 <TerminalView tab={t} active={t.id === activeTab} />
               ) : t.kind === 'files' ? (
                 <FilesView tab={t} active={t.id === activeTab} />

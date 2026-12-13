@@ -353,6 +353,8 @@ export const en = {
     orderHint: 'Manual — by dragging.',
     sortAz: 'A–Z (folders, RDP, SSH, FTP/SFTP)',
     sortManual: 'Manual',
+    dragLock: 'No dragging',
+    dragLockHint: 'Connections and folders can’t be moved by dragging, so a slip of the mouse changes nothing. The Manual order stays as it is. Tabs can still be dragged.',
     density: 'Spacing',
     compact: 'Compact',
     regular: 'Regular',
@@ -598,6 +600,7 @@ export const en = {
 
   folder: {
     rdpHint: 'For connections in this folder and in subfolders, unless they set their own.',
+    vpnAbove: (name: string | null) => `Same as the folder above (${name ?? 'no VPN'})`,
     vpnHint:
       'Connections in this folder first bring up this VPN and wait for it. A connection can go without VPN or choose another.'
   },

@@ -444,6 +444,9 @@ function ListSettings() {
             ]}
           />
         </Row>
+        <Row label={L.settings.dragLock} hint={L.settings.dragLockHint}>
+          <Toggle value={s.treeDragLocked} onChange={(treeDragLocked) => update({ treeDragLocked })} />
+        </Row>
       </Card>
       <Card title={L.settings.text}>
         <Row label={L.settings.textSize}>

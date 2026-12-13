@@ -36,6 +36,12 @@ export interface Tab {
   seq?: number
   /** Negotiated connection settings from the RDP helper (key=value lines). */
   info?: string
+  /**
+   * No session yet (1.37): the username or password is missing, so the server is checked first
+   * ('probe': VPN, then the port), then the prompt asks for them ('login'). The tab shows its
+   * connecting / error screen; the session view starts after the prompt.
+   */
+  waiting?: 'probe' | 'login'
 }
 
 export interface PendingConnect {
@@ -49,6 +55,8 @@ export interface PendingConnect {
   needPassword: boolean
   /** SSH: folder to open the shell in. */
   cwd?: string
+  /** The tab waiting for this prompt (its server answered); cancelling closes it. */
+  tabId?: string
 }
 
 const api = () => window.orkestro
@@ -208,10 +216,11 @@ function startSessionTab(
   get: () => State,
   node: ConnectionNode,
   creds: Creds,
-  what: PendingConnect['kind'] = node.kind
-): void {
+  what: PendingConnect['kind'] = node.kind,
+  waiting?: Tab['waiting']
+): string {
   const id = newId()
-  pendingCreds.set(id, creds)
+  if (!waiting) pendingCreds.set(id, creds)
   const name = node.name || node.host
   const tab: Tab =
     what === 'sftp' || what === 'ftp'
@@ -224,33 +233,59 @@ function startSessionTab(
           status: 'connecting'
         }
       : { id, kind: what, nodeId: node.id, title: name, status: 'connecting' }
+  if (waiting) tab.waiting = waiting
   set({ tabs: [...get().tabs, tab], activeTab: id })
+  return id
 }
 
-/** Ask for a missing username/password first, or open the tab right away. */
+/**
+ * A waiting tab: bring up the VPN and check the server; when it answers, ask for the missing
+ * username/password. Nothing is asked for a server that can't be reached: the tab shows the
+ * error with Reconnect (which checks again).
+ */
+async function probeThenAsk(
+  set: (p: Partial<State>) => void,
+  get: () => State,
+  tabId: string,
+  ask: Omit<PendingConnect, 'tabId'>
+): Promise<void> {
+  const seq = get().tabs.find((t) => t.id === tabId)?.seq ?? 0
+  const r = await api().net.probe(tabId, ask.nodeId)
+  const now = () => get().tabs.find((t) => t.id === tabId)
+  const t = now()
+  // Closed, or checked again meanwhile: this answer is old.
+  if (!t || t.waiting !== 'probe' || (t.seq ?? 0) !== seq) return
+  const tabs = (patch: Partial<Tab>) => get().tabs.map((x) => (x.id === tabId ? { ...x, ...patch } : x))
+  if (!r.ok) return set({ tabs: tabs({ status: 'error', statusMessage: r.error }) })
+  set({ tabs: tabs({ waiting: 'login' }), pendingConnect: { ...ask, tabId } })
+}
+
+/**
+ * Open the tab right away; when a username or password is missing, the tab first checks the
+ * server (VPN, port) and only then asks for them.
+ */
 function openWithPrompt(
   set: (p: Partial<State>) => void,
   get: () => State,
   node: ConnectionNode,
-  what: PendingConnect['kind']
+  what: PendingConnect['kind'],
+  cwd?: string
 ): void {
   const needPassword = !node.password
   // Plain FTP/FTPS may log in anonymously (no username): then nothing is asked.
   const anonymousOk = node.kind === 'ftp' && node.encryption !== 'sftp'
   const ask = anonymousOk ? !!node.username && needPassword : !node.username || needPassword
-  if (ask) {
-    return set({
-      pendingConnect: {
-        nodeId: node.id,
-        kind: what,
-        name: node.name || node.host,
-        username: node.username,
-        domain: node.kind === 'rdp' ? node.domain : '',
-        needPassword
-      }
-    })
-  }
-  startSessionTab(set, get, node, {}, what)
+  if (!ask) return void startSessionTab(set, get, node, { cwd }, what)
+  const tabId = startSessionTab(set, get, node, {}, what, 'probe')
+  void probeThenAsk(set, get, tabId, {
+    nodeId: node.id,
+    kind: what,
+    name: node.name || node.host,
+    username: node.username,
+    domain: node.kind === 'rdp' ? node.domain : '',
+    needPassword,
+    cwd
+  })
 }
 
 /** Where a new node goes: into the selected folder or next to the selected connection. */
@@ -364,6 +399,28 @@ export const useStore = create<State>((set, get) => ({
   },
 
   reconnectTab(id) {
+    const waiting = get().tabs.find((t) => t.id === id)
+    if (waiting?.waiting) {
+      // No session yet: check the server again, then ask.
+      const node = get().nodes.find((n) => n.id === waiting.nodeId)
+      if (!node || node.kind === 'folder') return
+      set((s) => ({
+        tabs: s.tabs.map((t) =>
+          t.id === id ? { ...t, status: 'connecting', statusMessage: undefined, waiting: 'probe', seq: (t.seq ?? 0) + 1 } : t
+        ),
+        activeTab: id,
+        pendingConnect: s.pendingConnect?.tabId === id ? null : s.pendingConnect
+      }))
+      const what: PendingConnect['kind'] = waiting.kind === 'files' ? (waiting.proto ?? 'ftp') : (waiting.kind as 'rdp' | 'ssh')
+      return void probeThenAsk(set, get, id, {
+        nodeId: node.id,
+        kind: what,
+        name: node.name || node.host,
+        username: node.username,
+        domain: node.kind === 'rdp' ? node.domain : '',
+        needPassword: !node.password
+      })
+    }
     set((s) => ({
       tabs: s.tabs.map((t) =>
         t.id === id ? { ...t, status: 'connecting', statusMessage: undefined, seq: (t.seq ?? 0) + 1 } : t
@@ -442,21 +499,7 @@ export const useStore = create<State>((set, get) => ({
   openAnotherSsh(nodeId, cwd) {
     const node = get().nodes.find((n) => n.id === nodeId)
     if (!node || node.kind !== 'ssh') return
-    const needPassword = !node.password
-    if (!node.username || needPassword) {
-      return set({
-        pendingConnect: {
-          nodeId,
-          kind: node.kind,
-          name: node.name || node.host,
-          username: node.username,
-          domain: '',
-          needPassword,
-          cwd
-        }
-      })
-    }
-    startSessionTab(set, get, node, { cwd })
+    openWithPrompt(set, get, node, 'ssh', cwd)
   },
 
   openRdp(nodeId) {
@@ -464,20 +507,7 @@ export const useStore = create<State>((set, get) => ({
     if (existing) return get().setActiveTab(existing.id)
     const node = get().nodes.find((n) => n.id === nodeId)
     if (!node || node.kind !== 'rdp') return
-    const needPassword = !node.password
-    if (!node.username || needPassword) {
-      return set({
-        pendingConnect: {
-          nodeId,
-          kind: node.kind,
-          name: node.name || node.host,
-          username: node.username,
-          domain: node.kind === 'rdp' ? node.domain : '',
-          needPassword
-        }
-      })
-    }
-    startSessionTab(set, get, node, {})
+    openWithPrompt(set, get, node, 'rdp')
   },
 
   openSftp(nodeId) {
@@ -514,21 +544,28 @@ export const useStore = create<State>((set, get) => ({
     const node = get().nodes.find((n) => n.id === pc.nodeId)
     set({ pendingConnect: null })
     if (!node || node.kind === 'folder') return
-    startSessionTab(
-      set,
-      get,
-      node,
-      {
-        username: username || undefined,
-        password: password || undefined,
-        domain: node.kind === 'rdp' ? domain : undefined,
-        cwd: pc.cwd
-      },
-      pc.kind
-    )
+    const creds: Creds = {
+      username: username || undefined,
+      password: password || undefined,
+      domain: node.kind === 'rdp' ? domain : undefined,
+      cwd: pc.cwd
+    }
+    // The tab that checked the server: its session starts now (the view mounts and takes these).
+    if (pc.tabId && get().tabs.some((t) => t.id === pc.tabId)) {
+      pendingCreds.set(pc.tabId, creds)
+      return set({
+        tabs: get().tabs.map((t) => (t.id === pc.tabId ? { ...t, waiting: undefined, seq: (t.seq ?? 0) + 1 } : t)),
+        activeTab: pc.tabId
+      })
+    }
+    startSessionTab(set, get, node, creds, pc.kind)
   },
 
-  cancelConnect: () => set({ pendingConnect: null }),
+  cancelConnect: () => {
+    const tabId = get().pendingConnect?.tabId
+    set({ pendingConnect: null })
+    if (tabId) get().closeTab(tabId) // also lets its VPN go
+  },
 
   closeTab(id) {
     if (id === 'home') return
@@ -539,7 +576,8 @@ export const useStore = create<State>((set, get) => ({
     set((s) => {
       const tabs = s.tabs.filter((t) => t.id !== id)
       const activeTab = s.activeTab === id ? (tabs[tabs.length - 1]?.id ?? 'home') : s.activeTab
-      return { tabs, activeTab }
+      const pendingConnect = s.pendingConnect?.tabId === id ? null : s.pendingConnect
+      return { tabs, activeTab, pendingConnect }
     })
   },
 

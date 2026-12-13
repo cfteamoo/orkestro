@@ -26,6 +26,11 @@ export interface FolderNode extends BaseNode {
   gfx?: GfxMode | 'default'
   /** VPN service (name from System Settings) that connections below bring up first. */
   vpn?: string
+  /**
+   * 'none': connections below go without VPN even when a folder above has one (since 1.37).
+   * Missing: the folder's own `vpn`, or else the VPN of the nearest folder above.
+   */
+  vpnMode?: 'none'
 }
 
 /** RDP graphics mode: auto = GFX + H.264, noh264 = GFX + RemoteFX, classic = no GFX pipeline. */
@@ -251,6 +256,8 @@ export interface Settings {
   iconCustomColor: string
   iconWeight: IconWeight
   sort: SortMode
+  /** Connections and folders can't be dragged in the list (against a slip of the mouse); tabs still move. */
+  treeDragLocked: boolean
   density: Density
   contrast: Contrast
   /** Connection list text size, px (11–15). */
@@ -389,6 +396,7 @@ export const DEFAULT_SETTINGS: Settings = {
   iconCustomColor: '',
   iconWeight: 'regular',
   sort: 'az',
+  treeDragLocked: false,
   density: 'compact',
   contrast: 'high',
   listFontSize: 13,

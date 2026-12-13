@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { TreeNode, FolderNode, RdpNode } from './model'
-import { mergeVpnList, parseStatus, parseRouteInterface, resolveVpn, companyVpns, isL2tp, fullName } from './vpn'
+import { mergeVpnList, parseStatus, parseRouteInterface, resolveVpn, folderVpn, companyVpns, isL2tp, fullName } from './vpn'
 
 const NC = `Available network connection services in the current set (*=enabled):
 * (Disconnected)   5D0B9A3C-1A2B-4C5D-8E9F-0123456789AB PPP --> L2TP       "Office VPN L2TP very long n" [PPP:L2TP]
@@ -122,6 +122,29 @@ describe('which VPN a connection uses', () => {
   it('can go without VPN', () => expect(resolveVpn(nodes, 'none')).toBeNull())
   it('can use its own VPN', () => expect(resolveVpn(nodes, 'own')).toBe('Other VPN'))
   it('no folder VPN — none', () => expect(resolveVpn(nodes, 'top')).toBeNull())
+
+  describe('a subfolder set to "No VPN" (1.37)', () => {
+    const tree: TreeNode[] = [
+      ...nodes,
+      { ...f('lab', 'acme'), vpnMode: 'none' },
+      f('lab-sub', 'lab'),
+      { ...f('lab-own', 'lab', 'Lab VPN'), vpnMode: undefined },
+      r('in-lab', 'lab'),
+      r('in-lab-sub', 'lab-sub'),
+      r('in-lab-own', 'lab-own'),
+      r('lab-custom', 'lab', { vpnMode: 'custom', vpn: 'Other VPN' })
+    ]
+    it('stops the VPN of the folder above', () => expect(resolveVpn(tree, 'in-lab')).toBeNull())
+    it('also for folders inside it', () => expect(resolveVpn(tree, 'in-lab-sub')).toBeNull())
+    it('a folder inside it can set its own again', () => expect(resolveVpn(tree, 'in-lab-own')).toBe('Lab VPN'))
+    it("a connection's own VPN still wins", () => expect(resolveVpn(tree, 'lab-custom')).toBe('Other VPN'))
+    it('what a folder gives: its own, none, or from above', () => {
+      expect(folderVpn(tree, 'dc')).toBe('Acme VPN')
+      expect(folderVpn(tree, 'lab')).toBeNull()
+      expect(folderVpn(tree, 'lab-sub')).toBeNull()
+      expect(folderVpn(tree, null)).toBeNull()
+    })
+  })
 
   it("the companies' VPNs: chosen for a folder or a connection", () => {
     const more: TreeNode[] = [...nodes, r('stale', 'dc', { vpnMode: 'folder', vpn: 'Old VPN' })]

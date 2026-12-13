@@ -104,8 +104,23 @@ export interface VpnStep {
 }
 
 /**
- * The VPN a connection needs: its own service, none, or (default) the nearest folder above
- * it that has one.
+ * The VPN that the folder `folderId` gives to what is inside it: its own, none (its VPN set to
+ * "No VPN"), or the one of the nearest folder above. null = without VPN.
+ */
+export function folderVpn(nodes: TreeNode[], folderId: string | null | undefined): string | null {
+  if (!folderId) return null
+  const chain = ancestry(nodes, folderId)
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const f = chain[i]!
+    if (f.kind !== 'folder') continue
+    if (f.vpn) return f.vpn
+    if (f.vpnMode === 'none') return null
+  }
+  return null
+}
+
+/**
+ * The VPN a connection needs: its own service, none, or (default) its folder's (folderVpn).
  */
 export function resolveVpn(nodes: TreeNode[], nodeId: string): string | null {
   const chain = ancestry(nodes, nodeId)
@@ -113,11 +128,7 @@ export function resolveVpn(nodes: TreeNode[], nodeId: string): string | null {
   if (!node || node.kind === 'folder') return null
   if (node.vpnMode === 'none') return null
   if (node.vpnMode === 'custom') return node.vpn || null
-  for (let i = chain.length - 2; i >= 0; i--) {
-    const f = chain[i]!
-    if (f.kind === 'folder' && f.vpn) return f.vpn
-  }
-  return null
+  return folderVpn(nodes, node.parentId)
 }
 
 /**

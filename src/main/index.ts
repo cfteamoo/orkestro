@@ -17,6 +17,7 @@ import { TransferWatch } from './transfers'
 import { trafficLightPosition } from '@shared/toolbar'
 import { winTitleBarOverlay } from '@shared/winTitleBar'
 import { resolveVpn, companyVpns } from '@shared/vpn'
+import { probeServer, serverPort } from './net'
 import { RdpManager } from './rdp/manager'
 import type { SshOpenRequest, RdpOpenRequest, FilesOpenRequest } from '@shared/ipc'
 import { FilesManager } from './files/manager'
@@ -71,6 +72,8 @@ let vault: VaultStore
 let trust: Trust
 /** Sessions whose server identity the user declined: their error says so. */
 const declined = new Set<string>()
+/** Reachability checks before the login prompt (1.37), by session id: closing the tab stops one. */
+const probes = new Map<string, AbortController>()
 
 /** The error to show: "not trusted" after the user declined the server. */
 function declinedMessage(sessionId: string, message?: string): string | undefined {
@@ -604,6 +607,7 @@ function registerFilesIpc(): void {
   )
   ipcMain.on(IPC.filesCancel, (_e, id: string, transferId: string) => files?.cancel(id, transferId))
   ipcMain.on(IPC.filesClose, (_e, id: string) => {
+    probes.get(id)?.abort()
     trust.cancel(id)
     declined.delete(id)
     files?.close(id)
@@ -820,9 +824,45 @@ function registerIpc(): void {
     return { ok: true }
   })
   registerFilesIpc()
+  ipcMain.handle(IPC.netProbe, async (_e, sessionId: string, nodeId: string) => {
+    const node = vault.getNodes().find((n) => n.id === nodeId)
+    if (!node || node.kind === 'folder') return { ok: false, error: T().main.connectionNotFound }
+    const id = sessionId.slice(0, 8)
+    const abort = new AbortController()
+    probes.set(sessionId, abort)
+    try {
+      let fresh = false
+      const vpnName = resolveVpn(vault.getNodes(), node.id)
+      if (vpnName && vpnCtl) {
+        const v = await vpnCtl.ensure(vpnName, sessionId, node.host)
+        if (v.error) {
+          void vpnCtl.release(sessionId)
+          return { ok: false, error: v.error }
+        }
+        fresh = v.fresh
+      }
+      if (abort.signal.aborted) return { ok: false, error: T().vpn.canceled }
+      const port = serverPort(node)
+      const error = await probeServer(node.host, port, {
+        retry: fresh,
+        onRetry: () => vpnCtl?.retrying(sessionId),
+        signal: abort.signal
+      })
+      if (error) {
+        log.warn(`probe ${id} ${node.host}:${port}: ${error}`)
+        void vpnCtl?.release(sessionId)
+        return { ok: false, error }
+      }
+      log.info(`probe ${id} ${node.host}:${port}: answers, asking for the login`)
+      return { ok: true }
+    } finally {
+      probes.delete(sessionId)
+    }
+  })
   ipcMain.on(IPC.sshInput, (_e, sessionId: string, data: string) => ssh?.write(sessionId, data))
   ipcMain.on(IPC.sshResize, (_e, sessionId: string, cols: number, rows: number) => ssh?.resize(sessionId, cols, rows))
   ipcMain.on(IPC.sshClose, (_e, sessionId: string) => {
+    probes.get(sessionId)?.abort()
     trust.cancel(sessionId)
     declined.delete(sessionId)
     if (ssh?.close(sessionId)) log.info(`ssh ${sessionId.slice(0, 8)} closed`)
@@ -918,6 +958,7 @@ function registerIpc(): void {
     if (win && !win.isDestroyed() && typeof id === 'string') clickPopupItem(id, win)
   })
   ipcMain.on(IPC.rdpClose, (_e, id: string) => {
+    probes.get(id)?.abort()
     trust.cancel(id)
     declined.delete(id)
     releaseKeys(id)

@@ -57,6 +57,9 @@ const api: OrkestroApi = {
     onData: (cb) => on(IPC.sshData, cb),
     onStatus: (cb) => on(IPC.sshStatus, cb)
   },
+  net: {
+    probe: (sessionId, nodeId) => ipcRenderer.invoke(IPC.netProbe, sessionId, nodeId)
+  },
   trust: {
     get: (kind, host, port) => ipcRenderer.invoke(IPC.trustGet, kind, host, port),
     forget: (kind, host, port) => ipcRenderer.invoke(IPC.trustForget, kind, host, port),

@@ -106,6 +106,10 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   const lastPos = useRef({ x: 0, y: 0 })
   // Display density: changes when the window moves between the MacBook screen and a monitor.
   const [dpr, setDpr] = useState(window.devicePixelRatio)
+  // The server's first picture has come (since 1.37 the helper sends no blank screen buffer, so
+  // the first frame is the server's). Until then the tab keeps "Connecting…".
+  const [pictured, setPictured] = useState(false)
+  const picturedRef = useRef(false)
   const wheelV = useRef(new WheelAccumulator(30))
   const wheelH = useRef(new WheelAccumulator(30))
 
@@ -127,6 +131,8 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   useEffect(() => {
     const canvas = canvasRef.current!
     const ctx = canvas.getContext('2d', { alpha: false })!
+    picturedRef.current = false
+    setPictured(false)
     const box = wrapRef.current!.getBoundingClientRect()
     const size = geometry(Math.max(640, box.width), Math.max(480, box.height))
     const w = size.w
@@ -164,6 +170,10 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
         remoteRef.current = { w: e.w, h: e.h }
         setRemote({ w: e.w, h: e.h })
       } else {
+        if (!picturedRef.current) {
+          picturedRef.current = true
+          setPictured(true)
+        }
         queue.push(e.tiles)
         // A hidden or minimized window gets no animation frames: draw right away instead of
         // letting frames pile up (also if many are waiting).
@@ -241,6 +251,16 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
   useEffect(() => {
     if (tab.status === 'ready') capsSent.current = null
   }, [tab.status])
+
+  // A server that draws nothing for a while after connecting: show the (black) session anyway.
+  useEffect(() => {
+    if (tab.status !== 'ready' || pictured) return
+    const t = setTimeout(() => {
+      picturedRef.current = true
+      setPictured(true)
+    }, 5000)
+    return () => clearTimeout(t)
+  }, [tab.status, pictured])
 
   // Follow the tab size: ask the server to resize the remote desktop (debounced).
   useEffect(() => {
@@ -495,9 +515,10 @@ export function RdpView({ tab, active }: { tab: Tab; active: boolean }) {
       ref={wrapRef}
       // 1:1: from the top-left corner (an extra remote pixel is cut at the right/bottom); fitted: centered.
       className={`relative flex h-full w-full overflow-hidden ${pixelExact ? 'items-start justify-start' : 'items-center justify-center'}`}
-      style={{ background: 'var(--content)' }}
+      // Black behind the remote picture in both themes (margins, resizing), as RDP apps do.
+      style={{ background: '#000' }}
     >
-      <SessionOverlay tab={tab} />
+      <SessionOverlay tab={tab} holdConnecting={!pictured} />
       <canvas
         ref={canvasRef}
         tabIndex={0}

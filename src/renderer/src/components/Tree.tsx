@@ -266,8 +266,10 @@ export function Tree() {
           <div
             key={node.id}
             data-id={node.id}
-            draggable={renamingId !== node.id}
+            // "No dragging" (Settings → Appearance → Connection list): rows can't be picked up at all.
+            draggable={!settings.treeDragLocked && renamingId !== node.id}
             onDragStart={(e) => {
+              if (settings.treeDragLocked) return e.preventDefault()
               dragId.current = node.id
               e.dataTransfer.effectAllowed = 'move'
               e.dataTransfer.setData('text/plain', node.name)
